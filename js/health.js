@@ -16,6 +16,7 @@
 const HL_KEY = "fuel.health.v1";
 const HL_KEEP = 400;            /* days kept; older rows are dropped on import */
 const HL_WORN = 40;             /* heart-rate samples in a day that mean the watch was on */
+let hlAWAny = false;            /* does this export have watch-measured active calories at all? (set by hlDerive) */
 
 /* Apple Health record types → short field names stored per day */
 const HL_T_HR = "HKQuantityTypeIdentifierHeartRate";
@@ -62,7 +63,7 @@ function hlLoad(){
   }catch(e){ return null; }
 }
 function hlSave(h){
-  const out = {v:1, days:h.days, events:h.events||[], workouts:h.workouts||[], exportDate:h.exportDate||"",
+  const out = {v:h.v||1, days:h.days, events:h.events||[], workouts:h.workouts||[], exportDate:h.exportDate||"",
     imported:h.imported||0, sources:h.sources||[], from:h.from||null, me:h.me||null, ht:h.ht||0, synced:h.synced||null};
   let keep = HL_KEEP;
   for(;;){
@@ -85,6 +86,8 @@ function hlDerive(h){
   if(!last) last = ks[ks.length-1];
   h.first = ks[0];
   h.lastFull = last;
+  /* calories count only on days a watch measured them, when there are any (see HL_M.kcal) */
+  hlAWAny = ks.some(k=>h.days[k].aw);
   h.autoFrom = hlAutoFrom(h.days, ks[0], last);
   return h;
 }
@@ -148,7 +151,7 @@ function hlWoName(t){
    run the phone out of memory) and only slices out the attributes it needs. */
 function hlParser(){
   const add = {}, avg = {}, hr = {}, sleep = {}, stand = {}, act = {}, wo = {}, woSeen = {}, srcs = {};
-  const events = [], wlist = [], mass = {}, fat = {}, me = {dob:"", sex:""};
+  const events = [], wlist = [], mass = {}, fat = {}, me = {dob:"", sex:""}, aeW = {};
   let carry = "", exportDate = "", cur = null, recs = 0, any = false, height = null;
   function bump(map, key, sub, v){ const o = map[key] || (map[key] = {}); o[sub] = (o[sub]||0) + v; }
   function rec(buf, i, j){
@@ -165,7 +168,9 @@ function hlParser(){
       const v = hlConv(k, hlNum(hlAttr(buf, "value", i, j)), hlAttr(buf, "unit", i, j));
       const s = hlAttr(buf, "startDate", i, j), src = hlAttr(buf, "sourceName", i, j) || "?";
       if(!(v>0) || !s) return;
-      bump(add[k] || (add[k] = {}), s.slice(0,13), src, v); srcs[src] = 1; recs++; return;
+      bump(add[k] || (add[k] = {}), s.slice(0,13), src, v); srcs[src] = 1; recs++;
+      if(k==="ae" && !/iphone|ipad/i.test(src)) aeW[s.slice(0,10)] = 1; /* a watch (any brand) measured this day's active calories */
+      return;
     }
     if((k = HL_AVG[type])){
       const v = hlConv(k, hlNum(hlAttr(buf, "value", i, j)), hlAttr(buf, "unit", i, j));
@@ -277,19 +282,27 @@ function hlParser(){
       const m = add[k];
       for(const dh in m){ const o = m[dh]; let b = 0; for(const s in o) if(o[s]>b) b = o[s]; const d = D(dh.slice(0,10)); d[k] = (d[k]||0) + b; }
     }
-    /* the Watch's own daily ring totals beat anything re-added from samples */
+    /* Activity summaries are Apple's rings. With an Apple Watch they are the
+       watch's own de-duplicated totals and win. Without one (2026.11.30-e, a
+       Fitbit/Google Health and Zepp export) the Move ring is the iPhone's
+       estimate alone — 326 kcal on a day the watch measured 1,180 — and the
+       Exercise and Stand rings are always 0. So: no Apple Watch rings → the
+       larger of ring and per-hour best source, and 0-minute rings are ignored. */
+    const appleRings = !!add.ex || Object.keys(stand).length>0;
     for(const day in act){
       const a = act[day]; if(!(a.ae>0 || a.ex>0 || a.sh>0)) continue;
       const d = D(day);
-      if(a.ae>0) d.ae = a.ae;
-      if(a.ex>=0) d.ex = a.ex;
-      if(a.sh>=0) d.sh = a.sh;
+      if(a.ae>0) d.ae = appleRings ? a.ae : Math.max(d.ae||0, a.ae);
+      if(appleRings){ if(a.ex>=0) d.ex = a.ex; if(a.sh>=0) d.sh = a.sh; }
+      else{ if(a.ex>0) d.ex = a.ex; if(a.sh>0) d.sh = a.sh; }
       if(a.mg>0) d.mg = a.mg;
     }
+    for(const day in aeW) if(days[day]) days[day].aw = 1;
     for(const day in stand){ const d = D(day); if(d.sh==null){ let b = 0; for(const s in stand[day]) b = Math.max(b, stand[day][s]); d.sh = b; } }
     for(const day in hr){ const o = hr[day], d = D(day); d.hrn = o.n; d.hra = o.s/o.n; d.hrl = o.lo; d.hrh = o.hi; }
     for(const k in avg) for(const day in avg[k]){ const o = avg[k][day]; D(day)[k] = o.s/o.n; }
-    for(const day in sleep){ let b = 0; for(const s in sleep[day]) b = Math.max(b, sleep[day][s]); if(b>0) D(day).slp = b/60; }
+    /* under 2 hours is a fragment the watch synced (0.3 h on a real export), not a night's sleep */
+    for(const day in sleep){ let b = 0; for(const s in sleep[day]) b = Math.max(b, sleep[day][s]); if(b>=120) D(day).slp = b/60; }
     for(const day in wo){ const d = D(day); d.wo = wo[day].n; d.wom = wo[day].m; }
     for(const day in mass){ const d = D(day); d.bm = mass[day].v; d.bmt = mass[day].t; }
     for(const day in fat) D(day).bf = fat[day].v;
@@ -300,7 +313,7 @@ function hlParser(){
     const keep0 = Object.keys(days).sort()[0] || "";
     events.sort((a,b)=>a.d<b.d?-1:1);
     wlist.sort((a,b)=>a.d<b.d?-1:1);
-    return {v:1, days:days, events:events.filter(e=>e.d.slice(0,10)>=keep0), workouts:wlist.slice(-40),
+    return {v:2, days:days, events:events.filter(e=>e.d.slice(0,10)>=keep0), workouts:wlist.slice(-40),
       exportDate:exportDate, imported:Date.now(), sources:Object.keys(srcs).slice(0,8), recs:recs, isHealth:any||!!exportDate,
       me:(me.dob || me.sex) ? me : null, ht:height ? r(height.v, 1) : 0};
   }
@@ -431,13 +444,16 @@ const HL_M = {
     good:"It's measured as a workout ends, so a cool-down changes the number."},
   /* Activity */
   st:{n:"Steps", cat:"act", u:"steps", dp:0, kind:"bar", better:1, get:d=>d.st>0?d.st:null,
-    what:"Steps from your iPhone and Apple Watch.",
+    what:"Steps from your iPhone and watch.",
     good:"When both count the same walk, each hour keeps the bigger count, so nothing is counted twice."},
-  kcal:{n:"Calories burned", short:"Burned", cat:"act", u:"kcal", dp:0, kind:"stack", better:0, get:d=>(d.ae>0&&d.be>0)?d.ae+d.be:null,
-    what:"Active calories (moving) plus resting calories (what your body uses at rest), from Apple Watch.",
+  /* 2026.11.30-e: a day without a watch has only the iPhone's guess at active
+     calories (~150 kcal on an 18,000-step day), so when the export has watch
+     calories at all, phone-only days are left out of every calorie average */
+  kcal:{n:"Calories burned", short:"Burned", cat:"act", u:"kcal", dp:0, kind:"stack", better:0, get:d=>(d.ae>0 && d.be>0 && (d.aw || !hlAWAny))?d.ae+d.be:null,
+    what:"Active calories (moving) plus resting calories (what your body uses at rest), from your watch and iPhone. Days without your watch are left out, since the phone alone misses most of your movement.",
     good:"Watch estimates can be off. See Burn vs. Fuel on the Health page."},
-  ae:{n:"Active calories", cat:"act", u:"kcal", dp:0, kind:"bar", better:1, get:d=>d.ae>0?d.ae:null,
-    what:"Calories burned by moving and exercise (your Move ring)."},
+  ae:{n:"Active calories", cat:"act", u:"kcal", dp:0, kind:"bar", better:1, get:d=>(d.ae>0 && (d.aw || !hlAWAny))?d.ae:null,
+    what:"Calories burned by moving and exercise."},
   ex:{n:"Exercise", cat:"act", u:"min", dp:0, kind:"bar", better:1, get:d=>(d.ex!=null && (d.ex>0 || d.hrn>=HL_WORN))?d.ex:null,
     what:"Minutes of brisk activity or harder (your Exercise ring).",
     norm:"150 minutes a week, about 22 a day (US activity guidelines)."},
@@ -447,7 +463,7 @@ const HL_M = {
   wo:{n:"Workouts", cat:"act", u:"min", dp:0, kind:"bar", better:1, get:d=>d.wom>0?d.wom:null,
     what:"Workouts recorded by the Workout app or other fitness apps."},
   di:{n:"Distance", cat:"act", u:"", dp:1, kind:"bar", better:1, get:d=>d.di>0?(hlMetric()?d.di:d.di/1.609344):null,
-    what:"Walking and running distance from your iPhone and Apple Watch."},
+    what:"Walking and running distance from your iPhone and watch."},
   fl:{n:"Flights climbed", short:"Flights", cat:"act", u:"floors", dp:0, kind:"bar", better:1, get:d=>d.fl>0?d.fl:null,
     what:"Flights of stairs climbed, about 10 feet each."},
   /* Sleep & breathing */
@@ -490,7 +506,7 @@ function hlBand(h, mk){ const all = hlVals(h, hlKeys(h, 0), mk); return all.leng
 function hlHeadline(h){
   const keys = hlKeys(h, 30), tot = hlVals(h, keys, "kcal"), act = hlVals(h, keys, "ae"), st = hlVals(h, keys, "st");
   const useTot = tot.length >= Math.max(1, act.length*0.5);
-  return {days:keys.length, kcal:useTot ? hlMean(tot) : hlMean(act), kcalLbl:useTot ? "kcal burned" : "active kcal", steps:hlMean(st),
+  return {days:keys.length, kcal:useTot ? hlMean(tot) : hlMean(act), kcalN:useTot ? tot.length : act.length, kcalLbl:useTot ? "kcal burned" : "active kcal", steps:hlMean(st),
     hr:hlMean(hlVals(h, keys, "hra")), rhr:hlMean(hlVals(h, hlKeys(h, 7), "rhr"))};
 }
 /* ---------- connections: Apple Health ⇄ your profile and goal (2026.11.30-d) ----------
@@ -542,7 +558,7 @@ function hlWeighIns(h){
    matched to the nearest of the formula's activity multipliers */
 function hlActFit(h){
   if(!h || typeof ACT_TIERS==="undefined") return null;
-  const k30 = hlKeys(h, 30), keys = k30.filter(k=>{ const d = h.days[k]; return d && d.be>0 && d.ae>0 && (d.hrn||0)>=HL_WORN; });
+  const k30 = hlKeys(h, 30), keys = k30.filter(k=>{ const d = h.days[k]; return d && HL_M.kcal.get(d)!=null && (d.aw || (d.hrn||0)>=HL_WORN); });
   if(keys.length<7) return null;
   const pal = hlMean(keys.map(k=>(h.days[k].be+h.days[k].ae)/h.days[k].be));
   let best = ACT_TIERS[0]; ACT_TIERS.forEach(t=>{ if(Math.abs(t.pal-pal) < Math.abs(best.pal-pal)) best = t; });
@@ -712,7 +728,7 @@ function hlStatus(h, fs){
   const doc = fs.filter(f=>f.sev==="doctor").length, wat = fs.filter(f=>f.sev==="watch").length;
   if(doc) return {cls:"doctor", t:"Talk to a doctor", short:"See a doctor", sub:"About "+(doc===1 ? "1 thing" : doc+" things")+" below"};
   if(wat) return {cls:"watch", t:wat===1 ? "1 thing to watch" : wat+" things to watch", short:wat+" to watch", sub:"Your last 7 days compared with your normal"};
-  if(!hasHeart) return {cls:"none", t:"No heart data yet", short:"No heart data", sub:"Wear your Apple Watch to get heart checks"};
+  if(!hasHeart) return {cls:"none", t:"No heart data yet", short:"No heart data", sub:"Wear your watch to get heart checks"};
   return {cls:"good", t:"All clear", short:"All clear", sub:"Nothing unusual in your last 7 days"};
 }
 const HL_ICO = {
@@ -736,7 +752,7 @@ function hlColsFor(h, mk, keys){
   return groups.map(g=>{
     const ds = g.map(k=>h.days[k]).filter(Boolean), c = {k:g[0], k2:g[g.length-1], weekly:weekly};
     if(M.kind==="stack"){
-      const both = ds.filter(d=>d.ae>0 && d.be>0);
+      const both = ds.filter(d=>M.get(d)!=null);
       if(both.length){ c.a = hlMean(both.map(d=>d.ae)); c.b = hlMean(both.map(d=>d.be)); c.v = c.a+c.b; }
     }else if(M.kind==="range"){
       const hd = ds.filter(d=>M.get(d)!=null);
@@ -883,7 +899,8 @@ function paintPfHealth(){
     + '<span class="pfh-stat"><b>'+hlFmt(a.steps)+'</b><span>steps</span></span></span></span>'
     + '<span class="pfh-foot">'
     + (bpm ? '<span class="pfh-bpm"><i>'+HL_CAT.heart.ico+'</i><b>'+hlFmt(bpm)+'</b> bpm '+(a.hr ? "average heart rate" : "resting heart rate")+'</span>' : "")
-    + '<span class="pfh-sub">Daily averages · last '+a.days+' day'+(a.days===1?"":"s")+'</span></span>';
+    + '<span class="pfh-sub">Daily averages · last '+a.days+' day'+(a.days===1?"":"s")
+    + (a.kcalN && a.kcalN < a.days ? ' · calories from the '+a.kcalN+' your watch measured' : '')+'</span></span>';
 }
 
 function hlHowTo(){
@@ -946,8 +963,8 @@ function hlFuelCard(h, keys){
   let note;
   if(maint>0){
     const gap = Math.round(burn-maint);
-    note = Math.abs(gap) < 100 ? "Apple and your goal agree within 100 kcal."
-      : "Apple's number is "+hlFmt(Math.abs(gap))+" kcal "+(gap>0?"higher":"lower")+" than your goal's maintenance. Wrist estimates can be well off, so your goal stays on the formula"+(learned ? ", and the learned number is the reality check." : ".");
+    note = Math.abs(gap) < 100 ? "Your watch and your goal agree within 100 kcal."
+      : "Your watch's number is "+hlFmt(Math.abs(gap))+" kcal "+(gap>0?"higher":"lower")+" than your goal's maintenance. Wrist estimates can be well off, so your goal stays on the formula"+(learned ? ", and the learned number is the reality check." : ".");
   }else note = "Fill in your stats (sex, age, height, weight, activity) and your maintenance shows here.";
   const fit = hlActFit(h), p = (S.goals && S.goals.profile) || {}, cur = typeof actTier==="function" ? actTier(p) : null;
   let act = "";
@@ -958,7 +975,7 @@ function hlFuelCard(h, keys){
       + (same ? '<span class="hl-ok">'+HL_ICO.good+'</span>' : '<button class="hl-sbtn" data-hl-act="'+fit.tier.key+'">Use '+esc(fit.tier.label)+'</button>')+'</div>';
   }
   return '<div class="card hl-fuel"><div class="hl-ctitle">Burn vs. Fuel</div>'
-    + row("Apple Watch", "Burned per day, "+tot.length+" days", hlFmt(burn))
+    + row("Your watch", "Burned per day, "+tot.length+" day"+(tot.length>1?"s":"")+(hlAWAny ? " it was worn" : ""), hlFmt(burn))
     + (maint>0 ? row("Your goal’s maintenance", "Formula from your profile", hlFmt(maint)) : "")
     + (learned ? row("Learned by Fuel", "Your food log + weight trend", hlFmt(learned)) : "")
     + (ate ? row("You ate", "Per logged day ("+eaten.length+")", hlFmt(ate)) : "")
@@ -969,7 +986,7 @@ function hlSleepNote(){
   const h = hlLoad(); if(!h) return "";
   const keys = hlKeys(h, 7), sl = hlVals(h, keys, "slp"); if(sl.length<3) return "";
   const last = h.days[h.lastFull] && h.days[h.lastFull].slp;
-  return "Apple Watch sleep: "+hlFmt(hlMean(sl), 1)+" h a night for the week to "+hlDate(h.lastFull)
+  return "Watch sleep: "+hlFmt(hlMean(sl), 1)+" h a night for the week to "+hlDate(h.lastFull)
     +(last ? " ("+hlFmt(last, 1)+" h that night)" : "")+". Sleep isn't scored here, but it's the biggest driver of tiredness"
     +(hlMean(sl)<7 ? ", and you're under the 7 hours adults need." : ".");
 }
@@ -991,8 +1008,8 @@ function paintGoalsHealth(){
   if(at){
     const fit = h ? hlActFit(h) : null, cur = typeof actTier==="function" ? actTier(S.goals.profile) : null;
     at.innerHTML = !fit ? "" : '<div class="hl-atip">' + (cur && cur.key===fit.tier.key
-      ? '<i class="hl-ok">'+HL_ICO.good+'</i><span>Your Apple Watch agrees: ×'+fit.pal.toFixed(2)+' over the last '+fit.n+' days.</span>'
-      : '<span>Your Apple Watch measures ×'+fit.pal.toFixed(2)+' over '+fit.n+' days, closest to <b>'+esc(fit.tier.label)+'</b>.</span><button class="hl-sbtn" data-hl-act="'+fit.tier.key+'">Use it</button>')
+      ? '<i class="hl-ok">'+HL_ICO.good+'</i><span>Your watch agrees: ×'+fit.pal.toFixed(2)+' over the last '+fit.n+' days.</span>'
+      : '<span>Your watch measures ×'+fit.pal.toFixed(2)+' over '+fit.n+' days, closest to <b>'+esc(fit.tier.label)+'</b>.</span><button class="hl-sbtn" data-hl-act="'+fit.tier.key+'">Use it</button>')
       + '</div>';
   }
 }
@@ -1053,6 +1070,7 @@ function renderHealth(){
   const n = hlRange(), keys = hlKeys(h, n), fs = hlFindings(h), st = hlStatus(h, fs);
   const ageDays = Math.round((new Date(todayStr()+"T12:00:00") - new Date((h.exportDate||"").slice(0,10)+"T12:00:00"))/864e5);
   let html = err;
+  if((h.v||1)<2) html += '<div class="card hl-err">'+HL_ICO.info+'<span>Fuel now reads calories from Fitbit, Google, Zepp and other non-Apple watches correctly. <button class="linkbtn" data-hl-import="1">Import your export again</button> to fix your calorie numbers.</span></div>';
   if(ageDays>7) html += '<div class="card hl-err">'+HL_ICO.info+'<span>Data is from '+esc(hlDate((h.exportDate||"").slice(0,10)))+' ('+ageDays+' days ago). <button class="linkbtn" data-hl-import="1">Import a new export</button></span></div>';
   /* 1. what needs attention */
   const bad = fs.filter(f=>f.sev!=="good"), good = fs.filter(f=>f.sev==="good");

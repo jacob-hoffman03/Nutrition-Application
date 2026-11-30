@@ -166,6 +166,35 @@ function parseText(text, chunk){
   ok(/7\.0 h a night/.test(H.hlSleepNote()), "fatigue info gets the watch's sleep: " + H.hlSleepNote().slice(0, 60));
   delete ctx.S;
 
+  console.log("non-Apple watch (2026.11.30-e: a real Fitbit/Google Health export read 1,700 instead of 2,000–3,000)");
+  {
+    /* 20 days: a Google Health watch writes heart rate and most active calories, the iPhone writes
+       resting calories and a small active estimate, and Apple's Move ring (iPhone-only) is low.
+       Days 15–20 the watch was off: iPhone only. */
+    let gx = '<?xml version="1.0"?>\n<HealthData locale="en_US">\n <ExportDate value="2026-11-21 08:00:00 -0800"/>\n';
+    const gday = i => "2026-11-" + pad(i);
+    for (let i = 1; i <= 20; i++) {
+      const k = gday(i), watchDay = i <= 14;
+      for (let hh = 0; hh < 24; hh++) gx += rec("HKQuantityTypeIdentifierBasalEnergyBurned", "Jacob’s iPhone", "Cal", T(k, hh), T(k, hh, 59), 65) + "\n"; // 1,560 resting
+      for (let hh = 9; hh < 19; hh++) {
+        gx += rec("HKQuantityTypeIdentifierActiveEnergyBurned", "Jacob’s iPhone", "Cal", T(k, hh, 5), T(k, hh, 20), 15) + "\n";   // 150 a day
+        if (watchDay) gx += rec("HKQuantityTypeIdentifierActiveEnergyBurned", "Google Health", "Cal", T(k, hh, 1), T(k, hh, 59), 90) + "\n"; // 900 a day
+      }
+      if (watchDay) for (let n = 0; n < 100; n++) gx += rec("HKQuantityTypeIdentifierHeartRate", "Google Health", "count/min", T(k, Math.floor(n / 5), (n * 3) % 60), T(k, Math.floor(n / 5), (n * 3) % 60), 75) + "\n";
+      if (i === 5) gx += rec("HKCategoryTypeIdentifierSleepAnalysis", "Google Health", "", T(k, 2), T(k, 2, 16), "HKCategoryValueSleepAnalysisAsleepCore") + "\n"; // a 16-minute fragment
+      gx += ' <ActivitySummary dateComponents="' + k + '" activeEnergyBurned="180" activeEnergyBurnedGoal="110" activeEnergyBurnedUnit="Cal" appleExerciseTime="0" appleStandHours="0"/>\n';
+    }
+    gx += "</HealthData>\n";
+    const g = parseText(gx, 211);
+    ok(g.days[gday(3)].ae === 900 && g.days[gday(3)].aw === 1, "the watch's 900 active kcal wins over the iPhone-only Move ring (180), got " + g.days[gday(3)].ae);
+    ok(g.days[gday(17)].ae === 180 && !g.days[gday(17)].aw, "a phone-only day keeps its 180 but isn't marked as watch-measured");
+    ok(g.days[gday(3)].ex == null && g.days[gday(3)].sh == null, "no Apple Watch: 0-minute Exercise/Stand rings are not shown as 0");
+    ok(g.days[gday(5)].slp == null, "a 16-minute sleep fragment is not a night's sleep");
+    const gh = H.hlHeadline(g);
+    ok(Math.round(gh.kcal) === 2460 && gh.kcalN === 14, "calories burned = 1,560 + 900 = 2,460 a day over the 14 watch days (phone-only days left out), got " + Math.round(gh.kcal) + " over " + gh.kcalN);
+    ok(H.hlChart(g, "kcal", H.hlKeys(g, 0), null).indexOf("hl-bar") > 0, "calories chart still draws");
+  }
+
   console.log("reading the zip the Health app saves");
   const bytes = Buffer.from(xml, "utf8");
   function zip(method){
