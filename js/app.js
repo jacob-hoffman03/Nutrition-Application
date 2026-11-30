@@ -4009,7 +4009,7 @@ document.getElementById("wipeBtn").onclick = ()=>{
 let curView = "diary";
 let viewReturn = "diary"; /* 2026.10.11-d: subview backs return to the tab you came from */
 const MAIN_TABS = ["diary","progress","foods","profile"];
-const SUB_VIEWS = ["quit","medals","info","goals","snaps","worksched","analysis","settings","groceries","health"]; /* 2026.10.21-e (audit): "calendar" had no view section — a stray showView("calendar") would have blanked the screen */
+const SUB_VIEWS = ["quit","medals","info","goals","snaps","worksched","analysis","settings","groceries","health","hmetric"]; /* 2026.10.21-e (audit): "calendar" had no view section — a stray showView("calendar") would have blanked the screen */
 /* 2026.09.22-o: body no longer scrolls — the active .view owns the scroll, so
    scroll helpers target it instead of window. */
 function activeViewEl(){ return document.querySelector(".view.active"); }
@@ -4029,6 +4029,7 @@ function showView(v){
   if(v==="profile") renderProfile();
   if(v==="groceries") renderGroceries();
   if(v==="health" && typeof renderHealth==="function") renderHealth();
+  if(v==="hmetric" && typeof renderHMetric==="function") renderHMetric();
   if(v==="settings") renderSettings();
   if(v==="medals") renderMedalsPage();
   if(v==="worksched") renderWorkSched();

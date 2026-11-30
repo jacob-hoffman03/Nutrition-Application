@@ -22,7 +22,7 @@ const ctx = vm.createContext({
   localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } }
 });
 const src = fs.readFileSync(path.join(__dirname, "..", "js", "health.js"), "utf8");
-vm.runInContext(src + "\nthis.__hl = {hlParser, hlReadExport, hlDerive, hlFindings, hlStatus, hlHeadline, hlConv, hlMs, hlSave, hlLoad, hlKeys, hlChart, HL_KEY};", ctx);
+vm.runInContext(src + "\nthis.__hl = {hlParser, hlReadExport, hlDerive, hlFindings, hlStatus, hlHeadline, hlConv, hlMs, hlSave, hlLoad, hlKeys, hlChart, hlTrend, hlTile, hlFindRow, HL_KEY};", ctx);
 const H = ctx.__hl;
 
 /* ---- synthetic export ---- */
@@ -100,18 +100,26 @@ function parseText(text, chunk){
   ok(a.days === 30, "profile heart uses the last 30 days");
   ok(Math.round(a.kcal) === 2420 && a.kcalLbl === "kcal burned", "heart center: 500 active + 1,920 resting = 2,420 kcal burned/day, got " + a.kcal);
   ok(Math.round(a.steps) === 6240, "heart center: 6,240 steps/day");
+  ok(a.hr === 71, "heart beats at the 30-day average heart rate (71 bpm), got " + a.hr);
+  const tr = H.hlTrend(h, "rhr");
+  ok(tr && tr.txt === "\u25b2 7 bpm" && tr.tone === "down", "resting HR trend reads ▲ 7 bpm, marked as the bad direction");
+  ok(H.hlTrend(h, "st").txt === "Steady", "flat steps read Steady");
+  const tile = H.hlTile(h, "rhr", H.hlKeys(h, 30));
+  ok(/data-hl-open="rhr"/.test(tile) && /▲ 7 bpm vs normal/.test(tile) && /hl-spark/.test(tile), "resting HR tile: opens its detail, says ▲ 7 bpm vs normal, has a sparkline");
+  const f0 = H.hlFindings(h).find(f => /HRV/.test(f.t));
+  ok(f0 && f0.num && f0.why && f0.act && f0.mk === "hrv", "findings carry numbers, a why, a what-to-do, and the metric they belong to");
   ok(H.hlKeys(h, 0)[0] === "2026-10-01" && H.hlKeys(h, 0).length === 59, "'All' covers Oct 1 – Nov 28");
   const fs1 = H.hlFindings(h), t = fs1.map(f => f.sev + ": " + f.t);
-  ok(fs1[0].sev === "doctor" && /irregular rhythm/.test(fs1[0].t), "irregular rhythm alert leads, as see-a-doctor");
-  ok(t.some(x => /^watch: Resting heart rate up 7 bpm/.test(x)), "resting heart rate up 7 bpm vs normal is flagged");
-  ok(t.some(x => /^watch: Heart rate variability down 24%/.test(x)), "HRV down 24% is flagged");
-  ok(t.some(x => /^watch: 1 high heart rate alert/.test(x)), "only the in-window high alert counts (Aug one is before Oct 1)");
-  ok(t.some(x => /^watch: Several signals off your normal/.test(x)), "two signals off at once is called out");
+  ok(fs1[0].sev === "doctor" && /^Irregular rhythm alert$/.test(fs1[0].t), "irregular rhythm alert leads, as see-a-doctor");
+  ok(t.some(x => /^watch: Resting heart rate is up 7 bpm/.test(x)), "resting heart rate up 7 bpm vs normal is flagged");
+  ok(t.some(x => /^watch: HRV is down 24%/.test(x)), "HRV down 24% is flagged");
+  ok(t.some(x => /^watch: High heart rate alert$/.test(x)), "only the in-window high alert counts (Aug one is before Oct 1)");
+  ok(t.some(x => /^watch: Several signals are off together/.test(x)), "two signals off at once is called out");
   ok(!t.some(x => /blood oxygen|Short sleep/i.test(x)), "normal blood oxygen and 7h sleep raise nothing");
   ok(H.hlStatus(h, fs1).cls === "doctor", "overall status: talk to a doctor");
   h.from = "2026-11-21";
   ok(H.hlKeys(h, 30).length === 8, "a later start date narrows every window");
-  ok(!H.hlFindings(h).some(f => /Resting heart rate up/.test(f.t)), "too little 'normal' left to compare → no baseline flags");
+  ok(!H.hlFindings(h).some(f => /Resting heart rate is up/.test(f.t)), "too little 'normal' left to compare → no baseline flags");
   h.from = null;
   const svg = H.hlChart(h, "rhr", H.hlKeys(h, 30), [60, 67]);
   ok(/<svg/.test(svg) && (svg.match(/class="hl-dot"/g) || []).length === 30 && (svg.match(/class="hl-hit"/g) || []).length === 30, "resting HR chart: 30 dots, 30 tap targets");
