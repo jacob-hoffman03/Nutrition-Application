@@ -2915,6 +2915,11 @@ function infoContent(k){
     `<div class="irow">One best-effort snapshot of your data is saved each day you log something, under a separate storage key.</div>
      <div class="irow">Snapshots stay under ~4 MB total and silently skip before they can ever crowd out your real data — they protect against <b>in-app data corruption</b>, not a lost phone or cleared browser data.</div>
      <div class="irow">For a real off-phone backup, use <b>Settings › Export my data (JSON)</b> and keep the file somewhere safe.</div>`};
+  if(k==="health") return {t:"Health data", b:
+    `<div class="irow"><b>Where it comes from:</b> the export the Health app makes (your picture › Export All Health Data). Fuel reads it on this phone and keeps one small summary per day, the last 400 days. Nothing is uploaded. Re-import to update; it's included in Export data.</div>
+     <div class="irow"><b>Count data from</b> starts where your watch data turns steady, so older, patchy readings don't skew your averages. You can move it yourself.</div>
+     <div class="irow"><b>Heart check</b> compares your last 7 days with your own normal (the earlier days you count), the way Apple's Vitals app does, plus a few fixed lines: resting heart rate 60–100 bpm (American Heart Association), blood oxygen 95–100%, and heart rate recovery over 12 bpm. It also lists the high, low and irregular rhythm alerts your Apple Watch raised.</div>
+     <div class="irow"><b>Not medical advice.</b> It spots patterns; it can't diagnose. Chest pain, fainting or severe shortness of breath: call emergency services.</div>`};
   if(k==="insights") return {t:"Progress insights", b:
     `<div class="irow">Correlation-style readouts from your own log — adherence vs weight trend, protein vs trend, water vs tiredness, training weeks, sodium vs bloat.</div>
      <div class="irow">They need a few weeks of consistent logging before they say anything useful, and they're <b>estimates, not medical advice</b> — sleep, stress, and illness matter too, and the app can't see those.</div>`};
@@ -2955,6 +2960,7 @@ const INFO_CATS = [
   {id:"progress", label:"Progress & insights", keys:["wtgoal","milestone","bmi","calcheck","insights"]},
   {id:"nutrients",label:"Nutrients",        keys:["nutrients"]},
   {id:"medals",   label:"Medals",           keys:["medals"]},
+  {id:"health",   label:"Health data",      keys:["health"]},
   {id:"data",     label:"Data & backups",   keys:["snapshots"]},
 ];
 let infoCat = "diary";
@@ -3941,7 +3947,7 @@ document.getElementById("exportBtn").onclick = ()=>{
      without it still import fine). Snapshots stay on-device by design. */
   const side = {};
   try{ for(let i=0;i<localStorage.length;i++){ const k = localStorage.key(i);
-    if(k && (k.indexOf("fuel.quit.")===0 || k==="fuel.lockedDays.v1" || k==="fuel.flags.v1" || k==="fuel.foodSort.v1" || k==="fuel_ncat_collapsed" || k==="fuel_goals_secs")) side[k] = localStorage.getItem(k); } }catch(e){}
+    if(k && (k.indexOf("fuel.quit.")===0 || k==="fuel.lockedDays.v1" || k==="fuel.health.v1" || k==="fuel.flags.v1" || k==="fuel.foodSort.v1" || k==="fuel_ncat_collapsed" || k==="fuel_goals_secs")) side[k] = localStorage.getItem(k); } }catch(e){}
   const blob = new Blob([JSON.stringify(Object.assign({}, S, {__side: side}),null,2)],{type:"application/json"});
   const a = document.createElement("a"); a.href=URL.createObjectURL(blob);
   a.download="fuel-data.json"; document.body.appendChild(a); a.click(); a.remove();
@@ -4003,7 +4009,7 @@ document.getElementById("wipeBtn").onclick = ()=>{
 let curView = "diary";
 let viewReturn = "diary"; /* 2026.10.11-d: subview backs return to the tab you came from */
 const MAIN_TABS = ["diary","progress","foods","profile"];
-const SUB_VIEWS = ["quit","medals","info","goals","snaps","worksched","analysis","settings","groceries"]; /* 2026.10.21-e (audit): "calendar" had no view section — a stray showView("calendar") would have blanked the screen */
+const SUB_VIEWS = ["quit","medals","info","goals","snaps","worksched","analysis","settings","groceries","health"]; /* 2026.10.21-e (audit): "calendar" had no view section — a stray showView("calendar") would have blanked the screen */
 /* 2026.09.22-o: body no longer scrolls — the active .view owns the scroll, so
    scroll helpers target it instead of window. */
 function activeViewEl(){ return document.querySelector(".view.active"); }
@@ -4022,6 +4028,7 @@ function showView(v){
   if(v==="progress"){ weekOffset = 0; renderProgress(); } /* always open on the current 7 days 2026.09.21-j */
   if(v==="profile") renderProfile();
   if(v==="groceries") renderGroceries();
+  if(v==="health" && typeof renderHealth==="function") renderHealth();
   if(v==="settings") renderSettings();
   if(v==="medals") renderMedalsPage();
   if(v==="worksched") renderWorkSched();
@@ -4133,13 +4140,21 @@ function prHandleDown(e){
 /* 2026.11.25-a: Groceries, the calorie card and the streaks are all
    rearrangeable (the ≡ button used to have only one panel to move);
    Settings stays pinned at the bottom of Profile. */
-const PROF_UNITS = ["groceries","goals","streaks"];
-const PROF_TITLES = {groceries:"Groceries", goals:"Calorie goal", streaks:"Habit Trackers"};
+const PROF_UNITS = ["groceries","goals","streaks","health"];
+const PROF_TITLES = {groceries:"Groceries", goals:"Calorie goal", streaks:"Habit Trackers", health:"Health data"};
 function profOrder(){
   let saved = (S && Array.isArray(S.profOrder)) ? S.profOrder.filter(function(p){ return PROF_UNITS.indexOf(p)>=0; }) : [];
   if(saved.length < 2) saved = []; /* one panel can't express an order (old saves were ["streaks"]) */
-  return saved.filter(function(p, i){ return saved.indexOf(p)===i; })
-    .concat(PROF_UNITS.filter(function(p){ return saved.indexOf(p)<0; }));
+  const out = saved.filter(function(p, i){ return saved.indexOf(p)===i; });
+  /* 2026.11.30-a: a panel added in a later version slots in right after the
+     panel it follows by default (Health lands under the Habit Trackers), not
+     at the bottom of an order you saved before it existed */
+  PROF_UNITS.forEach(function(p, i){
+    if(out.indexOf(p)>=0) return;
+    const after = i>0 ? out.indexOf(PROF_UNITS[i-1]) : -1;
+    if(after>=0) out.splice(after+1, 0, p); else out.push(p);
+  });
+  return out;
 }
 function applyProfLayout(){
   const box = document.getElementById("profPanels"); if(!box) return;
@@ -4220,6 +4235,7 @@ function renderProfile(){
   const sub = document.getElementById("pfSub");
   if(sub) sub.textContent = ndays+" day"+(ndays===1?"":"s")+" logged"+(lw ? " · "+wDisp(lw.w).toFixed(1)+" "+wUnit() : "");
   paintPfStreaks();
+  if(typeof paintPfHealth==="function") paintPfHealth(); /* js/health.js loads after this file */
 
   const p = S.goals.profile || {};
   const hIn = p.heightIn || 0;
