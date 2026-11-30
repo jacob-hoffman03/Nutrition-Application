@@ -273,7 +273,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.11.30-c";
+const APP_VERSION = "2026.11.30-d";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -890,10 +890,16 @@ function renderDiary(){
   const left = tCal - t.cal, eCal = t.cal;
   $("progPct").textContent = (tCal>0 ? Math.round(t.cal/tCal*100) : 0)+"%";
   ringPaint(eCal,mCal,tCal);
-  $("flagKcal").textContent = left >= 0 ? Math.round(left).toLocaleString()+" kcal" : Math.round(-left).toLocaleString()+" over";
+  /* 2026.11.30-d: with no goal yet (profile incomplete) there is nothing to be "over" —
+     the ring used to read "906 over · +906 SUR" on a fresh profile. Labels are spelled out. */
   const fsur = $("flagSur");
-  if(eCal > mCal){ fsur.textContent = "+"+Math.round(eCal-mCal).toLocaleString()+" SUR"; fsur.classList.add("on"); }
-  else { fsur.textContent = Math.round(mCal-eCal).toLocaleString()+" to SUR"; fsur.classList.remove("on"); }
+  if(!(tCal>0)){ $("flagKcal").textContent = "No goal yet"; fsur.textContent = ""; fsur.classList.remove("on"); }
+  else{
+    $("flagKcal").textContent = left >= 0 ? Math.round(left).toLocaleString()+" kcal left" : Math.round(-left).toLocaleString()+" kcal over";
+    if(!(g.surplus>0)){ fsur.textContent = ""; fsur.classList.remove("on"); } /* maintaining: the surplus line has nothing to say */
+    else if(eCal > mCal){ fsur.textContent = "+"+Math.round(eCal-mCal).toLocaleString()+" surplus"; fsur.classList.add("on"); }
+    else { fsur.textContent = Math.round(mCal-eCal).toLocaleString()+" to surplus"; fsur.classList.remove("on"); }
+  }
   const dc = dayCost(d), dcEl = $("dayCost");
   if(dc>0.004){
     dcEl.style.display = "";
@@ -1665,8 +1671,11 @@ function scoreInfoHTML(){
   const bRows = b.why.length
     ? b.why.map(w=>`<div class="irow">• ${esc(w)}</div>`).join("")
     : `<div class="irow">${b.score===null?"Log food today and this predicts bloating.":"Nothing bloating you today."}</div>`;
-  return aRow+tHead+tRows+bHead+bRows+
-    `<div class="irow" style="color:var(--muted)">Rough predictions from your log, not medical verdicts — sleep, stress, and illness matter too, and the app can't see those.</div>`;
+  /* 2026.11.30-d: sleep from Apple Health sits beside the score as context — the
+     score itself stays consumption-only (Jay's 2026.09.25-e rule) */
+  const sNote = typeof hlSleepNote==="function" ? hlSleepNote() : "";
+  return aRow+tHead+tRows+(sNote ? `<div class="irow">• ${esc(sNote)}</div>` : "")+bHead+bRows+
+    `<div class="irow" style="color:var(--muted)">Rough predictions from your log, not medical verdicts — sleep, stress, and illness matter too${sNote ? "" : ", and the app can't see those"}.</div>`;
 }
 
 /* ============ SCORE WHEELS (Diary hero minis) ============ */

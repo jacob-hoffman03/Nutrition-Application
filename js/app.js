@@ -2918,6 +2918,8 @@ function infoContent(k){
   if(k==="health") return {t:"Health data", b:
     `<div class="irow"><b>Where it comes from:</b> the export the Health app makes (your picture › Export All Health Data). Fuel reads it on this phone and keeps one small summary per day, the last 400 days. Nothing is uploaded. Re-import to update; it's included in Export data.</div>
      <div class="irow"><b>Count data from</b> starts where your watch data turns steady, so older, patchy readings don't skew your averages. You can move it yourself.</div>
+     <div class="irow"><b>Connected to your goal:</b> the export carries your birthday, sex, height, scale weigh-ins and body fat — the same stats your calorie goal is built on. <b>Use in your goal</b> lists what Fuel is missing or disagrees on; nothing changes until you tick it and tap Update. Your watch also measures your activity level (total burn ÷ resting burn), and one tap sets it.</div>
+     <div class="irow"><b>Seen in your data:</b> heart flags point at drinks from your diary and sleep and training from your watch, and the fatigue explainer shows your watch's sleep (the fatigue score itself stays based on what you eat and drink).</div>
      <div class="irow"><b>Heart check</b> compares your last 7 days with your own normal (the earlier days you count), the way Apple's Vitals app does, plus a few fixed lines: resting heart rate 60–100 bpm (American Heart Association), blood oxygen 95–100%, and heart rate recovery over 12 bpm. It also lists the high, low and irregular rhythm alerts your Apple Watch raised.</div>
      <div class="irow"><b>Not medical advice.</b> It spots patterns; it can't diagnose. Chest pain, fainting or severe shortness of breath: call emergency services.</div>`};
   if(k==="insights") return {t:"Progress insights", b:
@@ -3628,6 +3630,7 @@ function renderGoals(){
   paintSplit();
   paintGainProj();
   updateMacroSplit(); paintWater();
+  if(typeof paintGoalsHealth==="function") paintGoalsHealth(); /* js/health.js: Apple Health stats + watch-measured activity */
 }
 /* Macro split: read-only analysis (2026.10.14-i). Percentages are % of the daily
    calorie goal, uncapped — if the numbers go past 100% that's the truth. */
@@ -3656,7 +3659,7 @@ function updateMacroSplit(){
   const diff = Math.round(sum-tot);
   let st = "Macros total " + Math.round(sum).toLocaleString() + " kcal";
   if(diff !== 0) st += " · " + Math.abs(diff).toLocaleString() + (diff>0 ? " over" : " under") + " the goal";
-  const kg2 = S.goals.profile.weightLb/2.20462;
+  const kg2 = goalWeight().lb/2.20462; /* 2026.11.30-d: the same weight the protein target is set from (7-day weigh-in average), so this reads 2.2 g/kg when it is */
   if(kg2>0 && p>0) st += " · protein " + (p/kg2).toFixed(1) + " g/kg";
   an.textContent = st;
 }
@@ -3686,7 +3689,7 @@ function paintXWTgl(){ const c=document.getElementById("cXW"), b=document.getEle
 document.getElementById("cXWRow").onclick = ()=>{ const c=document.getElementById("cXW"); c.checked=!c.checked; paintXWTgl(); };
 document.querySelectorAll("#goalMode .chip").forEach(c=>c.onclick=()=>{
   commitGoalsInputs();
-  if(!(S.goals.maintenance>0)){ alert("Tap Calculate & Save first."); return; }
+  if(!(S.goals.maintenance>0)){ alert(profileReady() ? "Tap Calculate & Save first." : "Add your " + profileMissingText() + " under Your stats first — the gain rate builds on your maintenance."); return; }
   const r = parseFloat(c.dataset.r);
   S.goals.gainRate = r;
   S.goals.surplusMode = "rate";
@@ -3726,7 +3729,7 @@ function renderSettings(){
     const hs = document.getElementById("pfHeroSub");
     if(hs) hs.textContent = g.maintenance > 0
       ? Math.round(g.maintenance).toLocaleString() + " maintenance + " + Math.round(g.surplus).toLocaleString() + " surplus"
-      : (profileReady() ? "Tap to calculate your goal" : "Add your " + profileMissingText() + " to calculate your goal");
+      : (profileReady() ? "Tap to calculate your goal" : "Add your " + profileMissingText() + " to calculate your goal" + (typeof hlCanFill==="function" && hlCanFill() ? " · Apple Health can fill some of these" : ""));
     const hp = document.getElementById("pfHeroP"); if(hp) hp.textContent = g.protein>0 ? g.protein + "g" : "—";
     const hc = document.getElementById("pfHeroC"); if(hc) hc.textContent = g.carbs>0 ? g.carbs + "g" : "—";
     const hf = document.getElementById("pfHeroF"); if(hf) hf.textContent = g.fat>0 ? g.fat + "g" : "—";

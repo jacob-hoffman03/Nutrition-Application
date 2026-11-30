@@ -1494,3 +1494,22 @@ body{-webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; text
 /* Close day: a real secondary button, not a dashed placeholder */
 .closedaybtn{background:var(--card); border:none; box-shadow:var(--sh-1); color:var(--acc); font-weight:700; border-radius:var(--r-in);}
 .closedaybtn.done{background:var(--acc-soft); box-shadow:none;}
+/* ============ HEALTH ⇄ GOAL CONNECTIONS (2026.11.30-d) ============ */
+.hl-ctx{background:var(--acc-soft);}
+.hl-ok{display:inline-flex;width:28px;height:28px;border-radius:50%;align-items:center;justify-content:center;background:#e6f6ec;color:#146c3f;flex:none;font-style:normal;}
+.hl-ok svg{width:17px;height:17px;}
+.hl-actfit{margin-top:6px;}
+.hl-sync .hl-lead{font-size:13.5px;color:var(--muted);margin:2px 0 4px;}
+.hl-pick{justify-content:flex-start;cursor:pointer;}
+.hl-ck{flex:none;width:22px;height:22px;margin:0;accent-color:var(--acc);}
+.hl-pick > span{flex:1;min-width:0;}
+.hl-gtip{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--card);border:none;border-radius:var(--radius);box-shadow:var(--sh-1);padding:12px 14px;margin:14px 0 2px;font:inherit;color:var(--ink);cursor:pointer;}
+.hl-gtip i{display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:9px;background:#e0245e;color:#fff;flex:none;}
+.hl-gtip i svg{width:18px;height:18px;}
+.hl-gtip > span{flex:1;min-width:0;}
+.hl-gtip b{display:block;font-size:14.5px;}
+.hl-gtip span span{display:block;font-size:12.5px;color:var(--muted);font-weight:600;margin-top:1px;}
+.hl-gtip em{font-style:normal;color:#c6c6d0;font-size:22px;}
+.hl-atip{display:flex;align-items:center;gap:10px;margin-top:10px;padding:10px 12px;border-radius:var(--r-in);background:var(--fill);font-size:13px;line-height:1.4;}
+.hl-atip span{flex:1;}
+.hl-atip .hl-ok{width:24px;height:24px;}

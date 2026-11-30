@@ -22,7 +22,7 @@ const ctx = vm.createContext({
   localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } }
 });
 const src = fs.readFileSync(path.join(__dirname, "..", "js", "health.js"), "utf8");
-vm.runInContext(src + "\nthis.__hl = {hlParser, hlReadExport, hlDerive, hlFindings, hlStatus, hlHeadline, hlConv, hlMs, hlSave, hlLoad, hlKeys, hlChart, hlTrend, hlTile, hlFindRow, HL_KEY};", ctx);
+vm.runInContext(src + "\nthis.__hl = {hlParser, hlReadExport, hlDerive, hlFindings, hlStatus, hlHeadline, hlConv, hlMs, hlSave, hlLoad, hlKeys, hlChart, hlTrend, hlTile, hlFindRow, hlAgeFromDob, hlProfileDiff, hlWeighIns, hlActFit, hlContext, hlSleepNote, HL_KEY};", ctx);
 const H = ctx.__hl;
 
 /* ---- synthetic export ---- */
@@ -33,13 +33,21 @@ for (let d = new Date("2026-08-01T12:00:00"); dstr(d) <= "2026-11-29"; d.setDate
 const watchOn = k => k >= "2026-10-01";
 const recent = k => k >= "2026-11-22"; // last 7 full days before the export day
 const rec = (type, src, unit, s, e, v, extra) => '  <Record type="' + type + '" sourceName="' + src + '" sourceVersion="1" unit="' + unit + '" creationDate="' + e + '" startDate="' + s + '" endDate="' + e + '" value="' + v + '"' + (extra ? ">\n" + extra + "\n  </Record>" : "/>");
-let xml = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE HealthData [\n<!ELEMENT HealthData (ExportDate,Me,(Record|Workout)*)>\n<!ATTLIST Record type CDATA #REQUIRED>\n]>\n<HealthData locale="en_US">\n <ExportDate value="2026-11-29 09:00:00 -0700"/>\n <Me HKCharacteristicTypeIdentifierBiologicalSex="HKBiologicalSexMale"/>\n';
+let xml = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE HealthData [\n<!ELEMENT HealthData (ExportDate,Me,(Record|Workout)*)>\n<!ATTLIST Record type CDATA #REQUIRED>\n]>\n<HealthData locale="en_US">\n <ExportDate value="2026-11-29 09:00:00 -0700"/>\n <Me HKCharacteristicTypeIdentifierDateOfBirth="1990-12-15" HKCharacteristicTypeIdentifierBiologicalSex="HKBiologicalSexMale"/>\n';
 for (const k of days) {
   for (let h = 8; h < 20; h++) {
     xml += rec("HKQuantityTypeIdentifierStepCount", "Jay’s iPhone", "count", T(k, h, 5), T(k, h, 40), 500) + "\n";
     if (watchOn(k)) xml += rec("HKQuantityTypeIdentifierStepCount", "Jay’s Apple Watch", "count", T(k, h, 2), T(k, h, 50), 520) + "\n";
   }
   if (!watchOn(k)) continue;
+  /* RENPHO-style scale: a morning reading in kg (and a heavier evening one that must not win), body fat as a fraction */
+  if (k >= "2026-11-01" && k !== "2026-11-12") {
+    xml += rec("HKQuantityTypeIdentifierBodyMass", "RENPHO", "kg", T(k, 19), T(k, 19), 74) + "\n";
+    xml += rec("HKQuantityTypeIdentifierBodyMass", "RENPHO", "kg", T(k, 7, 10), T(k, 7, 10), 72.5) + "\n";
+    xml += rec("HKQuantityTypeIdentifierBodyFatPercentage", "RENPHO", "%", T(k, 7, 10), T(k, 7, 10), 0.182) + "\n";
+  }
+  if (k === "2026-11-12") xml += rec("HKQuantityTypeIdentifierBodyMass", "RENPHO", "kg", T(k, 18), T(k, 18), 73.5) + "\n"; // evening only: not a morning weigh-in
+  if (k === "2026-10-05") xml += rec("HKQuantityTypeIdentifierHeight", "Health", "cm", T(k, 9), T(k, 9), 178) + "\n";
   for (let h = 0; h < 24; h++) xml += rec("HKQuantityTypeIdentifierBasalEnergyBurned", "Jay’s Apple Watch", "Cal", T(k, h), T(k, h, 59), 80) + "\n";
   for (let i = 0; i < 60; i++) xml += rec("HKQuantityTypeIdentifierHeartRate", "Jay’s Apple Watch", "count/min", T(k, Math.floor(i / 3), (i % 3) * 20), T(k, Math.floor(i / 3), (i % 3) * 20), i === 0 ? 48 : i === 59 ? 150 : 70) + "\n";
   xml += rec("HKQuantityTypeIdentifierRestingHeartRate", "Jay’s Apple Watch", "count/min", T(k, 0), T(k, 23, 59), recent(k) ? 67 : 60) + "\n";
@@ -132,6 +140,31 @@ function parseText(text, chunk){
   ok(H.hlMs("2026-11-01 00:00:00 -0700") === Date.UTC(2026, 10, 1, 7), "timestamps keep their UTC offset");
   ok(H.hlSave(h) && H.hlLoad().lastFull === "2026-11-28", "saves under " + H.HL_KEY + " and loads back");
   ok(store[H.HL_KEY].length < 60000, "stored summary stays small (" + Math.round(store[H.HL_KEY].length / 1024) + " KB for " + Object.keys(h.days).length + " days)");
+
+  console.log("profile connections (2026.11.30-d)");
+  ok(h.me && h.me.dob === "1990-12-15" && /Male/.test(h.me.sex), "birthday and sex read from the Health app's profile");
+  ok(h.ht === 70.1, "height 178 cm stored as 70.1 in, got " + h.ht);
+  const m1 = h.days["2026-11-10"];
+  ok(m1.bm === 159.8 && m1.bmt === "07:10", "weight: the 7:10 reading (72.5 kg = 159.8 lb) wins over the heavier evening one, got " + m1.bm + " at " + m1.bmt);
+  ok(m1.bf === 18.2, "body fat 0.182 stored as 18.2%");
+  const ag = H.hlAgeFromDob("1990-12-15");
+  ok(ag && ag.age === 35 && ag.asOf === "2025-12-15", "age from birthday: 35, counted from the last birthday so it ticks up on Dec 15");
+  ctx.effAge = p => p.age || 0;
+  ctx.ACT_TIERS = [{key:"sedentary", pal:1.2, label:"Sedentary"}, {key:"light", pal:1.375, label:"Light"}, {key:"moderate", pal:1.465, label:"Moderate"}, {key:"active", pal:1.55, label:"Active"}, {key:"very", pal:1.725, label:"Very active"}, {key:"extra", pal:1.9, label:"Extra active"}];
+  ctx.alcData = d => ({std: d.alc || 0});
+  ctx.S = {goals:{profile:{units:"imp", sex:"", age:0, heightIn:70, weightLb:0, bodyFat:0, activityKey:"active"}}, weights:[{d:"2026-11-03", w:160}], days:{"2026-11-25":{alc:2}}};
+  const diff = H.hlProfileDiff(h), dk = diff.map(x => x.k + (x.on ? "+" : "-")).join(",");
+  ok(dk === "sex+,age+,bodyFat-", "offers sex and age (ticked: Fuel has none), body fat (unticked: it changes the formula); height already matches, got " + dk);
+  const wi = H.hlWeighIns(h);
+  ok(wi.length === 27 && !wi.some(w => w.d === "2026-11-03" || w.d === "2026-11-12"), "27 new morning weigh-ins: skips the day Fuel already has and the evening-only day, got " + wi.length);
+  const fit = H.hlActFit(h);
+  ok(fit && fit.tier.key === "sedentary" && Math.abs(fit.pal - 2420/1920) < 0.01 && fit.n === 30, "watch-measured activity: (1,920 + 500) ÷ 1,920 = ×1.26, nearest tier Sedentary over 30 worn days");
+  const cx = H.hlContext(h);
+  ok(cx.some(c => /Drinks logged on Nov 25/.test(c)), "context picks up drinks from the diary in the same week");
+  const rf = H.hlFindings(h).find(f => /Resting heart rate is up/.test(f.t));
+  ok(rf && rf.ctx && rf.ctx.length, "the resting heart rate flag carries that context");
+  ok(/7\.0 h a night/.test(H.hlSleepNote()), "fatigue info gets the watch's sleep: " + H.hlSleepNote().slice(0, 60));
+  delete ctx.S;
 
   console.log("reading the zip the Health app saves");
   const bytes = Buffer.from(xml, "utf8");

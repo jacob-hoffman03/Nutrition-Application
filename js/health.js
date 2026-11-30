@@ -21,6 +21,9 @@ const HL_WORN = 40;             /* heart-rate samples in a day that mean the wat
 const HL_T_HR = "HKQuantityTypeIdentifierHeartRate";
 const HL_T_SLEEP = "HKCategoryTypeIdentifierSleepAnalysis";
 const HL_T_STAND = "HKCategoryTypeIdentifierAppleStandHour";
+const HL_T_MASS = "HKQuantityTypeIdentifierBodyMass";
+const HL_T_FAT = "HKQuantityTypeIdentifierBodyFatPercentage";
+const HL_T_HT = "HKQuantityTypeIdentifierHeight";
 /* summed per day; iPhone and Watch both count steps, so each hour keeps only
    the biggest source (close to how Health itself de-duplicates) */
 const HL_ADD = {
@@ -60,7 +63,7 @@ function hlLoad(){
 }
 function hlSave(h){
   const out = {v:1, days:h.days, events:h.events||[], workouts:h.workouts||[], exportDate:h.exportDate||"",
-    imported:h.imported||0, sources:h.sources||[], from:h.from||null};
+    imported:h.imported||0, sources:h.sources||[], from:h.from||null, me:h.me||null, ht:h.ht||0, synced:h.synced||null};
   let keep = HL_KEEP;
   for(;;){
     try{ localStorage.setItem(HL_KEY, JSON.stringify(out)); return true; }
@@ -145,8 +148,8 @@ function hlWoName(t){
    run the phone out of memory) and only slices out the attributes it needs. */
 function hlParser(){
   const add = {}, avg = {}, hr = {}, sleep = {}, stand = {}, act = {}, wo = {}, woSeen = {}, srcs = {};
-  const events = [], wlist = [];
-  let carry = "", exportDate = "", cur = null, recs = 0, any = false;
+  const events = [], wlist = [], mass = {}, fat = {}, me = {dob:"", sex:""};
+  let carry = "", exportDate = "", cur = null, recs = 0, any = false, height = null;
   function bump(map, key, sub, v){ const o = map[key] || (map[key] = {}); o[sub] = (o[sub]||0) + v; }
   function rec(buf, i, j){
     const type = hlAttr(buf, "type", i, j); if(!type) return;
@@ -189,6 +192,32 @@ function hlParser(){
       const ev = {d: s.slice(0,16), k: k};
       recs++;
       if(buf.charCodeAt(j-1)===47) events.push(ev); else cur = ev; /* threshold arrives in a child MetadataEntry */
+      return;
+    }
+    /* 2026.11.30-d: body measurements — the same inputs your goal formula uses.
+       A smart scale (RENPHO and others) writes weight and body fat here. */
+    if(type===HL_T_MASS || type===HL_T_FAT || type===HL_T_HT){
+      const s = hlAttr(buf, "startDate", i, j), u = hlAttr(buf, "unit", i, j);
+      let v = hlNum(hlAttr(buf, "value", i, j));
+      if(!s || !(v>0)) return;
+      if(type===HL_T_HT){
+        v = u==="cm" ? v/2.54 : u==="m" ? v*39.3701 : u==="ft" ? v*12 : v; /* → inches */
+        if(v>36 && v<100 && (!height || s>height.s)) height = {s:s, v:v};
+        recs++; return;
+      }
+      const day = s.slice(0,10), hm = s.slice(11,16);
+      if(type===HL_T_MASS){
+        v = u==="kg" ? v*2.20462 : u==="g" ? v/453.592 : u==="st" ? v*14 : v; /* → lb */
+        if(!(v>50 && v<700)) return;
+        const o = mass[day];
+        if(!o || hm<o.t) mass[day] = {t:hm, v:v}; /* the day's first reading = its morning weigh-in */
+      }else{
+        if(u==="%" && v<=1) v *= 100;
+        if(!(v>2 && v<70)) return;
+        const o = fat[day];
+        if(!o || hm<o.t) fat[day] = {t:hm, v:v};
+      }
+      recs++;
     }
   }
   function workout(buf, i, j){
@@ -215,6 +244,11 @@ function hlParser(){
     if(c===82){ if(buf.startsWith("Record ", i+1)) rec(buf, i, j); return; }               /* R */
     if(c===47){ if(cur && buf.startsWith("/Record", i+1)){ events.push(cur); cur = null; } return; } /* / */
     if(c===77){                                                                              /* M */
+      if(buf.startsWith("Me ", i+1)){ /* the Health app's own profile: birthday and sex */
+        me.dob = hlAttr(buf, "HKCharacteristicTypeIdentifierDateOfBirth", i, j) || "";
+        me.sex = hlAttr(buf, "HKCharacteristicTypeIdentifierBiologicalSex", i, j) || "";
+        return;
+      }
       if(cur && buf.startsWith("MetadataEntry ", i+1) && hlAttr(buf, "key", i, j)==="HKHeartRateEventThreshold"){
         const v = hlNum(hlAttr(buf, "value", i, j)); if(v>0) cur.th = Math.round(v);
       }
@@ -257,15 +291,18 @@ function hlParser(){
     for(const k in avg) for(const day in avg[k]){ const o = avg[k][day]; D(day)[k] = o.s/o.n; }
     for(const day in sleep){ let b = 0; for(const s in sleep[day]) b = Math.max(b, sleep[day][s]); if(b>0) D(day).slp = b/60; }
     for(const day in wo){ const d = D(day); d.wo = wo[day].n; d.wom = wo[day].m; }
-    const DP = {st:0, ae:0, be:0, mg:0, ex:0, sh:0, fl:0, di:2, hrn:0, hra:1, hrl:0, hrh:0, rhr:1, whr:1, hrv:1, vo2:1, hrr:1, rr:1, spo:1, afb:1, slp:2, wo:0, wom:0};
-    for(const day in days){ const d = days[day]; for(const k in d) d[k] = r(d[k], DP[k]==null ? 1 : DP[k]); }
+    for(const day in mass){ const d = D(day); d.bm = mass[day].v; d.bmt = mass[day].t; }
+    for(const day in fat) D(day).bf = fat[day].v;
+    const DP = {st:0, ae:0, be:0, mg:0, ex:0, sh:0, fl:0, di:2, hrn:0, hra:1, hrl:0, hrh:0, rhr:1, whr:1, hrv:1, vo2:1, hrr:1, rr:1, spo:1, afb:1, slp:2, wo:0, wom:0, bm:1, bf:1};
+    for(const day in days){ const d = days[day]; for(const k in d) if(k!=="bmt") d[k] = r(d[k], DP[k]==null ? 1 : DP[k]); }
     const ks = Object.keys(days).sort();
     ks.slice(0, Math.max(0, ks.length-HL_KEEP)).forEach(k=>{ delete days[k]; });
     const keep0 = Object.keys(days).sort()[0] || "";
     events.sort((a,b)=>a.d<b.d?-1:1);
     wlist.sort((a,b)=>a.d<b.d?-1:1);
     return {v:1, days:days, events:events.filter(e=>e.d.slice(0,10)>=keep0), workouts:wlist.slice(-40),
-      exportDate:exportDate, imported:Date.now(), sources:Object.keys(srcs).slice(0,8), recs:recs, isHealth:any||!!exportDate};
+      exportDate:exportDate, imported:Date.now(), sources:Object.keys(srcs).slice(0,8), recs:recs, isHealth:any||!!exportDate,
+      me:(me.dob || me.sex) ? me : null, ht:height ? r(height.v, 1) : 0};
   }
   return {push:push, finish:finish, count:()=>recs};
 }
@@ -456,6 +493,93 @@ function hlHeadline(h){
   return {days:keys.length, kcal:useTot ? hlMean(tot) : hlMean(act), kcalLbl:useTot ? "kcal burned" : "active kcal", steps:hlMean(st),
     hr:hlMean(hlVals(h, keys, "hra")), rhr:hlMean(hlVals(h, hlKeys(h, 7), "rhr"))};
 }
+/* ---------- connections: Apple Health ⇄ your profile and goal (2026.11.30-d) ----------
+   Fuel's goal has one source: the formula on your profile (sex, age, height,
+   weight, activity). Apple Health already knows most of those, so the export
+   offers them, and you choose. Nothing changes your goal without a tap. */
+function hlAgeFromDob(dob){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(dob||"")) return null;
+  const t = new Date(todayStr()+"T12:00:00"), y = +dob.slice(0,4), m = +dob.slice(5,7)-1, d = +dob.slice(8,10);
+  let last = new Date(t.getFullYear(), m, d, 12);
+  if(last > t) last = new Date(t.getFullYear()-1, m, d, 12);
+  const age = last.getFullYear() - y;
+  if(!(age>=10 && age<=100)) return null;
+  const ds = last.getFullYear()+"-"+String(last.getMonth()+1).padStart(2,"0")+"-"+String(last.getDate()).padStart(2,"0");
+  return {age:age, asOf:ds}; /* asOf = your last birthday, so the age ticks up on the right day */
+}
+function hlHt(inches, met){
+  if(met) return Math.round(inches*2.54)+" cm";
+  const t = Math.round(inches); return Math.floor(t/12)+"′ "+(t%12)+"″";
+}
+function hlLatest(h, field, withinDays){
+  const ks = Object.keys(h.days).sort(), cut = withinDays ? addDays(h.lastFull, -withinDays) : "";
+  for(let i = ks.length-1; i>=0; i--){ const d = h.days[ks[i]]; if(ks[i]<cut) break; if(d[field]>0) return {d:ks[i], v:d[field]}; }
+  return null;
+}
+/* profile fields where Apple Health has a value that Fuel is missing or disagrees with */
+function hlProfileDiff(h){
+  if(!h || typeof S==="undefined" || !S.goals) return [];
+  const p = S.goals.profile || {}, met = p.units==="met", out = [], me = h.me || {};
+  const sx = /Female/.test(me.sex||"") ? "f" : /Male/.test(me.sex||"") ? "m" : "";
+  const cs = p.sex==="male" ? "m" : p.sex==="female" ? "f" : (p.sex||"");
+  if(sx && sx!==cs) out.push({k:"sex", label:"Sex", cur:cs ? (cs==="f" ? "Female" : "Male") : "", show:sx==="f" ? "Female" : "Male", val:sx, on:!cs});
+  const ag = hlAgeFromDob(me.dob), ca = typeof effAge==="function" ? effAge(p) : (p.age||0);
+  if(ag && ag.age!==ca) out.push({k:"age", label:"Age", cur:ca ? ca+" yrs" : "", show:ag.age+" yrs", val:ag, on:!ca});
+  if(h.ht>0 && !(p.heightIn>0 && Math.abs(p.heightIn-h.ht)<0.5)) out.push({k:"height", label:"Height", cur:p.heightIn>0 ? hlHt(p.heightIn, met) : "", show:hlHt(h.ht, met), val:h.ht, on:!(p.heightIn>0)});
+  const bf = hlLatest(h, "bf", 30);
+  if(bf && !(p.bodyFat>0 && Math.abs(p.bodyFat-bf.v)<1)) out.push({k:"bodyFat", label:"Body fat", cur:p.bodyFat>0 ? p.bodyFat+"%" : "", show:bf.v+"% · "+hlDate(bf.d), val:bf.v, on:false,
+    note:"Switches your formula to Katch-McArdle (based on lean mass). Scale body fat can be off by several points."});
+  return out;
+}
+/* morning scale readings Fuel doesn't have yet (one per day, taken before noon) */
+function hlWeighIns(h){
+  if(!h || typeof S==="undefined") return [];
+  const have = {}; (S.weights||[]).forEach(w=>{ have[w.d] = 1; });
+  return Object.keys(h.days).sort().filter(k=>{ const d = h.days[k]; return d.bm>0 && !have[k] && (!d.bmt || d.bmt<"12:00"); })
+    .map(k=>({d:k, w:h.days[k].bm}));
+}
+/* activity level measured by the watch: total burn ÷ resting burn on days it was worn,
+   matched to the nearest of the formula's activity multipliers */
+function hlActFit(h){
+  if(!h || typeof ACT_TIERS==="undefined") return null;
+  const k30 = hlKeys(h, 30), keys = k30.filter(k=>{ const d = h.days[k]; return d && d.be>0 && d.ae>0 && (d.hrn||0)>=HL_WORN; });
+  if(keys.length<7) return null;
+  const pal = hlMean(keys.map(k=>(h.days[k].be+h.days[k].ae)/h.days[k].be));
+  let best = ACT_TIERS[0]; ACT_TIERS.forEach(t=>{ if(Math.abs(t.pal-pal) < Math.abs(best.pal-pal)) best = t; });
+  const wo = k30.reduce((a,k)=>a+((h.days[k]&&h.days[k].wo)||0), 0);
+  return {pal:pal, tier:best, n:keys.length, woWk:wo/k30.length*7};
+}
+/* applies what you ticked: profile fields, then weigh-ins, then one goal recalculation */
+function hlApplyProfile(picks, weights){
+  const p = S.goals.profile;
+  picks.forEach(it=>{
+    if(it.k==="sex") p.sex = it.val;
+    else if(it.k==="age"){ p.age = it.val.age; p.ageAsOf = it.val.asOf; }
+    else if(it.k==="height") p.heightIn = it.val;
+    else if(it.k==="bodyFat") p.bodyFat = Math.round(it.val*10)/10;
+  });
+  let newest = null;
+  (weights||[]).forEach(w=>{ S.weights.push({d:w.d, w:Math.round(w.w*10)/10}); if(!newest || w.d>newest.d) newest = w; });
+  p.updatedAt = todayStr();
+  if(newest) syncWeightFromLog(Math.round(newest.w*10)/10, newest.d); /* sets profile weight from the latest weigh-in and recalculates */
+  else commitGoals("apple-health");
+  const h = hlLoad(); if(h){ h.synced = {at:todayStr(), n:picks.length+(weights||[]).length}; hlSave(h); }
+}
+/* "seen in your data": things from your own logs that commonly move these signals */
+function hlContext(h){
+  const out = [], keys = hlKeys(h, 7);
+  if(typeof S!=="undefined" && S.days && typeof alcData==="function"){
+    const drinks = keys.filter(k=>S.days[k] && alcData(S.days[k]).std>0);
+    if(drinks.length) out.push("Drinks logged on "+drinks.slice(-3).map(k=>hlDate(k)).join(", "));
+  }
+  const sl = hlVals(h, keys, "slp");
+  if(sl.length>=3 && hlMean(sl)<6.5) out.push("Sleep averaged "+hlFmt(hlMean(sl), 1)+" hours a night");
+  const b = hlBase(h, "wo");
+  const woNow = keys.reduce((a,k)=>a+((h.days[k]&&h.days[k].wom)||0), 0);
+  const all = hlKeys(h, 0), woAvgWk = all.length>=21 ? all.reduce((a,k)=>a+((h.days[k]&&h.days[k].wom)||0), 0)/all.length*7 : 0;
+  if(b && woAvgWk>0 && woNow > woAvgWk*1.4) out.push("More training than usual ("+hlFmt(woNow)+" workout minutes vs about "+hlFmt(woAvgWk)+")");
+  return out;
+}
 /* trend: last 7 days vs your normal, as words + a tone (good / bad / flat) */
 function hlTrend(h, mk){
   const M = HL_M[mk], u = hlUnit(mk), b = hlBase(h, mk);
@@ -576,6 +700,9 @@ function hlFindings(h){
   const anyHr = hlKeys(h, 0).some(k=>h.days[k] && h.days[k].hrn>0);
   if(anyHr && worn < Math.min(10, k14.length)) F("info", null, "Watch worn "+worn+" of "+k14.length+" days", "Last "+k14.length+" days",
     "These checks need steady data.", "Wear your watch most of the day, and to bed.");
+  /* connect the flags to your own logs: drinks from the diary, sleep and training from the watch */
+  const ctx = hlContext(h);
+  if(ctx.length) out.forEach(f=>{ if(f.sev!=="good" && (["rhr","hrv","rr","whr"].indexOf(f.mk)>=0 || /Several signals/.test(f.t))) f.ctx = ctx; });
   out.sort((a,b)=>HL_SEV[b.sev]-HL_SEV[a.sev]);
   return out;
 }
@@ -802,6 +929,7 @@ function hlFindRow(f, showLink){
     + '<span class="hl-ftx"><b>'+esc(f.t)+'</b><span>'+esc(f.num)+'</span></span>'
     + '<span class="hl-fsev s-'+f.sev+'">'+esc(HL_SEV_LBL[f.sev])+'</span></button>'
     + (open ? '<div class="hl-fbody"><p>'+esc(f.why)+'</p>'
+      + (f.ctx ? '<p class="hl-act hl-ctx"><b>Seen in your data</b>'+esc(f.ctx.join(" · "))+'</p>' : "")
       + (f.act ? '<p class="hl-act"><b>What to do</b>'+esc(f.act)+'</p>' : "")
       + (showLink && f.mk && HL_M[f.mk] ? '<button class="linkbtn" data-hl-open="'+f.mk+'">See '+esc(HL_M[f.mk].n.toLowerCase())+'</button>' : "")
       + '</div>' : "")
@@ -813,18 +941,82 @@ function hlFuelCard(h, keys){
   const burn = hlMean(tot), maint = (S.goals && S.goals.maintenance>0) ? S.goals.maintenance : 0;
   const eaten = keys.filter(k=>S.days && S.days[k] && !isLocked(k) && dayHasData(S.days[k])).map(k=>totals(k).cal).filter(v=>v>0);
   const ate = hlMean(eaten);
+  const ad = S.goals && S.goals.adaptive, learned = ad && ad.ok && ad.value>0 ? ad.value : 0;
   const row = (l, s, v) => '<div class="hl-frow"><span><b>'+esc(l)+'</b><span>'+esc(s)+'</span></span><b>'+v+'<small> kcal</small></b></div>';
   let note;
   if(maint>0){
     const gap = Math.round(burn-maint);
-    note = Math.abs(gap) < 100 ? "They agree within 100 kcal."
-      : "Apple's number is "+hlFmt(Math.abs(gap))+" kcal "+(gap>0?"higher":"lower")+". Your goal keeps using Fuel's, because it comes from how your weight actually changed.";
-  }else note = "Set up your calorie goal and Fuel's own estimate shows here.";
+    note = Math.abs(gap) < 100 ? "Apple and your goal agree within 100 kcal."
+      : "Apple's number is "+hlFmt(Math.abs(gap))+" kcal "+(gap>0?"higher":"lower")+" than your goal's maintenance. Wrist estimates can be well off, so your goal stays on the formula"+(learned ? ", and the learned number is the reality check." : ".");
+  }else note = "Fill in your stats (sex, age, height, weight, activity) and your maintenance shows here.";
+  const fit = hlActFit(h), p = (S.goals && S.goals.profile) || {}, cur = typeof actTier==="function" ? actTier(p) : null;
+  let act = "";
+  if(fit){
+    const same = cur && cur.key===fit.tier.key;
+    act = '<div class="hl-drow hl-actfit"><span><b>Activity, measured</b><span>Your watch: ×'+fit.pal.toFixed(2)+' ('+hlFmt(fit.woWk, 1)+' workouts a week). '
+      + (same ? 'Matches your setting, '+esc(cur.label)+'.' : esc(fit.tier.label)+' fits best'+(cur ? '; you have '+esc(cur.label)+'.' : '.'))+'</span></span>'
+      + (same ? '<span class="hl-ok">'+HL_ICO.good+'</span>' : '<button class="hl-sbtn" data-hl-act="'+fit.tier.key+'">Use '+esc(fit.tier.label)+'</button>')+'</div>';
+  }
   return '<div class="card hl-fuel"><div class="hl-ctitle">Burn vs. Fuel</div>'
-    + row("Apple Watch", "Burned per day", hlFmt(burn))
-    + (maint>0 ? row("Fuel", "Maintenance, from weigh-ins + food log", hlFmt(maint)) : "")
+    + row("Apple Watch", "Burned per day, "+tot.length+" days", hlFmt(burn))
+    + (maint>0 ? row("Your goal’s maintenance", "Formula from your profile", hlFmt(maint)) : "")
+    + (learned ? row("Learned by Fuel", "Your food log + weight trend", hlFmt(learned)) : "")
     + (ate ? row("You ate", "Per logged day ("+eaten.length+")", hlFmt(ate)) : "")
-    + '<div class="hl-note">'+esc(note)+'</div></div>';
+    + '<div class="hl-note">'+esc(note)+'</div>' + act + '</div>';
+}
+/* Diary score info: your watch's sleep, as context next to the fatigue estimate */
+function hlSleepNote(){
+  const h = hlLoad(); if(!h) return "";
+  const keys = hlKeys(h, 7), sl = hlVals(h, keys, "slp"); if(sl.length<3) return "";
+  const last = h.days[h.lastFull] && h.days[h.lastFull].slp;
+  return "Apple Watch sleep: "+hlFmt(hlMean(sl), 1)+" h a night for the week to "+hlDate(h.lastFull)
+    +(last ? " ("+hlFmt(last, 1)+" h that night)" : "")+". Sleep isn't scored here, but it's the biggest driver of tiredness"
+    +(hlMean(sl)<7 ? ", and you're under the 7 hours adults need." : ".");
+}
+/* Profile hero + Calorie Goal page: point at Apple Health when it can fill a gap */
+function hlCanFill(){
+  const h = hlLoad(); if(!h) return false;
+  const p = S.goals.profile || {};
+  return hlProfileDiff(h).some(it=>!it.cur) || (!(p.weightLb>0) && hlWeighIns(h).length>0);
+}
+function paintGoalsHealth(){
+  const tip = document.getElementById("hlGoalsTip"), at = document.getElementById("hlActTip"), h = hlLoad();
+  if(tip){
+    const diff = h ? hlProfileDiff(h) : [], wi = h ? hlWeighIns(h) : [];
+    const names = diff.map(it=>it.label.toLowerCase()).concat(wi.length ? [wi.length+" new weigh-in"+(wi.length>1?"s":"")] : []);
+    const list = names.length>1 ? names.slice(0,-1).join(", ")+" and "+names[names.length-1] : names.join("");
+    tip.innerHTML = names.length ? '<button class="hl-gtip" data-hl-go="sync"><i>'+HL_CAT.heart.ico+'</i><span><b>Apple Health has your '+esc(list)+'</b>'
+      + '<span>Review and use '+(names.length>1 || wi.length>1 ? "them" : "it")+' in your goal</span></span><em>›</em></button>' : "";
+  }
+  if(at){
+    const fit = h ? hlActFit(h) : null, cur = typeof actTier==="function" ? actTier(S.goals.profile) : null;
+    at.innerHTML = !fit ? "" : '<div class="hl-atip">' + (cur && cur.key===fit.tier.key
+      ? '<i class="hl-ok">'+HL_ICO.good+'</i><span>Your Apple Watch agrees: ×'+fit.pal.toFixed(2)+' over the last '+fit.n+' days.</span>'
+      : '<span>Your Apple Watch measures ×'+fit.pal.toFixed(2)+' over '+fit.n+' days, closest to <b>'+esc(fit.tier.label)+'</b>.</span><button class="hl-sbtn" data-hl-act="'+fit.tier.key+'">Use it</button>')
+      + '</div>';
+  }
+}
+/* Apple Health → your profile: what it has that Fuel doesn't (or disagrees on), ticked to apply */
+let hlSyncOff = {};
+function hlSyncCard(h){
+  const diff = hlProfileDiff(h), wi = hlWeighIns(h);
+  if(!diff.length && !wi.length){
+    return h.me || h.ht || hlLatest(h, "bm") ? '<div class="card hl-sync"><div class="hl-drow"><span><b>Your profile matches Apple Health</b><span>Sex, age, height and weigh-ins are in sync</span></span><span class="hl-ok">'+HL_ICO.good+'</span></div></div>' : "";
+  }
+  const ck = (id, on) => '<input type="checkbox" class="hl-ck" data-hl-pick="'+id+'"'+(on ? " checked" : "")+'>';
+  let rows = diff.map(it=>{
+    const on = hlSyncOff[it.k]==null ? it.on : !hlSyncOff[it.k];
+    return '<label class="hl-drow hl-pick">'+ck(it.k, on)+'<span><b>'+esc(it.label)+': '+esc(it.show)+'</b><span>'
+      + (it.cur ? 'Fuel has '+esc(it.cur) : 'Not set in Fuel yet')+(it.note ? ' · '+esc(it.note) : '')+'</span></span></label>';
+  }).join("");
+  if(wi.length){
+    const on = hlSyncOff.weights==null ? true : !hlSyncOff.weights;
+    rows += '<label class="hl-drow hl-pick">'+ck("weights", on)+'<span><b>'+wi.length+' weigh-in'+(wi.length>1?"s":"")+' from your scale</b><span>'
+      + esc(hlDate(wi[0].d))+(wi.length>1 ? ' – '+esc(hlDate(wi[wi.length-1].d)) : '')+' · morning readings Fuel doesn’t have</span></span></label>';
+  }
+  return '<div class="card hl-sync" id="hlSync"><div class="hl-ctitle">Use in your goal</div>'
+    + '<p class="hl-lead">Apple Health has stats your calorie goal uses. Tick what Fuel should take; the goal, macros, water and nutrient targets all update from it.</p>'
+    + rows + '<button class="hl-btn" data-hl-apply="1">Update my profile</button></div>';
 }
 function hlDataCard(h){
   const auto = !h.from || h.from===h.autoFrom, from = hlFrom(h);
@@ -876,8 +1068,8 @@ function renderHealth(){
     const c = HL_CAT[sec.id];
     html += '<div class="hl-sechead" style="--hc:'+c.c+'"><i>'+c.ico+'</i>'+esc(c.t)+'</div><div class="hl-tiles" style="--hc:'+c.c+'">'+tiles+'</div>';
   });
-  /* 3. how it fits with Fuel, and the data itself */
-  html += hlFuelCard(h, keys) + hlDataCard(h);
+  /* 3. how it connects to your goal, and the data itself */
+  html += hlFuelCard(h, keys) + hlSyncCard(h) + hlDataCard(h);
   box.innerHTML = html;
 }
 /* metric detail page: big number, interactive chart, stats, related checks, plain-language explainer */
@@ -992,6 +1184,31 @@ async function hlImport(file){
     if(op){ openHMetric(op.getAttribute("data-hl-open")); return; }
     const rg = t.closest("[data-hl-range]");
     if(rg){ if(typeof flagSet==="function") flagSet("hlRange", +rg.getAttribute("data-hl-range")); rerender(); return; }
+    const ac = t.closest("[data-hl-act]");
+    if(ac){ /* use the watch-measured activity level: a profile edit, so the goal recalculates */
+      const k = ac.getAttribute("data-hl-act");
+      S.goals.profile.activityKey = k; S.goals.profile.updatedAt = todayStr();
+      commitGoals("apple-activity");
+      if(typeof showToast==="function") showToast("Activity set to "+((ACT_TIERS.find(x=>x.key===k)||{}).label||k)+" · goal "+goalTotal().toLocaleString()+" kcal");
+      if(typeof renderAll==="function") renderAll();
+      rerender(); return;
+    }
+    const pk = t.closest("[data-hl-pick]");
+    if(pk && t.tagName==="INPUT"){ hlSyncOff[pk.getAttribute("data-hl-pick")] = !pk.checked; return; }
+    if(t.closest("[data-hl-apply]")){
+      const h = hlLoad(); if(!h) return;
+      const picks = [];
+      box.querySelectorAll("[data-hl-pick]").forEach(c=>{ if(c.checked) picks.push(c.getAttribute("data-hl-pick")); });
+      const fields = hlProfileDiff(h).filter(it=>picks.indexOf(it.k)>=0), weights = picks.indexOf("weights")>=0 ? hlWeighIns(h) : [];
+      if(!fields.length && !weights.length) return;
+      const before = goalTotal();
+      hlApplyProfile(fields, weights);
+      hlSyncOff = {};
+      const after = goalTotal();
+      if(typeof showToast==="function") showToast(after ? (after!==before ? "Goal updated: "+after.toLocaleString()+" kcal a day" : "Profile updated · goal unchanged") : "Profile updated");
+      if(typeof renderAll==="function") renderAll();
+      rerender(); return;
+    }
     const fd = t.closest("[data-hl-find]");
     if(fd){ const k = fd.getAttribute("data-hl-find"); hlOpenFind[k] = !hlOpenFind[k]; rerender(); return; }
     if(t.closest("[data-hl-auto]")){ e.preventDefault(); const h = hlLoad(); if(h){ h.from = null; hlSave(h); renderHealth(); } return; }
@@ -1013,6 +1230,24 @@ async function hlImport(file){
     const box = document.getElementById(id); if(!box) return;
     box.addEventListener("click", onClick);
     box.addEventListener("pointerover", onOver);
+  });
+  /* Calorie Goal page: the Apple Health tip and the watch-measured activity */
+  ["hlGoalsTip","hlActTip"].forEach(id=>{
+    const el = document.getElementById(id); if(!el) return;
+    el.addEventListener("click", function(e){
+      if(e.target.closest("[data-hl-go]")){
+        commitGoalsInputs(); save();
+        showView("health");
+        const s = document.getElementById("hlSync"), v = document.querySelector(".view.active");
+        if(s && v) v.scrollTop = Math.max(0, s.offsetTop - 70);
+        return;
+      }
+      const ac = e.target.closest("[data-hl-act]"); if(!ac) return;
+      commitGoalsInputs();
+      S.goals.profile.activityKey = ac.getAttribute("data-hl-act");
+      commitGoals("apple-activity");
+      renderGoals(); renderDiary();
+    });
   });
   const hb = document.getElementById("hlBody");
   if(hb) hb.addEventListener("change", function(e){
