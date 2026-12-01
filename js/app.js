@@ -30,14 +30,14 @@ document.getElementById("zoneX").onclick = ()=>document.getElementById("zoneShee
 function closeInfoSheet(){ document.getElementById("infoSheet").classList.remove("open"); }
 document.getElementById("infoScrim").onclick = closeInfoSheet;
 document.getElementById("infoX").onclick = closeInfoSheet;
-function foodThumb(f){ return f.img ? '<img src="'+f.img+'" alt="">' : (f.kind==="supp"?MEAL_ICON.supplements:FOOD_ICON); }
+function foodThumb(f){ const im = f.img || foodPhoto(f.n); return im ? '<img src="'+im+'" alt="">' : (f.kind==="supp"?MEAL_ICON.supplements:FOOD_ICON); }
 function sheetRowHtml(f, subExtra){
   const thumb = foodThumb(f);
   const diy = isCustom(f.n) ? '<span class="diy">DIY</span>' : "";
   const ver = isVerifiedFood(f.n) ? '<span class="verfd">Verified</span>' : "";
   /* remembered serving: "last: 2 scoops · 240 kcal" beats the generic per-serving line */
   const ls = S.lastServ && S.lastServ[f.n];
-  let sub = Math.round(f.cal)+'kcal / '+esc(f.s);
+  let sub = Math.round(f.cal)+' kcal · '+esc(f.s);
   if(ls && ls.q>0){
     const serv = lastServServings(f, ls);
     sub = 'last: '+trimNum(ls.q)+' '+esc(ls.u==="serv"?servUnitLabel(f):ls.u)+' · '+Math.round(f.cal*serv)+' kcal';
@@ -187,13 +187,16 @@ function bindMealCards(){
     };
   });
 }
-/* one suggested meal: its foods with ± per food, totals, why, one Add button */
+/* one suggested meal: each food with its photo and your logged amount (in its units), ± per food,
+   totals, why it was picked, one Add button. A new combination wears a "New" tag. */
 function mealCardHtml(m, i){
   const kc = m.items.reduce((a,it)=>a+it.f.cal*it.serv, 0), p = m.items.reduce((a,it)=>a+(it.f.p||0)*it.serv, 0);
-  return '<div class="mealidea" data-mi="'+i+'">'+
-    '<div class="mc-top"><span class="mc-kc"><b>'+Math.round(kc).toLocaleString()+'</b> kcal · <b>'+Math.round(p)+'</b> g protein</span></div>'+
-    m.items.map((it,j)=>'<div class="mc-it"><span class="mc-n">'+locPrefixHTML(it.f.loc)+esc(it.f.n)+'<small>'+Math.round(it.f.cal*it.serv)+' kcal</small></span>'+
-      '<span class="mc-q"><button data-ms="-" data-i="'+j+'" aria-label="Less '+esc(it.f.n)+'">−</button><b>'+trimNum(it.serv)+'×</b><button data-ms="+" data-i="'+j+'" aria-label="More '+esc(it.f.n)+'">+</button></span></div>').join("")+
+  return '<div class="mealidea'+(m.isNew ? ' isnew' : '')+'" data-mi="'+i+'">'+
+    '<div class="mc-top"><span class="mc-kc"><b>'+Math.round(kc).toLocaleString()+'</b> kcal · <b>'+Math.round(p)+'</b> g protein</span>'+(m.isNew ? '<span class="mc-tag">New</span>' : '')+'</div>'+
+    m.items.map((it,j)=>{ const im = foodPhoto(it.f.n);
+      return '<div class="mc-it">'+(im ? '<span class="mc-th"><img src="'+im+'" alt=""></span>' : '<span class="mc-th mc-ph" aria-hidden="true">'+esc((it.f.n||"?").charAt(0).toUpperCase())+'</span>')+
+      '<span class="mc-n">'+locPrefixHTML(it.f.loc)+esc(it.f.n)+'<small>'+esc(fmtAmount(it.f, it.serv))+' · '+Math.round(it.f.cal*it.serv)+' kcal</small></span>'+
+      '<span class="mc-q"><button data-ms="-" data-i="'+j+'" aria-label="Less '+esc(it.f.n)+'">−</button><button data-ms="+" data-i="'+j+'" aria-label="More '+esc(it.f.n)+'">+</button></span></div>'; }).join("")+
     '<div class="mc-why">'+esc(m.why)+' · '+esc(m.fit)+'</div>'+
     '<button class="mc-add">Add meal · '+Math.round(kc).toLocaleString()+' kcal</button></div>';
 }
@@ -204,21 +207,15 @@ function renderSheetResults(q0){
   let list = sheetTab==="recent" ? recentFoods()
     : sheetTab==="favorites" ? S.favorites.map(n=>findFood(n)).filter(Boolean) /* by name: resolves custom + verified */
     : sheetTab==="supps" ? allFoods().filter(f=>f.kind==="supp") /* his whole stack, defaults + custom — never buried in All (2026.10.14-i) */
-    : (function(){ const all = allFoods(); const cust = all.filter(f=>isCustom(f.n)).reverse(); return cust.concat(all.filter(f=>!isCustom(f.n))); })(); /* All: his foods first, then built-ins — via allFoods() so removed built-ins stay removed (2026.10.14-i) */ /* All: his foods first, then default foods not already his */
+    : myFoods(); /* All: your saved foods first (newest first), then other foods you've logged */
+  if(q && sheetTab==="recent") list = myFoods(); /* searching from Recent covers every food of yours, not just the last two weeks */
   if(q) list = list.filter(f => f.n.toLowerCase().includes(q) || (f.loc||"").toLowerCase().includes(q)); /* searching a place finds its foods too */
   if(!q && sheetTab==="recent" && !list.length) list = allFoods();
   if(sheetSort==="name") list = list.slice().sort((a,b)=>a.n.localeCompare(b.n));
   else if(["p","c","f","cal"].includes(sheetSort)) list = list.slice().sort((a,b)=>(b[sheetSort]||0)-(a[sheetSort]||0)); /* macro sorts, same keys as the Foods page */
-  /* Verified section: Fuel's own built-in database sits on top while searching —
-     his foods are never duplicated here (a name he already saved wins). */
-  let verHtml = "";
-  if(q){
-    const seen = new Set(list.map(f=>f.n.toLowerCase()));
-    const ver = VERIFIED_FOODS.filter(f=>f.n.toLowerCase().includes(q) && !seen.has(f.n.toLowerCase()) && !(S.deletedFoods||[]).includes(f.n));
-    if(ver.length) verHtml = '<div class="flabel" style="margin:2px 0 6px">Verified foods</div>' +
-      ver.slice(0, 12).map(f=>sheetRowHtml(f)).join("") /* 2026.10.21-e (audit): bare .map(sheetRowHtml) leaked the row index into the serving sub-line */ +
-      (list.length ? '<div class="flabel" style="margin:10px 0 6px">Your foods</div>' : "");
-  }
+  /* 2026.11.30-h: blank slate. Fuel's built-in list never surfaces here: search and All
+     cover only your foods, saved or logged (built-ins still resolve old entries by name). */
+  const verHtml = "";
   box.innerHTML = verHtml + list.slice(0, 40).map(f=>sheetRowHtml(f)).join("") ||
     '<div class="empty">No matches for &ldquo;'+esc(rawQ)+'&rdquo;.<br><button class="ghostbtn" id="emptyCreate" style="margin-top:10px">Create &ldquo;'+esc(rawQ)+'&rdquo; as new food</button></div>';
   const ec = document.getElementById("emptyCreate");
@@ -395,8 +392,8 @@ function openDetail(f){
   document.getElementById("sheetDetail").style.display = "";
   document.getElementById("sheetTitle").textContent = "Log food";
   document.getElementById("dName").innerHTML = locPrefixHTML(f.loc) + esc(f.n);
-  document.getElementById("dSub").textContent = Math.round(f.cal)+"kcal / "+f.s;
-  document.getElementById("dThumb").innerHTML = foodThumb(f);
+  document.getElementById("dSub").textContent = Math.round(f.cal)+" kcal · "+f.s;
+  paintDThumb(f);
   const dm = document.getElementById("dMeals"); dm.innerHTML = "";
   MEALS.forEach(m=>{
     const b = document.createElement("button");
@@ -407,6 +404,25 @@ function openDetail(f){
   });
   paintDUnits(); paintDPresets(); paintDModes(); updateDetail();
 }
+/* 2026.11.30-h: tap the food's picture to add or change its photo; it's saved to the food
+   everywhere (library rows, the diary, meal ideas, the helper), not just this entry */
+function paintDThumb(f){
+  const t = document.getElementById("dThumb"); if(!t || !f) return;
+  const has = !!(f.img || foodPhoto(f.n));
+  t.innerHTML = foodThumb(f)+'<span class="dcam" aria-hidden="true">'+CAM_SVG+'</span>';
+  t.setAttribute("aria-label", (has ? "Change the photo of " : "Add a photo of ")+f.n);
+}
+document.getElementById("dThumb").onclick = ()=>{ if(sheetFood) document.getElementById("dPhotoFile").click(); };
+document.getElementById("dPhotoFile").onchange = function(){
+  const file = this.files && this.files[0]; this.value = "";
+  if(!file || !sheetFood) return;
+  const f = sheetFood;
+  downscalePhoto(file, 480, url=>{
+    setFoodPhoto(f.n, url); save();
+    paintDThumb(f); renderDiary(); renderSheetResults(document.getElementById("sheetSearch").value);
+    showToast("Photo saved to "+f.n);
+  });
+};
 function paintDUnits(){
   const f = sheetFood, box = document.getElementById("dUnits"); box.innerHTML = "";
   const units = [{id:"serv", label:servUnitLabel(f)}];
@@ -570,7 +586,7 @@ function sortFoodList(list){
 }
 function foodRowHtml(f){
   return `<div class="arow2" data-n="${esc(f.n)}"><span class="athumb">${foodThumb(f)}</span>
-     <div class="anm"><b>${locPrefixHTML(f.loc)}${esc(f.n)}</b><span>${Math.round(f.cal)}kcal / ${esc(f.s)}</span></div>
+     <div class="anm"><b>${locPrefixHTML(f.loc)}${esc(f.n)}</b><span>${Math.round(f.cal)} kcal · ${esc(f.s)}</span></div>
      <button class="favstar" data-n="${esc(f.n)}" aria-label="${isFav(f.n)?"Remove from favorites":"Add to favorites"}">${isFav(f.n)?STAR_ON:STAR_OFF}</button>
      <button class="nedit" data-n="${esc(f.n)}" aria-label="Edit food"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button></div>`;
   /* 2026.11.25-a: the row's own + and × are gone — tapping the row already
@@ -3812,7 +3828,8 @@ function grocNutrLine(f){
   return s;
 }
 function grocThumb(f){
-  if(f && f.img) return `<img class="gthumb" src="${f.img}" alt="">`;
+  const im = f && (f.img || foodPhoto(f.n));
+  if(im) return `<img class="gthumb" src="${im}" alt="">`;
   return `<span class="gthumbph">${FOOD_ICON}</span>`;
 }
 function grocLogStats(daysBack){
@@ -3882,8 +3899,7 @@ function renderGrocPick(){
   let pool = grocPickPool();
   if(q){
     pool = pool.filter(f => f.n.toLowerCase().indexOf(q) >= 0 || (f.loc || "").toLowerCase().indexOf(q) >= 0);
-    const seen = new Set(pool.map(f => f.n));
-    VERIFIED_FOODS.filter(f => f.n.toLowerCase().indexOf(q) >= 0 && !seen.has(f.n)).slice(0, 8).forEach(f => pool.push(f));
+    /* 2026.11.30-h: blank slate, no built-in foods here either */
   }
   let html = pool.slice(0, q ? 20 : 8).map(grocPickRowHTML).join("");
   if(q && !pool.some(f => f.n.toLowerCase() === q)){

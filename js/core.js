@@ -146,7 +146,9 @@ const MEAL_ICON = {
 };
 const MEAL_TINT = {breakfast:"#fff3e2", lunch:"#fff3e2", dinner:"#eceeff", snacks:"#f3e9dc", supplements:"#eceeff"};
 const FOOD_ICON = '<svg viewBox="0 0 24 24" fill="none" style="stroke:var(--acc)" stroke-width="2" stroke-linecap="round"><path d="M4 16.5h16"/><path d="M6.5 16.5a5.5 5.5 0 0 1 11 0"/><path d="M12 8.5v2"/><circle cx="12" cy="7" r="1.1" style="fill:var(--acc)" stroke="none"/></svg>';
-const MEAL_SEG = {breakfast:"#ffdca8", lunch:"#ffab3d", dinner:"#ff8f3d", snacks:"#ff7f2a", supplements:"#8b8bf5"};
+/* 2026.11.30-h: one distinct hue per meal (validated: normal-vision and colour-blind separation between
+   neighbours; always shown with a text label). The old four oranges were hard to tell apart. */
+const MEAL_SEG = {breakfast:"#eda100", lunch:"#1baf7a", dinner:"#2a78d6", snacks:"#eb6834", supplements:"#6250d6"};
 const STAR_ON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="#e8a013"><path d="M12 2.6l2.9 5.9 6.5 1-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-1z"/></svg>';
 const STAR_OFF = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#aeb9c4" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2.6l2.9 5.9 6.5 1-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-1z"/></svg>';
 const ICONS = {
@@ -273,7 +275,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.11.30-g";
+const APP_VERSION = "2026.11.30-h";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -640,12 +642,62 @@ function findFood(name){ return allFoods().find(f=>f.n===name) || ((S.deletedFoo
    Stored as f.loc on the food; entries snapshot it, old entries resolve it by name. */
 function locPrefixHTML(loc){ return loc ? `<span class="locpfx">${esc(loc)}</span> ` : ""; }
 function entryLoc(e){ if(e && e.loc) return e.loc; const f = e && findFood(e.n); return (f && f.loc) || ""; }
+/* your foods (2026.11.30-h): the ones you've saved (newest first), then any other food you've
+   logged or starred. Nothing you haven't used yourself. */
+function myFoods(){
+  const gone = new Set(S.deletedFoods||[]), seen = new Set(), out = [];
+  (S.customFoods||[]).slice().reverse().forEach(f=>{ if(f && f.n && !seen.has(f.n)){ seen.add(f.n); out.push(f); } });
+  const more = (S.favorites||[]).slice();
+  Object.keys(S.days||{}).sort().reverse().forEach(k=>{ const ms = (S.days[k]||{}).meals||{}; MEALS.forEach(m=>(ms[m]||[]).forEach(e=>{ if(e && e.n) more.push(e.n); })); });
+  more.forEach(n=>{ if(seen.has(n) || gone.has(n)) return; seen.add(n); const f = findFood(n); if(f) out.push(f); });
+  return out;
+}
 function isVerifiedFood(name){ return !isCustom(name) && VERIFIED_FOODS.some(f=>f.n===name); }
 /* Entry photos: logged meals don't carry a second copy of the library photo —
    the food library is the source of truth; display resolves it by entry name. */
-function entryImg(e){ if(e&&e.img) return e.img; const n=e&&e.n; if(!n) return null;
-  const cf=(S.customFoods||[]).find(f=>f.n===n); if(cf&&cf.img) return cf.img;
-  const lf=findFood(n); return (lf&&lf.img)||null; }
+function entryImg(e){ if(e&&e.img) return e.img; return foodPhoto(e&&e.n); }
+/* ============ ONE PHOTO PER FOOD (2026.11.30-h) ============
+   A photo you attach while adding or logging a food belongs to that food,
+   everywhere: library rows, the diary, meal ideas, the helper. Your own foods
+   keep it on the food (f.img); any other food you log keeps it in
+   S.foodPhotos by name. The newest photo wins. */
+function foodPhoto(name){
+  if(!name) return null;
+  const cf = (S.customFoods||[]).find(f=>f.n===name); if(cf && cf.img) return cf.img;
+  const g = S.foodPhotos && S.foodPhotos[name]; if(g) return g;
+  const lf = findFood(name); return (lf && lf.img) || null;
+}
+function setFoodPhoto(name, img){
+  if(!name || !img || !/^data:image\//.test(img)) return;
+  const cf = (S.customFoods||[]).find(f=>f.n===name);
+  if(cf) cf.img = img;
+  else (S.foodPhotos = S.foodPhotos || {})[name] = img;
+  /* entries that carried their own copy of an older photo now show the food's photo */
+  for(const k in (S.days||{})){ const ms = (S.days[k]||{}).meals||{}; Object.keys(ms).forEach(m=>(ms[m]||[]).forEach(e=>{ if(e && e.n===name && e.img) e.img = null; })); }
+}
+/* ============ AMOUNTS IN YOUR UNITS (2026.11.30-h) ============
+   1.5 servings of "4 oz (113 g)" reads "6 oz", 3 of "1 large (50 g)" reads
+   "3 large", 1 of "1 cup cooked (158 g)" reads "1 cup cooked". If you log a food
+   in grams or ounces, that's the unit you see. */
+const AMT_PLURAL = {cup:"cups", slice:"slices", bar:"bars", scoop:"scoops", tortilla:"tortillas", bottle:"bottles", jar:"jars",
+  piece:"pieces", can:"cans", packet:"packets", serving:"servings", link:"links", strip:"strips", patty:"patties", egg:"eggs",
+  block:"blocks", item:"items", container:"containers", pouch:"pouches", cookie:"cookies", muffin:"muffins", bagel:"bagels", wrap:"wraps", sandwich:"sandwiches", glass:"glasses"};
+function fmtAmount(f, serv){
+  serv = +serv || 0;
+  const trim = v => String(Math.round(v*100)/100);
+  const frac = v => { const w = Math.floor(v+1e-9), r = Math.round((v-w)*100)/100, g = {0.25:"¼", 0.5:"½", 0.75:"¾", 0.33:"⅓", 0.67:"⅔"}[r];
+    return r===0 ? String(w) : g ? (w ? w+g : g) : trim(v); };
+  const s = String((f && f.s) || "");
+  const ls = f && S.lastServ && S.lastServ[f.n];
+  const gp = (s.match(/([\d.]+)\s*g\b/i)||[])[1];
+  if(ls && (ls.u==="g" || ls.u==="oz") && +gp>0) return ls.u==="g" ? Math.round(serv*gp)+" g" : frac(Math.round(serv*gp/28.3495*4)/4)+" oz";
+  const m = s.match(/^\s*(\d+(?:\.\d+)?|\d+\/\d+)\s+([^()]+?)\s*(?:\(.*\))?\s*$/);
+  if(!m) return frac(serv)+" × "+s;
+  const base = m[1].indexOf("/")>0 ? m[1].split("/")[0]/m[1].split("/")[1] : +m[1];
+  const amt = base*serv, words = m[2].trim().replace(/,$/,"").split(/\s+/);
+  if(amt>1 && AMT_PLURAL[words[0].toLowerCase()]) words[0] = AMT_PLURAL[words[0].toLowerCase()];
+  return frac(amt)+" "+words.join(" ");
+}
 /* Food badges: 3 dots under the food title — Bulk (green), Lean (blue), Fiber (amber).
    Gray = doesn't qualify. Bulk = energy-dense food that helps hit the surplus
    (protein under 35% of calories). Lean = protein-forward (30%+ of cal from protein,
@@ -929,9 +981,12 @@ function renderDiary(){
     html += items.length ? items.map(e=>{ const im = entryImg(e);
       const eqty = (e.qty==null||isNaN(e.qty)) ? 1 : e.qty; /* 2026.10.09-f: old/seed entries may lack qty/s */
       const eserv = e.s || "1 serving";
-      const sub = (e.nutrs && e.nutrs.length)
-        ? `${esc(eserv)}${eqty>1?` × ${eqty}`:""} · ${e.nutrs.map(x=>`${r1(x.amt)} ${esc(x.u)}`).join(" + ")}`
-        : `${eqty} × ${esc(eserv)}`;
+      /* 2026.11.30-h: the amount in the food's own units ("6 oz", "1½ cups cooked"); a
+         supplement also lists what's in it; food entries no longer tack fiber/sodium on */
+      const amt = eserv==="manual entry" ? "manual entry" : fmtAmount({n:e.n, s:eserv}, eqty);
+      const sub = (e.kind==="supp" && e.nutrs && e.nutrs.length)
+        ? `${esc(amt)} · ${e.nutrs.map(x=>`${r1(x.amt)} ${esc(x.u)}`).join(" + ")}`
+        : esc(amt);
       return `<div class="logrow">${im?`<span class="lthumb"><img src="${im}" alt=""></span>`:""}<span class="nm"><span class="nmt">${locPrefixHTML(entryLoc(e))}${esc(e.n)}</span><span class="nmsub">${sub}</span>${foodBadgeHTML(findFood(e.n)||e)}</span><span class="kc">${Math.round(e.cal)}</span><button class="logdel" data-m="${m}" data-id="${e.id}" aria-label="Remove ${esc(e.n)}">×</button></div>`;
     }).join("") : "";
     const wrap = document.createElement("div");
@@ -2036,39 +2091,65 @@ document.getElementById("nutrResetAll").onclick = ()=>{
   save(); renderAnalysis();
 };
 
-/* ============ ANALYSIS ============ */
+/* ============ ANALYSIS (redesign 2026.11.30-h) ============
+   1. Calories: today's total against the goal, one bar split by meal (part-to-whole,
+      2px gaps, rounded ends; past the goal it rescales and marks the goal), and a
+      legend that names every meal with food in it. Empty meals collapse to one line.
+   2. Macros: a progress ring per macro (grams vs target), then where today's calories
+      came from (protein / carbs / fat) against the split your goal is built on, and fiber.
+   3. Biggest contributors: the foods that brought the most calories today. */
+const MAC_COLOR = {p:"#12cfae", c:"#7e7ef2", f:"#fb6f84", fi:"#a78bfa"};
+function anaRing(v, tgt, color, label){
+  const R = 22, C = 2*Math.PI*R, pct = tgt>0 ? v/tgt : 0, fr = Math.min(1, pct);
+  return '<div class="ana-mac"><div class="ana-ring"><svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="'+R+'" fill="none" stroke="var(--fill-2)" stroke-width="6"/>'+
+    (fr>0 ? '<circle cx="28" cy="28" r="'+R+'" fill="none" stroke="'+color+'" stroke-width="6" stroke-linecap="round" stroke-dasharray="'+(C*fr).toFixed(1)+' '+C.toFixed(1)+'" transform="rotate(-90 28 28)"/>' : '')+
+    '</svg><span>'+(tgt>0 ? Math.round(pct*100)+'%' : '–')+'</span></div>'+
+    '<div class="ana-mk">'+label+'</div><div class="ana-mv"><b>'+Math.round(v)+'</b> / '+(tgt>0 ? Math.round(tgt) : '–')+' g</div>'+
+    '<div class="ana-ml">'+(tgt>0 ? (v>=tgt ? (v>tgt*1.1 ? Math.round(v-tgt)+' g over' : 'Target hit') : Math.round(tgt-v)+' g to go') : 'No target yet')+'</div></div>';
+}
 function renderAnalysis(){
-  const k = viewDate(), g = S.goals, t = totals(k), mc = mealCals(k);
-  const dt = new Date(k+"T12:00:00");
-  $("analysisTitle").textContent = k===todayStr() ? "Today" : (dt.getMonth()+1)+"/"+dt.getDate()+"/"+String(dt.getFullYear()).slice(2);
-  const mCal = g.maintenance>0?g.maintenance:0, tCal = mCal+(g.surplus>0?g.surplus:0);
+  const k = viewDate(), g = S.goals, t = totals(k), mc = mealCals(k), goal = goalTotal();
+  const dt = new Date(k+"T12:00:00"), isT = k===todayStr();
+  $("analysisTitle").textContent = isT ? "Today" : (dt.getMonth()+1)+"/"+dt.getDate()+"/"+String(dt.getFullYear()).slice(2);
+  /* 1. calories */
   $("aCal").textContent = Math.round(t.cal).toLocaleString();
-  $("aGoal").innerHTML = FLAGI + Math.round(tCal).toLocaleString();
-  const C = 339.29;
-  let acc = 0, segHtml = "";
-  MEALS.forEach(m => {
-    const frac = tCal>0 ? mc[m]/tCal : 0;
-    if(frac > 0.004){
-      segHtml += `<circle cx="64" cy="64" r="54" fill="none" stroke="${MEAL_SEG[m]}" stroke-width="13" stroke-dasharray="${(C*frac).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-C*acc).toFixed(2)}" stroke-linecap="butt"/>`;
-    }
-    acc += frac;
-  });
-  $("aSeg").innerHTML = segHtml;
-  const tot = t.cal;
-  $("aMealTable").innerHTML = MEALS.map(m=>{
-    const pct = tot>0 ? Math.round(mc[m]/tot*100) : 0;
-    return `<tr><td><span class="mdot" style="background:${MEAL_SEG[m]}"></span>${MEAL_LABEL[m]}</td><td>${Math.round(mc[m]).toLocaleString()} kcal</td><td>${pct}%</td></tr>`;
-  }).join("");
-  $("aNote").innerHTML = tot>0
-    ? (tot>tCal ? `<b style="color:var(--ink)">${Math.round(tot-tCal).toLocaleString()} kcal over</b> your daily target of ${Math.round(tCal).toLocaleString()}.<br>` : `<b style="color:var(--ink)">${Math.round(tCal-tot).toLocaleString()} kcal to go</b> to your daily target of ${Math.round(tCal).toLocaleString()}.<br>`) + `Protein ${r1(t.p)}g of ${g.protein}g.`
-    : `Nothing logged yet.<br>Tap + on a meal to start.`;
-  $("abarC").style.width = barW(t.c,g.carbs);
-  $("abarP").style.width = barW(t.p,g.protein);
-  $("abarF").style.width = barW(t.f,g.fat);
-  $("abarFi").style.width = barW(fiberTotal(k),fiberTarget());
-  $("avalCv").textContent = r1(t.c); $("avalCg").textContent = tgtTxt(g.carbs);
-  $("avalPv").textContent = r1(t.p); $("avalPg").textContent = tgtTxt(g.protein);
-  $("avalFv").textContent = r1(t.f); $("avalFg").textContent = tgtTxt(g.fat);
-  $("avalFiv").textContent = r1(fiberTotal(k)); $("avalFig").textContent = tgtTxt(fiberTarget());
+  $("aGoal").textContent = goal>0 ? " of "+goal.toLocaleString()+" kcal" : " kcal";
+  const chip = $("aChip"), left = goal - t.cal;
+  chip.className = "ana-chip"+(goal>0 && t.cal>0 ? (left>=0 ? " ok" : " over") : "");
+  chip.textContent = !(goal>0) ? "No goal yet" : !(t.cal>0) ? Math.round(goal).toLocaleString()+" to go" : left>=0 ? Math.round(left).toLocaleString()+" to go" : Math.round(-left).toLocaleString()+" over";
+  const scale = Math.max(goal, t.cal, 1), full = MEALS.filter(m=>mc[m]>0.5);
+  $("aSeg").innerHTML = full.map(m=>'<i style="flex:0 0 '+(mc[m]/scale*100).toFixed(2)+'%;background:'+MEAL_SEG[m]+'" title="'+MEAL_LABEL[m]+' '+Math.round(mc[m])+' kcal"></i>').join("")+
+    (goal>0 && t.cal>goal ? '<span class="ana-goalmk" style="left:'+(goal/scale*100).toFixed(2)+'%"></span>' : '');
+  $("aSeg").setAttribute("aria-label", full.length ? "Calories by meal: "+full.map(m=>MEAL_LABEL[m]+" "+Math.round(mc[m])+" kcal").join(", ") : "No calories logged");
+  const empty = MEALS.filter(m=>!(mc[m]>0.5) && m!=="supplements");
+  $("aMealTable").innerHTML = full.map(m=>'<div class="ana-lrow"><span class="ana-dot" style="background:'+MEAL_SEG[m]+'"></span><span class="ana-ln">'+MEAL_LABEL[m]+'</span>'+
+      '<span class="ana-lv"><b>'+Math.round(mc[m]).toLocaleString()+'</b> kcal</span><span class="ana-lp">'+(t.cal>0 ? Math.round(mc[m]/t.cal*100) : 0)+'%</span></div>').join("")+
+    (full.length && empty.length ? '<div class="ana-empty">Nothing logged yet: '+empty.map(m=>MEAL_LABEL[m].toLowerCase()).join(", ")+'</div>' : '');
+  $("aNote").innerHTML = t.cal>0 ? (goal>0 ? Math.round(t.cal/goal*100)+"% of "+(isT ? "today's" : "the day's")+" goal" : "Set up your goal to see how this compares.")
+    : (isT ? "Nothing logged yet. Tap + on a meal to start." : "Nothing was logged this day.");
+  /* 2. macros */
+  $("aMacros").innerHTML = anaRing(t.p, g.protein||0, MAC_COLOR.p, "Protein") + anaRing(t.c, g.carbs||0, MAC_COLOR.c, "Carbs") + anaRing(t.f, g.fat||0, MAC_COLOR.f, "Fat");
+  const kc = {p:t.p*4, c:t.c*4, f:t.f*9}, sum = kc.p + kc.c + kc.f;
+  const gk = {p:(g.protein||0)*4, c:(g.carbs||0)*4, f:(g.fat||0)*9}, gsum = gk.p + gk.c + gk.f;
+  const pct = (o, s, x)=> s>0 ? Math.round(o[x]/s*100) : 0;
+  $("aMacSub").textContent = sum>0 ? Math.round(sum).toLocaleString()+" kcal from macros" : "";
+  const splitBar = (o, s)=> ["p","c","f"].map(x=>'<i style="flex:0 0 '+(s>0 ? o[x]/s*100 : 0).toFixed(2)+'%;background:'+MAC_COLOR[x]+'"></i>').join("");
+  $("aSplit").innerHTML = sum>0 ? '<div class="ana-k2">Where today\'s calories came from</div>'+
+      '<div class="ana-srow"><span class="ana-slbl">Today</span><div class="ana-bar ana-bar-sm">'+splitBar(kc, sum)+'</div></div>'+
+      (gsum>0 ? '<div class="ana-srow"><span class="ana-slbl">Goal</span><div class="ana-bar ana-bar-sm ana-bar-goal">'+splitBar(gk, gsum)+'</div></div>' : '')+
+      '<div class="ana-skey">'+[["p","Protein"],["c","Carbs"],["f","Fat"]].map(x=>'<span><span class="ana-dot" style="background:'+MAC_COLOR[x[0]]+'"></span>'+x[1]+' <b>'+pct(kc, sum, x[0])+'%</b>'+(gsum>0 ? ' <small>goal '+pct(gk, gsum, x[0])+'%</small>' : '')+'</span>').join("")+'</div>'
+    : '';
+  const fib = fiberTotal(k), ft = fiberTarget();
+  $("aFiber").innerHTML = '<div class="ana-frow"><span class="ana-ln">Fiber</span><div class="ana-ftrack"><i style="width:'+(ft>0 ? Math.min(100, fib/ft*100) : 0)+'%;background:'+MAC_COLOR.fi+'"></i></div>'+
+    '<span class="ana-lv"><b>'+r1(fib)+'</b> / '+tgtTxt(ft)+' g</span></div>';
+  /* 3. biggest contributors */
+  const d = S.days[k] || emptyDay(), ents = [];
+  MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{ if(e && (+e.cal||0)>0) ents.push({e, m}); }));
+  ents.sort((a,b)=>(+b.e.cal||0)-(+a.e.cal||0));
+  $("aTop").innerHTML = ents.length ? ents.slice(0,5).map(x=>{ const e = x.e, im = entryImg(e);
+      return '<div class="ana-top">'+(im ? '<span class="ana-tth"><img src="'+im+'" alt=""></span>' : '<span class="ana-tth ana-tph" aria-hidden="true">'+esc((e.n||"?").charAt(0).toUpperCase())+'</span>')+
+        '<span class="ana-tn"><b>'+esc(e.n)+'</b><small><span class="ana-dot" style="background:'+MEAL_SEG[x.m]+'"></span>'+MEAL_LABEL[x.m]+(e.s && e.s!=="manual entry" ? ' · '+esc(fmtAmount({n:e.n, s:e.s}, e.qty||1)) : '')+'</small></span>'+
+        '<span class="ana-tv"><b>'+Math.round(e.cal).toLocaleString()+'</b> kcal<small>'+(t.cal>0 ? Math.round(e.cal/t.cal*100) : 0)+'% · '+Math.round(e.p||0)+' g protein</small></span></div>'; }).join("")
+    : '<div class="ana-empty" style="padding:4px 0 2px">'+(isT ? "Log a meal and the foods that matter most show up here." : "Nothing was logged this day.")+'</div>';
   paintNutrients(k);
 }

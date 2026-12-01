@@ -5,9 +5,13 @@
    3. Repeated meals are found; meals are also GROWN from foods you pair:
       chicken + rice (lunch) and rice + soy sauce (dinner) -> chicken + rice + soy sauce.
    4. Time of day: breakfast ideas use breakfast foods only.
-   5. Portions: your usual serving at that meal, resized toward the calories left
-      for this meal (within half to 1.75x; foods eaten by the piece change by whole
-      units; sauces stay put). No goal -> your usual portions.
+   5. Portions (strict, 2026.11.30-h): exactly the amount you log most often at that
+      meal, shown in the food's own units ("6 oz", "1½ cups cooked"); never resized.
+      The calories left only rank ideas and say how a meal fits.
+   8. Blank slate: nothing is suggested until you've logged your own meals, and the
+      built-in food list never shows in search.
+   9. Photos: a food's photo is saved once and shows on meal ideas and in the diary
+      after the meal is added.
    6. A meal already eaten today drops down the list.
    7. The Add food sheet shows the ideas, ± changes a portion, Add meal logs every
       food with one Undo. */
@@ -81,22 +85,34 @@ const SEED = `
   ok(bf.every(m => m.items.every(i => ["Eggs","Sourdough toast","Greek yogurt","Blueberries"].includes(i.f.n))), "breakfast ideas only use breakfast foods: " + JSON.stringify(names(bf)));
   ok(bf.some(m => /6 times for breakfast/.test(m.why)), "a breakfast you repeat says how often");
 
-  console.log("portions");
+  console.log("portions: exactly what you log, in your units");
   ev(`S.goals.profile = Object.assign(S.goals.profile, {sex:"m", age:25, ageAsOf:todayStr(), heightIn:70, weightLb:165, activityKey:"moderate"}); commitGoals("t"); aiSetRate(0.5);`);
   const eggs = ev("mealIdeas('breakfast', todayStr(), 3)").find(m => m.items.some(i => i.f.n === "Eggs"));
-  ok(eggs && eggs.items.every(i => i.f.n !== "Eggs" || Number.isInteger(i.serv)), "eggs change by whole eggs: " + (eggs && eggs.items.map(i => i.f.n + "×" + i.serv).join(", ")));
+  const egg = eggs && eggs.items.find(i => i.f.n === "Eggs"), toast = eggs && eggs.items.find(i => i.f.n === "Sourdough toast");
+  ok(egg && egg.serv === 3 && egg.amt === "3 large" && toast.amt === "2 slices", "eggs and toast come in exactly as logged: " + (eggs && eggs.items.map(i => i.amt + " " + i.f.n).join(" + ")));
   const L = ev("mealIdeas('lunch', todayStr(), 3)");
   const B = ev("mbBudget('lunch', todayStr(), mbStats(mbBaskets()))");
   ok(B.K > 0 && B.P > 0, "a lunch budget comes from what's left of the goal (" + B.K + " kcal, " + B.P + " g)");
-  ok(L.every(m => m.kcal <= B.K * 1.25), "no idea runs far over the meal budget");
   const ch = L.find(m => m.items.some(i => i.f.n === "Chicken breast"));
-  const chServ = ch.items.find(i => i.f.n === "Chicken breast").serv;
-  ok(chServ >= 0.75 && chServ <= 2.625, "chicken stays within half to 1.75x the usual 1.5 (" + chServ + ")");
-  ok(ch.items.find(i => i.f.n === "Soy sauce") ? ch.items.find(i => i.f.n === "Soy sauce").serv === 1 : true, "sauce stays at your usual amount");
+  const chI = ch.items.find(i => i.f.n === "Chicken breast"), riceI = ch.items.find(i => i.f.n === "Jasmine rice");
+  ok(chI.serv === 1.5 && chI.amt === "6 oz", "chicken is your logged 1.5 servings = 6 oz, not resized (" + chI.amt + ")");
+  ok(riceI && riceI.amt === "1½ cups cooked", "rice reads in cups (" + (riceI && riceI.amt) + ")");
+  ok(!ch.items.find(i => i.f.n === "Soy sauce") || ch.items.find(i => i.f.n === "Soy sauce").amt === "1 tbsp", "sauce comes in at your amount (1 tbsp)");
+  ok(/fits|leaves about|more than/.test(ch.fit), "the fit line says how it sits against what's left: " + ch.fit);
   ev("S.goals.maintenance = 0; S.goals.surplus = 0;");
   const plain = ev("mealIdeas('lunch', todayStr(), 3)").find(m => m.items.some(i => i.f.n === "Chicken breast"));
-  ok(plain && plain.items.find(i => i.f.n === "Chicken breast").serv === 1.5 && /usual portions/.test(plain.fit), "no goal -> your usual portions");
+  ok(plain && plain.items.find(i => i.f.n === "Chicken breast").serv === 1.5 && /amounts you usually log/.test(plain.fit), "no goal -> the amounts you usually log");
   ev(`commitGoals("t"); aiSetRate(0.5);`);
+  ok(ev(`fmtAmount({n:"x", s:"1/2 cup dry (40 g)"}, 1)`) === "½ cup dry" && ev(`fmtAmount({n:"x", s:"4 oz (113 g)"}, 2)`) === "8 oz" && ev(`fmtAmount({n:"x", s:"1 tortilla (45 g)"}, 2)`) === "2 tortillas",
+    "amounts read in the food's units (½ cup dry, 8 oz, 2 tortillas)");
+
+  console.log("new combinations");
+  ev(`(()=>{ const f = n => S.customFoods.find(x=>x.n===n); S.customFoods.push({n:"Salmon",s:"4 oz (113 g)",cal:233,p:25,c:0,f:14,nutrs:[]});
+    for(let i=13;i<=16;i++){ const k = addDays(todayStr(),-i), d = S.days[k] = emptyDay(); d.meals.dinner.push(aiEntry(S.customFoods.find(x=>x.n==="Salmon"),1,k), aiEntry(f("Broccoli"),1,k)); } save(); })()`);
+  const dn = ev("mealIdeas('dinner', todayStr(), 3)");
+  const nw = dn.find(m => m.isNew);
+  ok(nw && nw.items.some(i => i.f.n === "Salmon") && nw.items.some(i => i.f.n === "Jasmine rice") && /never together yet/.test(nw.why),
+    "one idea pairs foods you eat but never together (salmon + rice): " + JSON.stringify(dn.map(m => (m.isNew ? "NEW " : "") + m.items.map(i => i.f.n).join("+"))));
 
   console.log("already eaten today");
   const topBefore = ev("mealIdeas('breakfast', todayStr(), 3)")[0].items.map(i => i.f.n).sort().join("+");
@@ -117,10 +133,10 @@ const SEED = `
   ok(/Meals for lunch/.test(doc.getElementById("sheetSmart").textContent) && doc.querySelectorAll("#sheetSmart .mealidea").length >= 1, "Add food shows Meals for lunch");
   ok(!/Fill the gap/.test(doc.getElementById("sheetSmart").textContent), "the single-food Fill the gap rows are gone");
   const card = doc.querySelector("#sheetSmart .mealidea");
-  const before = card.querySelector(".mc-q b").textContent;
+  const before = card.querySelector(".mc-n small").textContent;
   card.querySelector('[data-ms="+"]').click();
-  const after = doc.querySelector("#sheetSmart .mealidea .mc-q b").textContent;
-  ok(before !== after, "± changes a portion (" + before + " -> " + after + ")");
+  const after = doc.querySelector("#sheetSmart .mealidea .mc-n small").textContent;
+  ok(before !== after, "± changes a portion, shown in its units (" + before + " -> " + after + ")");
   const n0 = ev("(S.days[todayStr()].meals.lunch||[]).length");
   const k = ev("sheetMealIdeas[0].items.length");
   doc.querySelector("#sheetSmart .mealidea .mc-add").click();
@@ -128,6 +144,28 @@ const SEED = `
   ok(!doc.getElementById("sheet").classList.contains("open") && /Logged lunch/.test(doc.getElementById("toastMsg").textContent), "the sheet closes with a Logged toast");
   doc.getElementById("toastBtn").click();
   ok(ev("(S.days[todayStr()].meals.lunch||[]).length") === n0, "one Undo takes the whole meal back off");
+  console.log("photos follow the food");
+  const IMG = "data:image/jpeg;base64,QUJD";
+  ev(`setFoodPhoto("Chicken breast", ${JSON.stringify(IMG)}); save();`);
+  ok(ev(`foodPhoto("Chicken breast")`) === IMG && ev(`S.customFoods.find(f=>f.n==="Chicken breast").img`) === IMG, "a photo is saved on the food itself");
+  ev("openSheet('lunch')"); await tick(60);
+  const withPhoto = [...doc.querySelectorAll("#sheetSmart .mealidea")].find(c => /Chicken breast/.test(c.textContent));
+  ok(withPhoto && withPhoto.querySelector('.mc-th img') && withPhoto.querySelector('.mc-th img').getAttribute("src") === IMG, "the meal idea shows the food's photo");
+  const n1 = ev("(S.days[todayStr()].meals.lunch||[]).length");
+  const ci = [...doc.querySelectorAll("#sheetSmart .mealidea")].indexOf(withPhoto);
+  withPhoto.querySelector(".mc-add").click();
+  const added = ev("(S.days[todayStr()].meals.lunch||[]).slice(" + n1 + ").find(e=>e.n==='Chicken breast')");
+  ok(added && ev("entryImg(S.days[todayStr()].meals.lunch.find(e=>e.n==='Chicken breast'))") === IMG, "after adding the meal, the diary entry shows the photo");
+  ok(doc.querySelector("#meals .lthumb img") && doc.querySelector("#meals .lthumb img").getAttribute("src") === IMG, "and the diary row draws it");
+  ev(`setFoodPhoto("Banana bread", ${JSON.stringify(IMG)})`);
+  ok(ev(`S.foodPhotos["Banana bread"]`) === IMG && ev(`entryImg({n:"Banana bread"})`) === IMG, "a food that isn't saved keeps its photo by name");
+
+  console.log("blank slate");
+  ev(`openSheet('lunch'); [...document.querySelectorAll("#sheetTabs .segtab")].find(t=>t.dataset.t==="custom").click(); renderSheetResults("big mac");`);
+  ok(doc.querySelectorAll("#sheetResults .arow2").length === 0 && !/Verified foods/.test(doc.getElementById("sheetResults").textContent) && /Create/.test(doc.getElementById("sheetResults").textContent),
+    "searching a built-in food shows no rows, just Create it");
+  ev(`renderSheetResults("jasmine")`);
+  ok(/Jasmine rice/.test(doc.getElementById("sheetResults").textContent), "searching finds your own foods");
   ok(errors.length === 0, "no script errors (" + errors.join("; ") + ")");
 
   console.log("\n" + pass + " passed, " + fail + " failed");

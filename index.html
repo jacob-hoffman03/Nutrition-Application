@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#5b5bf0">
 <title>Fuel — Nutrition Tracker</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27white%27%2F%3E%3Cpolygon%20points%3D%278%2C8%2056%2C8%2056%2C17%2029%2C31%2056%2C31%2056%2C40%208%2C40%208%2C31%2035%2C17%208%2C17%27%20fill%3D%27black%27%2F%3E%3Ctext%20x%3D%2732%27%20y%3D%2754%27%20font-family%3D%27Arial%2Csans-serif%27%20font-weight%3D%27900%27%20font-size%3D%278%27%20text-anchor%3D%27middle%27%20fill%3D%27black%27%20textLength%3D%2748%27%20lengthAdjust%3D%27spacingAndGlyphs%27%3ENUTRITION%3C%2Ftext%3E%3C%2Fsvg%3E">
-<link rel="stylesheet" href="styles.css?v=2026.11.30-g">
+<link rel="stylesheet" href="styles.css?v=2026.11.30-h">
 </head>
 <body>
 <div id="app">
@@ -73,7 +73,7 @@
             <span class="flagsur" id="flagSur"></span>
             <span class="ai-sr">. Open the nutrition helper</span>
           </div>
-          <!-- NUTRITION HELPER face (2026.11.30-g): only shows after a tap on the ring -->
+          <!-- NUTRITION HELPER face (2026.11.30-h): only shows after a tap on the ring -->
           <button class="aiface" id="aiFace" type="button" tabindex="-1" data-mood="idle" aria-label="Close the nutrition helper">
             <svg viewBox="0 0 100 100" aria-hidden="true">
               <g class="ai-eyes">
@@ -134,37 +134,30 @@
       <h1><span id="analysisTitle">Today</span><button class="ginfo" id="analysisInfo" aria-label="Analysis information">i</button></h1>
       <div class="ticons" style="width:86px"></div>
     </div>
-    <div class="secttl">Calories</div>
-    <div class="card">
-      <div class="arow">
-        <div class="ring" style="width:150px;height:150px">
-          <svg width="150" height="150" viewBox="0 0 128 128">
-            <circle cx="64" cy="64" r="54" fill="none" stroke="#ececf1" stroke-width="13"/>
-            <g id="aSeg"></g>
-          </svg>
-          <div class="center">
-            <span class="ctitle">Calorie Intake</span>
-            <b id="aCal" style="font-size:32px">0</b>
-            <span class="flagkc" id="aGoal"></span>
-          </div>
-        </div>
-        <div style="flex:1; font-size:13px; color:var(--muted); line-height:1.5;" id="aNote"></div>
+    <!-- NUTRITION ANALYSIS (redesign 2026.11.30-h): calories by meal as one part-to-whole bar with a
+         labelled legend, macros as progress rings plus your calorie split against the goal split,
+         and the foods that did the most today. -->
+    <div class="card ana-card" id="aCalCard">
+      <div class="ana-head">
+        <div><div class="ana-k">Calories</div><div class="ana-big"><b id="aCal">0</b><span id="aGoal"></span></div></div>
+        <span class="ana-chip" id="aChip"></span>
       </div>
-      <table class="atable">
-        <thead><tr><th></th><th>Intake</th><th>Percentage</th></tr></thead>
-        <tbody id="aMealTable"></tbody>
-      </table>
+      <div class="ana-bar" id="aSeg" role="img" aria-label="Calories by meal"></div>
+      <div class="ana-legend" id="aMealTable"></div>
+      <div class="ana-note" id="aNote"></div>
     </div>
-    <div class="secttl">Macros</div>
-    <div class="card" style="padding-top:6px">
-      <div class="macrow" style="padding:10px 0"><div class="mhead"><span>Carbs</span><b><i id="avalCv">0</i> / <span id="avalCg">375</span>g</b></div><div class="mbar"><i id="abarC" style="background:linear-gradient(90deg,#7e7ef2,#a8a8ff)"></i></div></div>
-      <div class="macrow" style="padding:10px 0"><div class="mhead"><span>Protein</span><b><i id="avalPv">0</i> / <span id="avalPg">150</span>g</b></div><div class="mbar"><i id="abarP" style="background:linear-gradient(90deg,#12cfae,#54e6c4)"></i></div></div>
-      <div class="macrow" style="padding:10px 0"><div class="mhead"><span>Fat</span><b><i id="avalFv">0</i> / <span id="avalFg">83</span>g</b></div><div class="mbar"><i id="abarF" style="background:linear-gradient(90deg,#fb6f84,#ff9eb0)"></i></div></div>
-      <div class="macrow" style="padding:10px 0"><div class="mhead"><span>Fiber</span><b><i id="avalFiv">0</i> / <span id="avalFig">0</span>g</b></div><div class="mbar"><i id="abarFi" style="background:linear-gradient(90deg,#a78bfa,#c4b5fd)"></i></div></div>
+    <div class="card ana-card">
+      <div class="ana-head"><div class="ana-k">Macros</div><span class="ana-sub" id="aMacSub"></span></div>
+      <div class="ana-macros" id="aMacros"></div>
+      <div class="ana-split" id="aSplit"></div>
+      <div class="ana-fiber" id="aFiber"></div>
     </div>
-    <div class="secttl"><span>All Nutrients</span><button class="ginfo" id="nutrInfo" aria-label="About nutrient targets">i</button></div>
-    <div class="card" style="padding-top:2px; padding-bottom:10px">
-      <div style="display:flex;justify-content:flex-end;margin:2px 0 4px"><button class="chip" id="nutrResetAll" style="font-size:11px">Reset to FDA defaults</button></div>
+    <div class="card ana-card">
+      <div class="ana-head"><div class="ana-k">Biggest contributors</div><span class="ana-sub">by calories</span></div>
+      <div id="aTop"></div>
+    </div>
+    <div class="card ana-card" style="padding-bottom:10px">
+      <div class="ana-head" style="margin-bottom:4px"><div class="ana-k" style="display:flex;align-items:center;gap:8px">All nutrients<button class="ginfo sm" id="nutrInfo" aria-label="About nutrient targets">i</button></div><button class="chip" id="nutrResetAll" style="font-size:11px;padding:5px 10px">Reset to FDA defaults</button></div>
       <div id="nutrTable"></div>
       <div class="rangenote" id="nutrNote" style="margin-top:8px"></div>
     </div>
@@ -894,7 +887,8 @@
       </div>
       <div id="sheetDetail" style="display:none">
         <div class="dtop">
-          <span class="dthumb" id="dThumb"></span>
+          <button class="dthumb" id="dThumb" type="button" aria-label="Add a photo of this food"></button>
+          <input type="file" id="dPhotoFile" accept="image/*" hidden>
           <div><b id="dName"></b><span id="dSub"></span></div>
         </div>
         <div class="card">
@@ -1049,11 +1043,23 @@
 <!-- STORAGE WARNING -->
 <div id="saveWarn" hidden></div>
 
-<!-- NUTRITION HELPER chat box (2026.11.30-g): drops in from the top when the ring is tapped -->
+<!-- NUTRITION HELPER chat box (2026.11.30-h): drops in from the top when the ring is tapped -->
 <div class="ai-panel" id="aiPanel" role="dialog" aria-label="Nutrition helper" aria-hidden="true">
   <div class="ai-head">
     <div class="ai-ttl"><b>Nutrition helper</b><span>Answers from your data · stays on this phone</span></div>
-    <button class="ai-x" id="aiClose" type="button" aria-label="Close the nutrition helper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <button class="aiface ai-mini" id="aiMini" type="button" data-mood="idle" tabindex="-1" aria-label="Close the nutrition helper"><svg viewBox="0 0 100 100" aria-hidden="true">
+              <g class="ai-eyes">
+                <g class="ai-eye"><rect class="e-open" x="26" y="29" width="15" height="24" rx="7.5"/><path class="e-hap" d="M26 45 Q33.5 34 41 45"/></g>
+                <g class="ai-eye"><rect class="e-open" x="59" y="29" width="15" height="24" rx="7.5"/><path class="e-hap" d="M59 45 Q66.5 34 74 45"/></g>
+              </g>
+              <g class="ai-mouth">
+                <path class="m-smile" d="M37 66 Q50 77 63 66"/>
+                <path class="m-big" d="M34 63 Q50 86 66 63 Z"/>
+                <ellipse class="m-talk" cx="50" cy="69" rx="8" ry="6.5"/>
+                <path class="m-sad" d="M39 73 Q50 64 61 73"/>
+                <circle class="m-o" cx="53" cy="69" r="3.8"/>
+              </g>
+            </svg></button>
   </div>
   <div class="ai-msgs" id="aiMsgs" role="log" aria-live="polite"></div>
   <div class="ai-chips" id="aiChips"></div>
@@ -1065,13 +1071,13 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.11.30-g"></script>
-<script src="js/app.js?v=2026.11.30-g"></script>
-<script src="js/gestures.js?v=2026.11.30-g"></script>
-<script src="js/autopilot.js?v=2026.11.30-g"></script>
-<script src="js/health.js?v=2026.11.30-g"></script>
-<script src="js/meals.js?v=2026.11.30-g"></script>
-<script src="js/assistant.js?v=2026.11.30-g"></script>
-<script src="js/boot.js?v=2026.11.30-g"></script>
+<script src="js/core.js?v=2026.11.30-h"></script>
+<script src="js/app.js?v=2026.11.30-h"></script>
+<script src="js/gestures.js?v=2026.11.30-h"></script>
+<script src="js/autopilot.js?v=2026.11.30-h"></script>
+<script src="js/health.js?v=2026.11.30-h"></script>
+<script src="js/meals.js?v=2026.11.30-h"></script>
+<script src="js/assistant.js?v=2026.11.30-h"></script>
+<script src="js/boot.js?v=2026.11.30-h"></script>
 </body>
 </html>

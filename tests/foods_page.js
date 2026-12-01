@@ -79,7 +79,7 @@ const SEED = `
   w.eval(`renderSheetResults("big mac");`);
   await tick();
   let allRows = [...w.document.querySelectorAll("#sheetResults .arow2")].map(r => r.dataset.n);
-  ok(allRows.includes(defName), "built-in shows in search before removal");
+  ok(!allRows.includes(defName), "blank slate (2026.11.30-h): a built-in you've never used doesn't show in search");
   w.eval(`S.deletedFoods = [${JSON.stringify(defName)}]; renderSheetResults("big mac");`);
   await tick();
   allRows = [...w.document.querySelectorAll("#sheetResults .arow2")].map(r => r.dataset.n);

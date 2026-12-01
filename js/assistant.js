@@ -189,14 +189,7 @@ function aiToks(s){
 }
 /* only YOUR foods (2026.11.30-g): the ones you've saved, plus any you've logged or
    starred. A built-in food you've never used (a Big Mac) is never looked up. */
-function aiLibrary(){
-  const gone = new Set(S.deletedFoods||[]), seen = new Set(), out = [];
-  allFoods().forEach(f=>{ if(f && f.n && !seen.has(f.n)){ seen.add(f.n); out.push({f, own:true}); } });
-  const used = new Set(S.favorites||[]);
-  Object.keys(S.days||{}).forEach(k=>{ const ms = (S.days[k]||{}).meals || {}; MEALS.forEach(m=>(ms[m]||[]).forEach(e=>{ if(e && e.n) used.add(e.n); })); });
-  used.forEach(n=>{ if(seen.has(n) || gone.has(n)) return; const f = findFood(n); if(f){ seen.add(n); out.push({f, own:true}); } });
-  return out;
-}
+function aiLibrary(){ return myFoods().map(f=>({f, own:true})); }
 /* how often each food was logged (name -> {n, last, cal, p, days}) */
 function aiUsage(from, to){
   const u = {}, T = todayStr();
@@ -310,6 +303,8 @@ function aiQuickParse(p, bare){
 function aiQuickLog(q, meal, ds, name, photo){
   const e = {id:uid(), n:name || (photo ? "Photo log" : "Quick add"), s:"manual entry", qty:1, cal:Math.round(q.cal),
     p:q.p||0, c:q.c||0, f:q.f||0, kind:"food", img:photo||null};
+  /* a named photo keeps that photo for the name everywhere (2026.11.30-h) */
+  if(name && photo && typeof setFoodPhoto==="function"){ setFoodPhoto(name, photo); e.img = null; }
   if(ds===todayStr()) e.t = Date.now();
   if(!S.days[ds]) S.days[ds] = emptyDay();
   const d = S.days[ds];
@@ -1325,17 +1320,18 @@ const AI_CHIPS = ["Calories left","Log food","What should I eat?","How am I doin
 
 /* face: moods are idle / listen / think / talk / happy / sad */
 let aiMoodT = null, aiBlinkT = null, aiWanderT = null, aiGazeRaf = 0;
+/* the ring face and its small copy in the chat header (shown while the keyboard is up) move together */
+function aiFaces(){ return [$("aiFace"), $("aiMini")].filter(Boolean); }
 function aiMood(m, ms){
   const f = $("aiFace"); if(!f) return;
-  f.dataset.mood = m;
+  aiFaces().forEach(x=>{ x.dataset.mood = m; });
   clearTimeout(aiMoodT);
   if(m!=="idle" && m!=="listen") aiLook(0, m==="think" ? -5 : 0);
   if(ms) aiMoodT = setTimeout(()=>aiMood(document.activeElement===$("aiInput") ? "listen" : "idle"), ms);
 }
-function aiLook(x, y){ const f = $("aiFace"); if(!f) return; f.style.setProperty("--lx", x.toFixed(1)+"px"); f.style.setProperty("--ly", y.toFixed(1)+"px"); }
+function aiLook(x, y){ aiFaces().forEach(f=>{ f.style.setProperty("--lx", x.toFixed(1)+"px"); f.style.setProperty("--ly", y.toFixed(1)+"px"); }); }
 function aiBlink(){
-  const f = $("aiFace"); if(!f) return;
-  f.classList.add("blink"); setTimeout(()=>f.classList.remove("blink"), 140);
+  aiFaces().forEach(f=>{ f.classList.add("blink"); setTimeout(()=>f.classList.remove("blink"), 140); });
 }
 function aiBlinkLoop(){
   clearTimeout(aiBlinkT);
@@ -1373,6 +1369,17 @@ function aiLayout(){
   const panel = $("aiPanel"), view = $("view-diary"), ring = aiRing();
   if(!panel || !view || !ring) return;
   const vv = window.visualViewport, vh = vv ? vv.height : window.innerHeight;
+  /* 2026.11.30-h keyboard fix: with the keyboard up, the chat box fills exactly the visible area above
+     it (iOS shrinks only the visual viewport and may pan the page), the small face rides in the header,
+     and the diary underneath is left alone instead of re-shifting mid-animation. */
+  const kb = !!vv && (window.innerHeight - vh) > 120 && document.activeElement===$("aiInput");
+  panel.classList.toggle("kb", kb);
+  if(kb){
+    panel.style.top = Math.max(0, vv.offsetTop)+"px";
+    panel.style.height = Math.round(vh)+"px";
+    panel.classList.toggle("tight", vh < 540);
+    return;
+  }
   panel.style.top = (vv ? Math.max(0, vv.offsetTop) : 0)+"px";
   /* eyes and mouth (the top ~75% of the ring) must stay visible above the tab bar, or above the keyboard when it's up */
   const tb = document.querySelector(".tabbar"), tbTop = tb ? tb.getBoundingClientRect().top : vh;
@@ -1396,7 +1403,7 @@ function aiEl(cls, html){ const d = document.createElement("div"); d.className =
 function aiThumb(f){ return foodThumb(f); }
 function aiItemSub(it){
   const f = it.f, s = it.serv;
-  return trimNum(s)+" × "+esc(f.s)+" · <b>"+aiN(f.cal*s)+" kcal</b> · P "+aiN((f.p||0)*s)+" C "+aiN((f.c||0)*s)+" F "+aiN((f.f||0)*s);
+  return esc(fmtAmount(f, s))+" · <b>"+aiN(f.cal*s)+" kcal</b> · P "+aiN((f.p||0)*s)+" C "+aiN((f.c||0)*s)+" F "+aiN((f.f||0)*s);
 }
 function aiLogCardHTML(c){
   const kc = c.items.reduce((a,it)=>a+it.f.cal*it.serv, 0);
@@ -1405,9 +1412,9 @@ function aiLogCardHTML(c){
   const multi = c.items.length>1;
   const tot = multi ? c.items.reduce((a,it)=>({p:a.p+(it.f.p||0)*it.serv, c:a.c+(it.f.c||0)*it.serv, f:a.f+(it.f.f||0)*it.serv}), {p:0, c:0, f:0}) : null;
   return (multi ? '<div class="ai-tot"><b>'+aiN(kc)+'</b> kcal · P '+aiN(tot.p)+' · C '+aiN(tot.c)+' · F '+aiN(tot.f)+' g</div>' : '')+
-    c.items.map((it,i)=>{ const img = multi ? entryImg({n:it.f.n}) : null;
+    c.items.map((it,i)=>{ const img = multi ? foodPhoto(it.f.n) : null;
       return '<div class="ai-item'+(multi ? ' ai-item-sm' : '')+'">'+(!multi ? '<span class="ai-th">'+aiThumb(it.f)+'</span>' : img ? '<span class="ai-th ai-th-sm"><img src="'+img+'" alt=""></span>' : '')+
-      '<span class="ai-in"><b>'+locPrefixHTML(it.f.loc)+esc(it.f.n)+'</b><span>'+(multi ? trimNum(it.serv)+"× · "+aiN(it.f.cal*it.serv)+" kcal" : aiItemSub(it))+'</span></span>'+
+      '<span class="ai-in"><b>'+locPrefixHTML(it.f.loc)+esc(it.f.n)+'</b><span>'+(multi ? esc(fmtAmount(it.f, it.serv))+" · "+aiN(it.f.cal*it.serv)+" kcal" : aiItemSub(it))+'</span></span>'+
       '<span class="ai-step"><button data-act="dec" data-i="'+i+'" aria-label="Less">−</button><button data-act="inc" data-i="'+i+'" aria-label="More">+</button></span></div>'; }).join("")+
     (c.photo ? '<div class="ai-ph"><img src="'+c.photo+'" alt=""><span>Your photo goes with it</span></div>' : "")+
     '<div class="ai-meals">'+MEALS.map(m=>'<button data-act="meal" data-m="'+m+'"'+(m===c.meal ? ' class="sel"' : '')+'>'+MEAL_LABEL[m]+'</button>').join("")+'</div>'+
@@ -1416,7 +1423,7 @@ function aiLogCardHTML(c){
 }
 function aiCardHTML(c){
   if(c.type==="log") return aiLogCardHTML(c);
-  if(c.type==="pick" || c.type==="foods") return c.list.map((f,i)=>'<button class="ai-row" data-act="pick" data-i="'+i+'"><span class="ai-th">'+aiThumb(f)+'</span><span class="ai-in"><b>'+locPrefixHTML(f.loc)+esc(f.n)+'</b><span>'+aiN(f.cal)+' kcal / '+esc(f.s)+'</span></span><span class="ai-plus" aria-hidden="true">+</span></button>').join("");
+  if(c.type==="pick" || c.type==="foods") return c.list.map((f,i)=>'<button class="ai-row" data-act="pick" data-i="'+i+'"><span class="ai-th">'+aiThumb(f)+'</span><span class="ai-in"><b>'+locPrefixHTML(f.loc)+esc(f.n)+'</b><span>'+aiN(f.cal)+' kcal · '+esc(f.s)+'</span></span><span class="ai-plus" aria-hidden="true">+</span></button>').join("");
   if(c.type==="photo") return '<button class="ai-go ai-go2" data-act="photo">'+AI_CAM+' Take or choose a photo</button>';
   if(c.type==="undo") return '<button class="ai-link" data-act="undo">Undo</button>';
   if(c.type==="nofood") return '<div class="ai-btns"><button class="ai-go ai-go2" data-act="create">Create “'+esc(c.q)+'”</button><button class="ai-go ai-go2" data-act="qadd">Quick add calories</button></div>';
@@ -1566,7 +1573,7 @@ function aiCloseUI(){
   const ring = aiRing(), panel = $("aiPanel"), view = $("view-diary");
   document.body.classList.remove("ai-open");
   if(ring) ring.classList.remove("ai-on");
-  if(panel){ panel.classList.remove("open"); panel.setAttribute("aria-hidden", "true"); }
+  if(panel){ panel.classList.remove("open", "kb"); panel.setAttribute("aria-hidden", "true"); }
   $("ringCenter").setAttribute("aria-expanded", "false");
   const inp = $("aiInput"); if(inp) inp.blur();
   aiShift = 0; if(view) view.style.setProperty("--ai-shift", "0px");
@@ -1602,13 +1609,17 @@ const AI_CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
   center.addEventListener("click", aiOpenUI);
   center.addEventListener("keydown", e=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); aiOpenUI(); } });
   face.addEventListener("click", e=>{ e.stopPropagation(); aiCloseUI(); });
-  $("aiClose").addEventListener("click", aiCloseUI);
+  $("aiMini").addEventListener("click", e=>{ e.stopPropagation(); aiCloseUI(); });
   $("aiForm").addEventListener("submit", e=>{ e.preventDefault(); if(!aiBusy) aiSend($("aiInput").value); });
   $("aiCam").addEventListener("click", ()=>$("aiPhotoFile").click());
   $("aiChips").addEventListener("click", e=>{ const b = e.target.closest("button[data-v]"); if(b && !aiBusy) aiSend(b.dataset.v); });
   const inp = $("aiInput");
   inp.addEventListener("focus", ()=>{ const f = $("aiFace"); if(f && f.dataset.mood==="idle") aiMood("listen"); aiLook(0, -5); setTimeout(aiLayout, 320); });
-  inp.addEventListener("blur", ()=>{ const f = $("aiFace"); if(f && f.dataset.mood==="listen") aiMood("idle"); setTimeout(aiLayout, 320); });
+  inp.addEventListener("blur", ()=>{
+    const f = $("aiFace"); if(f && f.dataset.mood==="listen") aiMood("idle");
+    /* iOS can leave the page panned up after the keyboard goes away; put it back */
+    setTimeout(()=>{ if(window.scrollY) window.scrollTo(0, 0); aiLayout(); aiScroll(); }, 320);
+  });
   inp.addEventListener("input", ()=>{ const f = $("aiFace"); if(f && (f.dataset.mood==="idle" || f.dataset.mood==="listen")){ aiMood("listen"); aiLook((Math.random()*2-1)*1.5, -5); } });
   $("aiPhotoFile").addEventListener("change", function(){
     const file = this.files && this.files[0]; this.value = "";
@@ -1670,7 +1681,7 @@ const AI_CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
   document.addEventListener("touchstart", e=>{ if(aiOpen && e.touches[0]) aiGaze(e.touches[0]); }, {passive:true});
   window.addEventListener("resize", ()=>{ if(aiOpen) aiLayout(); });
   if(window.visualViewport){
-    window.visualViewport.addEventListener("resize", ()=>{ if(aiOpen){ aiLayout(); aiScroll(); } });
+    window.visualViewport.addEventListener("resize", ()=>{ if(aiOpen){ aiLayout(); requestAnimationFrame(aiScroll); } });
     window.visualViewport.addEventListener("scroll", ()=>{ if(aiOpen) aiLayout(); });
   }
 })();

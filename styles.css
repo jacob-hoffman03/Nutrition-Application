@@ -1565,8 +1565,6 @@ body.ai-open #view-diary{padding-top:calc(env(safe-area-inset-top, 24px) + 34px 
 .ai-ttl{flex:1; min-width:0; display:flex; flex-direction:column;}
 .ai-ttl b{font-size:16px; font-weight:800; letter-spacing:-.2px; color:var(--ink);}
 .ai-ttl span{font-size:12px; color:var(--muted); font-weight:600;}
-.ai-x{width:32px; height:32px; border-radius:50%; border:0; background:var(--fill); color:var(--muted); display:flex; align-items:center; justify-content:center; padding:0; flex:none;}
-.ai-x svg{width:15px; height:15px;}
 .ai-msgs{flex:1; min-height:0; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
   padding:6px 12px 10px; display:flex; flex-direction:column; gap:8px;}
 .ai-m{max-width:86%; padding:9px 13px; border-radius:18px; font-size:15px; line-height:1.38; word-wrap:break-word; overflow-wrap:anywhere;}
@@ -1669,3 +1667,91 @@ body.ai-open #view-diary{padding-top:calc(env(safe-area-inset-top, 24px) + 34px 
 .ai-tot b{font-family:var(--font-num); font-size:16px; color:var(--ink); font-weight:800;}
 .ai-item-sm{padding:4px 0;}
 .ai-th-sm{width:30px; height:30px; border-radius:8px;}
+/* meal ideas (2026.11.30-h): food photos (or the first letter), amounts in your units, a New tag */
+.mc-th{width:34px; height:34px; border-radius:10px; overflow:hidden; flex:none; background:var(--fill); display:flex; align-items:center; justify-content:center;}
+.mc-th img{width:100%; height:100%; object-fit:cover; display:block;}
+.mc-ph{font-size:14px; font-weight:800; color:var(--acc); background:var(--acc-soft);}
+.mc-tag{flex:none; font-size:11px; font-weight:800; letter-spacing:.3px; text-transform:uppercase; color:#fff; background:var(--green); border-radius:8px; padding:3px 7px;}
+.mealidea.isnew{border-color:rgba(47,191,113,.45);}
+.mc-q{gap:8px;}
+/* Add food detail: the picture is a button that adds or changes the food's photo */
+button.dthumb{border:0; padding:0; position:relative; cursor:pointer; overflow:visible;}
+button.dthumb > img, button.dthumb > svg{border-radius:8px;}
+button.dthumb > img{width:100%; height:100%; object-fit:cover;}
+.dthumb .dcam{position:absolute; right:-6px; bottom:-6px; width:26px; height:26px; border-radius:50%; background:var(--card); box-shadow:var(--sh-1); display:flex; align-items:center; justify-content:center;}
+.dthumb .dcam svg{width:15px; height:15px;}
+
+/* helper with the keyboard up (2026.11.30-h): the chat box is exactly the visible area above the
+   keyboard; the face moves into the header as a small copy (tap it to close, like the big one) */
+.ai-panel.kb{border-radius:0; box-shadow:none; transition:none;}
+.ai-mini.aiface{position:static; display:none; width:40px; height:40px; margin:0; padding:0; opacity:1; transform:none; pointer-events:auto; flex:none;
+  border-radius:50%; background:linear-gradient(135deg,var(--acc),var(--acc-deep)); transition:none;}
+.ai-mini.aiface svg{display:block; width:100%; height:100%; overflow:visible;}
+.ai-panel.kb .ai-mini{display:block;}
+.ai-head{min-height:44px;}
+
+/* ============ NUTRITION ANALYSIS (redesign 2026.11.30-h) ============ */
+.ana-card{padding:16px 16px 14px; margin-bottom:12px;}
+#view-analysis .ana-card:first-of-type{margin-top:6px;}
+.ana-head{display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:12px;}
+.ana-k{font-size:12px; font-weight:800; letter-spacing:.5px; text-transform:uppercase; color:var(--muted);}
+.ana-k2{font-size:12.5px; font-weight:700; color:var(--muted); margin:14px 0 8px;}
+.ana-sub{font-size:12px; color:var(--muted); font-weight:600; padding-top:1px;}
+.ana-big{margin-top:2px; color:var(--muted); font-size:14px; font-weight:600;}
+.ana-big b{font-family:var(--font-num); font-size:36px; font-weight:800; color:var(--ink); letter-spacing:-.8px; line-height:1.1;}
+.ana-chip{flex:none; margin-top:4px; font-size:12.5px; font-weight:800; padding:5px 10px; border-radius:20px; background:var(--fill); color:var(--muted); font-family:var(--font-num);}
+.ana-chip.ok{background:rgba(47,191,113,.12); color:#1d8a52;}
+.ana-chip.over{background:rgba(235,104,52,.12); color:#b8461a;}
+/* part-to-whole bar: 2px surface gaps between segments, rounded ends, track for what's left */
+.ana-bar{position:relative; display:flex; gap:2px; height:14px; border-radius:7px; background:var(--fill-2); overflow:hidden;}
+.ana-bar i{display:block; height:100%; min-width:3px;}
+.ana-bar i:first-child{border-radius:7px 0 0 7px;}
+.ana-bar i:last-of-type{border-radius:0 4px 4px 0;}
+.ana-goalmk{position:absolute; top:-3px; bottom:-3px; width:2px; margin-left:-1px; background:var(--ink); border-radius:1px;}
+.ana-legend{margin-top:12px;}
+.ana-lrow{display:flex; align-items:center; gap:10px; padding:7px 0; border-bottom:1px solid var(--line); font-size:14px;}
+.ana-lrow:last-of-type{border-bottom:0;}
+.ana-dot{display:inline-block; width:10px; height:10px; border-radius:3px; flex:none; vertical-align:middle;}
+.ana-ln{flex:1; font-weight:700; color:var(--ink);}
+.ana-lv{color:var(--muted); font-size:13px; font-weight:600; font-family:var(--font-num); white-space:nowrap;}
+.ana-lv b{color:var(--ink); font-size:14.5px;}
+.ana-lp{width:42px; text-align:right; color:var(--muted); font-size:13px; font-weight:700; font-family:var(--font-num);}
+.ana-empty{font-size:12.5px; color:var(--muted); padding-top:8px;}
+.ana-note{font-size:12.5px; color:var(--muted); margin-top:6px;}
+.ana-macros{display:grid; grid-template-columns:repeat(3, 1fr); gap:8px;}
+.ana-mac{display:flex; flex-direction:column; align-items:center; text-align:center; gap:2px; padding:8px 4px 10px; border-radius:var(--r-in); background:var(--fill);}
+.ana-ring{position:relative; width:56px; height:56px; margin-bottom:4px;}
+.ana-ring svg{width:56px; height:56px; display:block;}
+.ana-ring span{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:12.5px; font-weight:800; color:var(--ink); font-family:var(--font-num);}
+.ana-mk{font-size:13px; font-weight:800; color:var(--ink);}
+.ana-mv{font-size:12px; color:var(--muted); font-family:var(--font-num);}
+.ana-mv b{color:var(--ink); font-size:13.5px;}
+.ana-ml{font-size:11.5px; color:var(--muted); font-weight:600;}
+.ana-srow{display:flex; align-items:center; gap:10px; margin-bottom:6px;}
+.ana-slbl{width:42px; font-size:12px; font-weight:700; color:var(--muted);}
+.ana-srow .ana-bar{flex:1;}
+.ana-bar-sm{height:10px; border-radius:5px;}
+.ana-bar-sm i:first-child{border-radius:5px 0 0 5px;}
+.ana-bar-sm i:last-child{border-radius:0 5px 5px 0;}
+.ana-bar-goal i{opacity:.45;}
+.ana-skey{display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:8px; font-size:12.5px; color:var(--ink); font-weight:600;}
+.ana-skey b{font-family:var(--font-num);}
+.ana-skey small{color:var(--muted); font-weight:600; font-size:11.5px;}
+.ana-skey .ana-dot{margin-right:5px;}
+.ana-fiber{margin-top:14px; padding-top:12px; border-top:1px solid var(--line);}
+.ana-frow{display:flex; align-items:center; gap:10px; font-size:14px;}
+.ana-frow .ana-ln{flex:0 0 auto;}
+.ana-ftrack{flex:1; height:8px; border-radius:4px; background:var(--fill-2); overflow:hidden;}
+.ana-ftrack i{display:block; height:100%; border-radius:4px;}
+.ana-top{display:flex; align-items:center; gap:12px; padding:8px 0; border-bottom:1px solid var(--line);}
+.ana-top:last-child{border-bottom:0;}
+.ana-tth{width:40px; height:40px; border-radius:10px; overflow:hidden; flex:none; background:var(--fill); display:flex; align-items:center; justify-content:center;}
+.ana-tth img{width:100%; height:100%; object-fit:cover; display:block;}
+.ana-tph{font-size:15px; font-weight:800; color:var(--acc); background:var(--acc-soft);}
+.ana-tn{flex:1; min-width:0; display:flex; flex-direction:column; gap:2px;}
+.ana-tn b{font-size:14px; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.ana-tn small{font-size:12px; color:var(--muted); display:flex; align-items:center; gap:5px; white-space:nowrap; overflow:hidden;}
+.ana-tn small .ana-dot{width:8px; height:8px; border-radius:2px;}
+.ana-tv{text-align:right; font-size:12.5px; color:var(--muted); font-family:var(--font-num); white-space:nowrap;}
+.ana-tv b{color:var(--ink); font-size:14.5px;}
+.ana-tv small{display:block; font-size:11.5px;}

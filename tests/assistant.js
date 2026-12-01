@@ -134,7 +134,7 @@ const plain = s => String(s || "").replace(/<br>/g, " ").replace(/<[^>]+>/g, "")
   ev("aiPend = {type:'photo', meal:'lunch', ds:todayStr()}; aiPhoto = 'data:image/jpeg;base64,AAAA';");
   const n3 = cnt();
   r = ask("burrito bowl about 700 calories");
-  ok(cnt() === n3 + 1 && ev("S.days[todayStr()].meals.lunch.some(e=>e.n==='Burrito bowl' && e.cal===700 && e.img==='data:image/jpeg;base64,AAAA')") && ev("aiPhoto") === null, "photo + name + calories -> logged with the photo attached");
+  ok(cnt() === n3 + 1 && ev("S.days[todayStr()].meals.lunch.some(e=>e.n==='Burrito bowl' && e.cal===700 && entryImg(e)==='data:image/jpeg;base64,AAAA')") && ev("S.foodPhotos['Burrito bowl']") === 'data:image/jpeg;base64,AAAA' && ev("aiPhoto") === null, "photo + name + calories -> logged, and the photo is kept for that name everywhere");
   r = ask("I had a long day");
   ok(!/couldn't find/.test(r.txt) && /long day/.test(r.txt), "'I had a long day' is conversation, not a food");
 
@@ -206,9 +206,28 @@ const plain = s => String(s || "").replace(/<br>/g, " ").replace(/<[^>]+>/g, "")
   const k0 = ev("(S.days[todayStr()].meals[aiGuessMeal(todayStr())]||[]).length");
   ev("const _b = [...document.querySelectorAll('#aiMsgs [data-act=\"add\"]')].pop(); if(_b) _b.click();");
   ok(ev("(S.days[todayStr()].meals[aiGuessMeal(todayStr())]||[]).length") >= k0, "Add on a card logs (or the shake auto-logged)");
+  ok(!ev("document.getElementById('aiClose')") && !ev("document.querySelector('#aiPanel .ai-x')"), "no X button in the chat box (the face closes it)");
+  ok(ev("!!document.querySelector('#aiPanel .ai-head #aiMini.aiface')"), "a small copy of the face lives in the chat header");
+  /* keyboard up: the visible area shrinks to 400 of 768; the box fills exactly that and the small face shows */
+  ev(`Object.defineProperty(window, "visualViewport", {configurable:true, value:{height:400, offsetTop:0, width:375, addEventListener(){}, removeEventListener(){}}}); document.getElementById("aiInput").focus(); aiLayout();`);
+  ok(ev("document.getElementById('aiPanel').classList.contains('kb')") && ev("document.getElementById('aiPanel').style.height") === "400px" && ev("document.getElementById('aiPanel').style.top") === "0px",
+    "keyboard up -> the chat box is exactly the visible area above the keyboard");
+  ok(ev("document.getElementById('aiMini').dataset.mood") === ev("document.getElementById('aiFace').dataset.mood"), "the header face shows the same mood");
+  ev(`document.getElementById("aiInput").blur(); Object.defineProperty(window, "visualViewport", {configurable:true, value:{height:768, offsetTop:0, width:375, addEventListener(){}, removeEventListener(){}}}); aiLayout();`);
+  ok(!ev("document.getElementById('aiPanel').classList.contains('kb')"), "keyboard down -> back to the normal layout");
+  ev("document.getElementById('aiMini').click()");
+  await tick(60);
+  ok(!ev("aiOpen"), "tapping the header face closes it too");
+  ev("document.getElementById('ringCenter').click()");
+  await tick(60);
   ev("document.getElementById('aiFace').click()");
   await tick(60);
   ok(!ev("aiOpen") && !ev("document.body.classList.contains('ai-open')") && !ev("document.getElementById('aiPanel').classList.contains('open')"), "tapping the face closes it");
+  /* a photo sent with one food is saved to that food everywhere */
+  ev(`aiPhoto = "data:image/jpeg;base64,UEhP"; aiPend = {type:"photo", meal:"lunch", ds:todayStr()};`);
+  const pr = ask("chicken breast");
+  ev("aiDoLog(" + JSON.stringify(pr.cards[0].items.map(it => ({serv:it.serv}))) + ".map((x,i)=>({f:findFood(" + JSON.stringify(pr.cards[0].items[0].f.n) + "), serv:x.serv})), 'lunch', todayStr(), 'data:image/jpeg;base64,UEhP')");
+  ok(ev("foodPhoto('Chicken breast, grilled')") === "data:image/jpeg;base64,UEhP", "a photo logged with one food becomes that food's photo");
   ok(errors.length === 0, "no script errors (" + errors.join("; ") + ")");
 
   console.log("\n" + pass + " passed, " + fail + " failed");
