@@ -187,10 +187,14 @@ function aiToks(s){
   });
   return out;
 }
+/* only YOUR foods (2026.11.30-g): the ones you've saved, plus any you've logged or
+   starred. A built-in food you've never used (a Big Mac) is never looked up. */
 function aiLibrary(){
   const gone = new Set(S.deletedFoods||[]), seen = new Set(), out = [];
   allFoods().forEach(f=>{ if(f && f.n && !seen.has(f.n)){ seen.add(f.n); out.push({f, own:true}); } });
-  VERIFIED_FOODS.forEach(f=>{ if(!seen.has(f.n) && !gone.has(f.n)){ seen.add(f.n); out.push({f, own:false}); } });
+  const used = new Set(S.favorites||[]);
+  Object.keys(S.days||{}).forEach(k=>{ const ms = (S.days[k]||{}).meals || {}; MEALS.forEach(m=>(ms[m]||[]).forEach(e=>{ if(e && e.n) used.add(e.n); })); });
+  used.forEach(n=>{ if(seen.has(n) || gone.has(n)) return; const f = findFood(n); if(f){ seen.add(n); out.push({f, own:true}); } });
   return out;
 }
 /* how often each food was logged (name -> {n, last, cal, p, days}) */
@@ -295,26 +299,7 @@ function aiEntry(f, serv, ds){
   return e;
 }
 /* writes the entries; returns the Undo record */
-function aiDoLog(items, meal, ds, photo){
-  if(!S.days[ds]) S.days[ds] = emptyDay();
-  const d = S.days[ds]; if(!d.meals) d.meals = emptyDay().meals;
-  const ids = [], used = {};
-  items.forEach((it, i)=>{
-    const m = it.f.kind==="supp" ? "supplements" : meal;
-    const e = aiEntry(it.f, round2(it.serv), ds);
-    if(photo && i===0) e.img = photo;
-    (d.meals[m] || (d.meals[m] = [])).push(e);
-    ids.push({m, id:e.id}); used[m] = 1;
-    /* learn the serving, the same memory the add sheet keeps */
-    const ls = (S.lastServ = S.lastServ || {}), rec = ls[it.f.n] || (ls[it.f.n] = {});
-    rec.q = round2(it.serv); rec.u = "serv";
-    rec.presets = [{q:rec.q, u:"serv"}].concat((rec.presets||[]).filter(p=>!(round2(p.q)===rec.q && p.u==="serv"))).slice(0, 3);
-  });
-  const mt = [];
-  if(ds===todayStr()) Object.keys(used).forEach(m=>{ const o = recordMealTime(m); if(o) mt.push({m, o}); });
-  save(); if(typeof renderDiary==="function") renderDiary();
-  return {kind:"log", ds, ids, mt};
-}
+function aiDoLog(items, meal, ds, photo){ return logItems(items, meal, ds, photo); } /* js/meals.js, shared with the add sheet */
 function aiQuickParse(p, bare){
   const kc = p.match(/\b(\d{2,4}(?:\.\d+)?)\s*calories\b/) || (bare ? p.match(/^(?:about |around |roughly |like |maybe |~)?(\d{2,4})(?:\s*calories)?$/) : null);
   const gx = k => { const m = p.match(new RegExp("(\\d{1,3}(?:\\.\\d+)?)\\s*g?\\s*(?:of\\s+)?"+k+"\\b")); return m ? +m[1] : 0; };
@@ -737,7 +722,7 @@ function aiOffer(f, meal, ds, qy){
 }
 function aiNoFood(q, meal, ds){
   aiPend = {type:"kcal", q, meal:meal || aiGuessMeal(ds), ds, soft:true};
-  return {t:"I couldn't find “"+esc(q)+"” in your foods or Fuel's built-in list. You can create it as a food, or tell me its calories (e.g. “450 calories”) and I'll log it as a quick add.",
+  return {t:"“"+esc(q)+"” isn't one of your saved foods. You can create it, or tell me its calories (e.g. “450 calories”) and I'll log it as a quick add.",
     cards:[{type:"nofood", q, meal:aiPend.meal, ds}], mood:"sad"};
 }
 function aiLookup(q, what){
@@ -805,8 +790,13 @@ function aiLogSay(p){
     const q = aiQuickParse(s, true);
     if(q) return aiQuickLog(q, meal || aiGuessMeal(ds), ds, qa && qa[2] ? aiCapName(qa[2]) : null, aiPhoto);
   }
-  /* "I had a long day" is not a food: with no food match and no amount, let the rest of the brain answer */
-  if(said && !/\d/.test(s) && !s.split(/\s*(?:,|\band\b|\bwith\b|\bplus\b)\s*/).some(x=>aiFind(aiQty(x).rest, 1).length)) return null;
+  /* "I had a long day" is not a food: with no food match and no amount, let the rest of the brain answer.
+     "I ate a sandwich" is a food you haven't saved: offer to create it or quick-add it. */
+  if(said && !/\d/.test(s) && !s.split(/\s*(?:,|\band\b|\bwith\b|\bplus\b)\s*/).some(x=>aiFind(aiQty(x).rest, 1).length)){
+    if(/^(?:i\s+)?(?:just\s+|also\s+|then\s+)?had\b/.test(p.replace(/^(?:ok|okay|so|um|also|and)\s+/, "")) &&
+       /\b(day|night|week|time|morning|afternoon|evening|shift|workout|meeting|class|nap|dream|talk|fight|blast|fun|weekend|session|game|practice|idea|feeling|question|problem)\b/.test(s)) return null;
+    return aiNoFood(aiQty(s).rest, meal || aiGuessMeal(ds), ds);
+  }
   return aiLogFoods(s, meal, ds, true);
 }
 function aiCapName(s){ s = String(s||"").trim(); return s.charAt(0).toUpperCase()+s.slice(1); }
@@ -1080,24 +1070,23 @@ function aiGoalSay(p, n, isQ){
 }
 
 /* ---------- suggestions ---------- */
+/* whole meals put together from your own foods (js/meals.js), sized to what's left */
 function aiSuggest(p){
   const ds = viewDate(), meal = aiMealOf(p) || aiGuessMeal(ds), goal = goalTotal(), t = totals(ds);
-  const gap = typeof macroGap==="function" ? macroGap() : null;
-  const seen = new Set(), list = [];
-  const add = f=>{ if(f && !seen.has(f.n)){ seen.add(f.n); list.push(f); } };
-  (gap && gap.key==="p" || /\bprotein\b/.test(p) ? gapFoods().map(o=>o.f) : []).forEach(add);
-  gotoFoods(meal).forEach(r=>add(r.f));
-  gapFoods().forEach(o=>add(o.f));
-  let lead = "";
-  if(goal>0){
-    const left = goal - t.cal;
-    lead = left>0 ? "You have <b>"+aiN(left)+" kcal</b> left"+(gap ? " and you're behind on "+gap.label+" ("+aiN(gap.rem)+" g to go)" : "")+". " : "You're at your calories for the day. ";
+  const slot = meal==="supplements" ? "snacks" : meal, lbl = slot==="snacks" ? "a snack" : MEAL_LABEL[slot].toLowerCase();
+  if(goal>0 && goal - t.cal < 150) return {t:"You're at your calories for "+(ds===todayStr() ? "today" : aiDayLbl(ds))+(goal - t.cal<0 ? " ("+aiN(t.cal-goal)+" over)" : "")+", so I'd hold off on another meal."+(S.goals.protein>0 && t.p<S.goals.protein ? " If you're still hungry, go for something high in protein: you have "+aiN(S.goals.protein-t.p)+" g of protein left." : "")};
+  const ideas = typeof mealIdeas==="function" ? mealIdeas(slot, ds, 2) : [];
+  if(!ideas.length){
+    const n = typeof mealIdeasData==="function" ? mealIdeasData(slot) : 0;
+    const got = gotoFoods(slot).map(r=>r.f).slice(0, 3);
+    const what = slot==="snacks" ? (n===1 ? "snack" : "snacks") : slot==="breakfast" ? (n===1 ? "breakfast" : "breakfasts") : (n===1 ? "lunch or dinner" : "lunches or dinners");
+    return aiNeed("I've only seen "+n+" logged "+what+" so far",
+      "Log a few full meals and I'll start putting meals together from the foods you eat together."+(got.length ? " Your go-tos for now:" : ""),
+      got.length ? {cards:[{type:"foods", list:got, meal:slot}]} : null);
   }
-  if(!list.length){
-    const picks = VERIFIED_FOODS.filter(f=>f.cal>0 && f.cal<=600 && !(S.deletedFoods||[]).includes(f.n)).sort((a,b)=>(b.p/b.cal)-(a.p/a.cal)).slice(0, 4);
-    return {t:lead+"More data needed to learn your go-tos: log a few meals and I'll suggest from what you actually eat. For now, here are high-protein picks from Fuel's list.", cards:[{type:"foods", list:picks, meal}]};
-  }
-  return {t:lead+"From what you usually eat"+(meal!=="snacks" ? " at "+MEAL_LABEL[meal].toLowerCase() : "")+":", cards:[{type:"foods", list:list.slice(0, 4), meal}], mood:"happy"};
+  let lead = goal>0 ? "You have <b>"+aiN(goal - t.cal)+" kcal</b> left"+(S.goals.protein>0 ? " and "+aiN(Math.max(0, S.goals.protein - t.p))+" g of protein" : "")+". " : "";
+  lead += (ideas.length>1 ? "Two ideas" : "An idea")+" for "+lbl+", put together from foods you eat together:";
+  return {t:lead, cards:ideas.map(m=>({type:"log", items:m.items.map(it=>({f:it.f, serv:it.serv})), meal:slot, ds, photo:null, note:m.why+" · "+m.fit})), mood:"happy"};
 }
 
 /* ---------- nutrition basics (with your numbers mixed in) ---------- */
@@ -1149,7 +1138,7 @@ const AI_JOKES = [
 ];
 function aiCan(){
   return "I read your Fuel data on this phone and can:<br>• Answer questions: “calories left”, “protein this week”, “what did I eat yesterday”, “my weight trend”, “steps” (from Apple Health)<br>"+
-    "• Log food: “2 eggs and toast for breakfast”, or send a photo<br>• Look up foods: “calories in a Big Mac”<br>• Set your goal: “I'm 25, 5'10, 165 lb, moderately active”, “lean bulk”<br>"+
+    "• Log food: “2 eggs and toast for breakfast”, or send a photo<br>• Put a meal together from your foods: “what should I eat for dinner?”<br>• Look up your foods: “calories in my chicken breast”<br>• Set your goal: “I'm 25, 5'10, 165 lb, moderately active”, “lean bulk”<br>"+
     "• Explain basics: protein, fiber, water, surplus<br>When I don't have the data for something, I'll say more data is needed.";
 }
 function aiHello(){
@@ -1181,6 +1170,10 @@ function aiChat(p){
     const good = /good|great|awesome|nice|productive/.test(dm[1]);
     const s = aiDaySummary(todayStr());
     return {t:(good ? "Love that. " : "Sorry, that sounds like a "+dm[1]+" "+dm[2]+". ")+(goalTotal()>0 && totals(todayStr()).cal>0 ? s.t+" " : "")+(good ? "Keep it rolling." : "A solid meal and some water help more than you'd think."), mood:good ? "happy" : "idle"};
+  }
+  if(/\b(great|good|hard|tough|long|big|heavy|solid) (workout|lift|session|run|training|leg day|push day|pull day)\b|\bjust (worked out|lifted|trained|ran)\b|\bhit the gym\b|\bleg day\b/.test(p)){
+    const g = S.goals, t = totals(todayStr()), pl = g.protein>0 ? g.protein - t.p : 0;
+    return {t:"Nice work. A meal with protein and carbs in the next few hours helps you recover"+(pl>0 ? ", and you have "+aiN(pl)+" g of protein left today" : "")+". Want a meal idea?", opts:["What should I eat?"], mood:"happy"};
   }
   if(/\bi am (so |really |very )?(tired|exhausted|sleepy|drained)\b/.test(p)) return aiTiredQ(todayStr());
   if(/\bi (feel|am) (so |really |very )?bloated\b/.test(p)) return aiBloatQ(todayStr());
@@ -1299,7 +1292,7 @@ function aiAnswer(raw){
   if(!isQ && /^(?:quick ?add\s+)?\d{2,4}\s*calories\b/.test(p)){ const q = aiQuickParse(p, false); if(q) return aiQuickLog(q, aiMealOf(p) || aiGuessMeal(viewDate()), viewDate(), null, aiPhoto); }
   r = aiLookupSay(p); if(r) return r;
   r = aiHistorySay(p); if(r) return r;
-  if(/\bwhat (should|can|could) i (eat|have)\b|\bsuggest|\bideas?\b|\brecommend|\bwhat to eat\b|\bneed (more )?protein\b|\bhelp me (hit|reach|get to) my\b/.test(p)) return aiSuggest(p);
+  if(/\bwhat (should|can|could) i (eat|have)\b|\bsuggest|\bideas?\b|\brecommend|\bwhat to eat\b|\bneed (more )?protein\b|\bhelp me (hit|reach|get to) my\b|\b(make|build|plan|create|put together|give) (me )?(a |my )?(meal|breakfast|lunch|dinner|snack)\b|\bwhat is for (breakfast|lunch|dinner)\b/.test(p)) return aiSuggest(p);
   r = aiKnow(p); if(r) return r;
   r = aiDataSay(p, isQ); if(r) return r;
   r = aiChat(p); if(r) return r;
@@ -1317,6 +1310,8 @@ function aiAnswer(raw){
       }
     }
   }
+  /* a short phrase that isn't anything else is probably a food you haven't saved */
+  if(!isQ && /^[a-z][a-z' -]*$/.test(p) && p.split(" ").length<=4 && !/^(yes|no|ok|okay|hm+|lol|what|why|huh)\b/.test(p)) return aiNoFood(p, null, viewDate());
   if(isQ) return {t:"I don't have the data to answer that, so more data is needed. I can answer from your food log, goals, weigh-ins and Apple Health import, or explain basics like protein, fiber and water.", opts:["What can you do?","Calories left","How am I doing?"], mood:"sad"};
   return {t:"I didn't catch that. Try “log 2 eggs”, “calories left” or “set up my goal”.", opts:["What can you do?","Log food","Calories left"], mood:"sad"};
 }
@@ -1406,10 +1401,17 @@ function aiItemSub(it){
 function aiLogCardHTML(c){
   const kc = c.items.reduce((a,it)=>a+it.f.cal*it.serv, 0);
   if(c.done) return '<div class="ai-done"><span class="ai-tick">✓</span><span>Added to '+MEAL_LABEL[c.meal]+' · '+aiN(kc)+' kcal. '+esc(aiAfterLog(c.ds))+'</span><button class="ai-link" data-act="undo">Undo</button></div>';
-  return c.items.map((it,i)=>'<div class="ai-item"><span class="ai-th">'+aiThumb(it.f)+'</span><span class="ai-in"><b>'+locPrefixHTML(it.f.loc)+esc(it.f.n)+'</b><span>'+aiItemSub(it)+'</span></span>'+
-      '<span class="ai-step"><button data-act="dec" data-i="'+i+'" aria-label="Less">−</button><button data-act="inc" data-i="'+i+'" aria-label="More">+</button></span></div>').join("")+
+  /* a whole meal reads as a compact list: totals on top, one short line per food, photos only when a food has one */
+  const multi = c.items.length>1;
+  const tot = multi ? c.items.reduce((a,it)=>({p:a.p+(it.f.p||0)*it.serv, c:a.c+(it.f.c||0)*it.serv, f:a.f+(it.f.f||0)*it.serv}), {p:0, c:0, f:0}) : null;
+  return (multi ? '<div class="ai-tot"><b>'+aiN(kc)+'</b> kcal · P '+aiN(tot.p)+' · C '+aiN(tot.c)+' · F '+aiN(tot.f)+' g</div>' : '')+
+    c.items.map((it,i)=>{ const img = multi ? entryImg({n:it.f.n}) : null;
+      return '<div class="ai-item'+(multi ? ' ai-item-sm' : '')+'">'+(!multi ? '<span class="ai-th">'+aiThumb(it.f)+'</span>' : img ? '<span class="ai-th ai-th-sm"><img src="'+img+'" alt=""></span>' : '')+
+      '<span class="ai-in"><b>'+locPrefixHTML(it.f.loc)+esc(it.f.n)+'</b><span>'+(multi ? trimNum(it.serv)+"× · "+aiN(it.f.cal*it.serv)+" kcal" : aiItemSub(it))+'</span></span>'+
+      '<span class="ai-step"><button data-act="dec" data-i="'+i+'" aria-label="Less">−</button><button data-act="inc" data-i="'+i+'" aria-label="More">+</button></span></div>'; }).join("")+
     (c.photo ? '<div class="ai-ph"><img src="'+c.photo+'" alt=""><span>Your photo goes with it</span></div>' : "")+
     '<div class="ai-meals">'+MEALS.map(m=>'<button data-act="meal" data-m="'+m+'"'+(m===c.meal ? ' class="sel"' : '')+'>'+MEAL_LABEL[m]+'</button>').join("")+'</div>'+
+    (c.note ? '<div class="ai-note">'+esc(c.note)+'</div>' : '')+
     '<button class="ai-go" data-act="add">Add to '+MEAL_LABEL[c.meal]+(c.ds!==todayStr() ? ' · '+esc(aiDayLbl(c.ds)) : '')+' · '+aiN(kc)+' kcal</button>';
 }
 function aiCardHTML(c){
@@ -1512,15 +1514,14 @@ function aiGreet(){
   if(S.goals.protein>0){ const pl = S.goals.protein - t.p; s += pl>0 ? " and "+aiN(pl)+" g of protein to go." : ", and your protein is done."; } else s += ".";
   const meal = aiGuessMeal(ds), d = S.days[ds];
   const has = d && d.meals && (d.meals[meal]||[]).length;
-  /* go-tos for this meal: foods you've actually had at this meal, ranked by the add sheet's go-to score */
-  const atMeal = {};
-  for(let i=1; i<=30; i++){ const dd = S.days[addDays(ds,-i)]; ((dd && dd.meals && dd.meals[meal]) || []).forEach(e=>{ if(e && e.n) atMeal[e.n] = 1; }); }
-  const got = !has && meal!=="snacks" ? gotoFoods(meal).map(r=>r.f).filter(f=>atMeal[f.n]).slice(0, 3) : [];
-  if(got.length){
+  /* a whole meal for this time of day, put together from foods you eat together (js/meals.js) */
+  const idea = !has && meal!=="snacks" && left>=150 && typeof mealIdeas==="function" ? mealIdeas(meal, ds, 1)[0] : null;
+  if(idea){
     const learned = mealTimeStats(meal, workToday()).n>=3;
-    s += learned ? " It's around when you usually have "+MEAL_LABEL[meal].toLowerCase()+". Your go-tos:" : " Your usual "+MEAL_LABEL[meal].toLowerCase()+" foods:";
+    s += (learned ? " It's around when you usually have "+MEAL_LABEL[meal].toLowerCase()+"." : "")+" A "+MEAL_LABEL[meal].toLowerCase()+" idea from your foods:";
+    return {t:s, cards:[{type:"log", items:idea.items.map(it=>({f:it.f, serv:it.serv})), meal, ds, photo:null, note:idea.why+" · "+idea.fit}], mood:"happy"};
   }
-  return {t:s, cards:got.length ? [{type:"foods", list:got, meal}] : [], mood:"happy"};
+  return {t:s, mood:"happy"};
 }
 function aiRenderHistory(){
   const box = $("aiMsgs"); box.innerHTML = "";
@@ -1638,8 +1639,10 @@ const AI_CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
       const i = +b.dataset.i;
       if(act==="inc" || act==="dec"){
         const it = c.items[i]; if(!it) return;
-        const st = it.serv<1 || (act==="dec" && it.serv<=1) ? 0.25 : 0.5;
-        it.serv = Math.max(0.25, Math.min(50, round2(it.serv + (act==="inc" ? st : -st))));
+        const st = typeof mbStep==="function" && mbStep(it.f, it.serv)===1 ? 1 : (it.serv<1 || (act==="dec" && it.serv<=1) ? 0.25 : 0.5);
+        const min = st===1 ? 1 : 0.25;
+        if(act==="dec" && it.serv<=min && c.items.length>1) c.items.splice(i, 1); /* − at the smallest amount takes the food out */
+        else it.serv = Math.max(min, Math.min(50, round2(it.serv + (act==="inc" ? st : -st))));
         aiPaintCard(cel, c); return;
       }
       if(act==="meal"){ c.meal = b.dataset.m; aiPaintCard(cel, c); return; }

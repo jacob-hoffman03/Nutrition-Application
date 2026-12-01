@@ -106,6 +106,7 @@ const plain = s => String(s || "").replace(/<br>/g, " ").replace(/<[^>]+>/g, "")
   ok(cnt() === n0 + 1 && /your usual/.test(r.txt) && r.cards[0].type === "undo", "a food you log often goes straight in, at your usual serving, with Undo");
   ask("undo");
   ok(cnt() === n0, "undo removes it");
+  ev(`S.customFoods.push({n:"Eggs, scrambled",s:"1 large (61 g)",cal:91,p:6,c:1,f:7,nutrs:[]},{n:"Eggs, fried",s:"1 large (46 g)",cal:90,p:6.3,c:0.4,f:6.8,nutrs:[]}); save();`);
   r = ask("log 2 eggs for breakfast");
   ok(ev("aiPend.type") === "pick" && r.cards[0].type === "pick", "an unsure match asks which one");
   const pickName = r.cards[0].list[1].n;
@@ -120,9 +121,7 @@ const plain = s => String(s || "").replace(/<br>/g, " ").replace(/<[^>]+>/g, "")
   r = ask("quick add 500 calories");
   ok(cnt() === n1 + 1 && ev("(S.days[todayStr()].meals[aiGuessMeal(todayStr())]||[]).some(e=>e.n==='Quick add' && e.cal===500)"), "quick add 500 calories");
   r = ask("I ate a sandwich from the deli");
-  ok(/couldn't find/.test(r.txt) && ev("aiPend.type") === "pick", "unknown food -> close matches + a way out");
-  r = ask("none of these");
-  ok(r.cards && r.cards.some(c => c.type === "nofood"), "'none of these' -> create it or quick add");
+  ok(/isn't one of your saved foods/.test(r.txt) && r.cards.some(c => c.type === "nofood") && ev("aiPend.type") === "kcal", "a food you haven't saved -> create it or quick add (never a built-in lookup)");
   const n2 = cnt();
   r = ask("450");
   ok(cnt() === n2 + 1 && /Sandwich from the deli/.test(r.txt), "a bare number then quick-adds it under the food's name");
@@ -162,10 +161,13 @@ const plain = s => String(s || "").replace(/<br>/g, " ").replace(/<[^>]+>/g, "")
   ok(/kcal/.test(r.txt), "summary");
   r = ask("my usual dinner");
   ok(r.cards && r.cards[0].type === "log" && r.cards[0].items[0].f.n === "White rice" && r.cards[0].items[0].serv === 2, "'my usual dinner' rebuilds the meal you repeat");
+  r = ask("how many calories in chicken breast");
+  ok(/Chicken breast, grilled/.test(r.txt) && /187 kcal/.test(r.txt) && r.cards[0].type === "log", "food lookup answers from your own foods with a log card");
   r = ask("how many calories in a big mac");
-  ok(/McDonald's, Big Mac/.test(r.txt) && /563 kcal/.test(r.txt) && r.cards[0].type === "log", "food lookup answers with the facts and a log card");
+  ok(/isn't one of your saved foods/.test(r.txt) && !/563/.test(r.txt), "a built-in food you never saved or logged is not looked up");
   r = ask("what should I eat");
-  ok(r.cards && r.cards[0].type === "foods" && r.cards[0].list.length > 0, "suggestions come from your own foods");
+  ok(r.cards && r.cards.length > 0 && r.cards.every(c => c.type === "log" || c.type === "foods") &&
+     r.cards.every(c => (c.items || c.list.map(f => ({f}))).every(it => ev("aiLibrary().some(o=>o.f.n===" + JSON.stringify(it.f.n) + ")"))), "suggestions come from your own foods");
   r = ask("how much protein do I need");
   ok(/1\.6 to 2\.2 g/.test(r.txt) && new RegExp(ev("S.goals.protein") + " g").test(r.txt), "nutrition basics mix in your own numbers");
 

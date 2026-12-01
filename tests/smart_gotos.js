@@ -72,9 +72,8 @@ function seed(ev, todayCals){
   ok(gaps.length && gaps[0].f.n === "Test Rice Bowl" && gaps[0].gkLabel === "carbs", "A: Fill-the-gap leads with rice for carbs: " + JSON.stringify(gaps.map(g=>g.f.n+":"+g.gkLabel)));
   ev("sheetMeal = 'lunch'; paintSheetSmart('')");
   const smart = w.document.getElementById("sheetSmart").innerHTML;
-  ok(smart.includes("Go-tos · ") && smart.includes("Fill the gap"), "A: both sections paint with the usual headers");
+  ok(smart.includes("Go-tos · ") && !smart.includes("Fill the gap"), "A: go-tos paint; the single-food Fill the gap rows are replaced by meal ideas (2026.11.30-g)");
   ok(smart.includes("remaining carbs"), "A: painted go-to row shows the carbs reason");
-  ok(/\+150g carbs/.test(smart), "A: painted gap row shows +150g carbs");
   /* the sheet still hides smart rows while searching */
   ev("paintSheetSmart('ric')");
   ok(w.document.getElementById("sheetSmart").style.display === "none", "A: smart block hides during search, as before");

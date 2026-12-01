@@ -9,7 +9,8 @@ A private, phone-first nutrition tracker in the style of the RENPHO Health app, 
 - Water tracker, body-weight log with trend chart
 - 7-day calorie chart, weekly averages, logging streak
 - Day-by-day history navigation, JSON data export
-- Nutrition helper: tap the middle of the calorie ring and a face pops up with a chat box. It answers from your own data (log, goals, weigh-ins, Apple Health import), logs food by name or with a photo, sets your goal from what you tell it, and says "more data needed" when it doesn't have the data. It runs on the phone (`js/assistant.js`), with no AI service and no download.
+- Nutrition helper: tap the middle of the calorie ring and a face pops up with a chat box. It answers from your own data (log, goals, weigh-ins, Apple Health import), logs food by name or with a photo, sets your goal from what you tell it, and says "more data needed" when it doesn't have the data. It only looks up foods you've saved or logged. It runs on the phone (`js/assistant.js`), with no AI service and no download.
+- Meal ideas: Add food shows whole meals for that time of day, put together from foods you eat together (chicken + rice + soy sauce), sized to the calories and protein you have left. Adjust any food, then add the whole meal in one tap (`js/meals.js`).
 
 All data is stored in the phone's browser (localStorage). Nothing is sent to any server.
 

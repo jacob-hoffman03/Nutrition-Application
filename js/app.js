@@ -150,19 +150,52 @@ function paintSheetSmart(q){
   if(!smart) return;
   if(q){ smart.innerHTML = ""; smart.style.display = "none"; return; }
   let h = "";
-  const gotos = gotoFoods(sheetMeal);
+  /* 2026.11.30-g: whole meals built from foods you eat together (js/meals.js) replace
+     the single-food "Fill the gap" rows; they're sized to what's left for this meal */
+  sheetMealIdeas = typeof mealIdeas==="function" && sheetMeal!=="supplements" ? mealIdeas(sheetMeal, viewDate(), 3) : [];
+  if(sheetMealIdeas.length)
+    h += '<div class="flabel" style="margin:6px 0 6px">Meals for '+esc((MEAL_LABEL[sheetMeal]||"").toLowerCase())+'</div><div class="mealrow">' + sheetMealIdeas.map((m,i)=>mealCardHtml(m, i)).join("") + '</div>';
+  const gotos = gotoFoods(sheetMeal).slice(0, 3);
   if(gotos.length)
-    h += '<div class="flabel" style="margin:6px 0 2px">Go-tos · '+esc(MEAL_LABEL[sheetMeal]||"")+'</div>' + gotos.map(r=>sheetRowHtml(r.f, r.reason)).join("");
-  const gaps = gapFoods();
-  if(gaps.length)
-    h += '<div class="flabel" style="margin:12px 0 2px">Fill the gap</div>' + gaps.map(o=>
-      '<button class="gaprow" data-n="'+esc(o.f.n)+'"><span class="athumb">'+foodThumb(o.f)+'</span>'+
-      '<span class="gmain"><span class="gn">'+locPrefixHTML(o.f.loc)+esc(o.f.n)+'</span><span class="gs">'+trimNum(o.serv)+' × '+esc(o.f.s)+' · '+Math.round(o.cal)+' kcal</span></span>'+
-      '<span class="gk">+'+r1(o.gk)+'g '+o.gkLabel+'<small>tap to adjust</small></span></button>').join("");
+    h += '<div class="flabel" style="margin:'+(sheetMealIdeas.length ? 14 : 6)+'px 0 2px">Go-tos · '+esc(MEAL_LABEL[sheetMeal]||"")+'</div>' + gotos.map(r=>sheetRowHtml(r.f, r.reason)).join("");
   smart.innerHTML = h; smart.style.display = h ? "" : "none";
   smart.querySelectorAll(".arow2").forEach(r=>r.onclick=()=>{ const f=findFood(r.dataset.n); if(f) openDetail(f); });
   smart.querySelectorAll(".arow2 .aplus").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const f=findFood(b.dataset.n); if(f) openDetail(f); });
-  smart.querySelectorAll(".gaprow").forEach(r=>r.onclick=()=>{ const f=findFood(r.dataset.n); if(f) openDetail(f); });
+  bindMealCards();
+}
+let sheetMealIdeas = [];
+/* wires each meal card's ± and Add (again after a card re-paints itself) */
+function bindMealCards(){
+  const box = document.getElementById("sheetSmart"); if(!box) return;
+  box.querySelectorAll(".mealidea").forEach(card=>{
+    if(card.dataset.bound) return; card.dataset.bound = "1";
+    const m = sheetMealIdeas[+card.dataset.mi]; if(!m) return;
+    card.querySelectorAll("[data-ms]").forEach(b=>b.onclick=()=>{
+      const it = m.items[+b.dataset.i]; if(!it) return;
+      const up = b.dataset.ms==="+", st = typeof mbStep==="function" && mbStep(it.f, it.serv)===1 ? 1 : (it.serv<1 || (!up && it.serv<=1) ? 0.25 : 0.5);
+      const min = st===1 ? 1 : 0.25;
+      if(!up && it.serv<=min && m.items.length>1) m.items.splice(+b.dataset.i, 1); /* − at the smallest amount takes the food out */
+      else it.serv = Math.max(min, Math.min(50, round2(it.serv + (up ? st : -st))));
+      card.outerHTML = mealCardHtml(m, +card.dataset.mi); bindMealCards();
+    });
+    const add = card.querySelector(".mc-add");
+    if(add) add.onclick = ()=>{
+      const meal = sheetMeal, rec = logItems(m.items, meal, viewDate());
+      const kc = m.items.reduce((a,it)=>a+it.f.cal*it.serv, 0);
+      closeSheet(); haptic();
+      showToast("Logged "+(MEAL_LABEL[meal]||"meal").toLowerCase()+" · "+Math.round(kc).toLocaleString()+" kcal", "Undo", ()=>unlogItems(rec));
+    };
+  });
+}
+/* one suggested meal: its foods with ± per food, totals, why, one Add button */
+function mealCardHtml(m, i){
+  const kc = m.items.reduce((a,it)=>a+it.f.cal*it.serv, 0), p = m.items.reduce((a,it)=>a+(it.f.p||0)*it.serv, 0);
+  return '<div class="mealidea" data-mi="'+i+'">'+
+    '<div class="mc-top"><span class="mc-kc"><b>'+Math.round(kc).toLocaleString()+'</b> kcal · <b>'+Math.round(p)+'</b> g protein</span></div>'+
+    m.items.map((it,j)=>'<div class="mc-it"><span class="mc-n">'+locPrefixHTML(it.f.loc)+esc(it.f.n)+'<small>'+Math.round(it.f.cal*it.serv)+' kcal</small></span>'+
+      '<span class="mc-q"><button data-ms="-" data-i="'+j+'" aria-label="Less '+esc(it.f.n)+'">−</button><b>'+trimNum(it.serv)+'×</b><button data-ms="+" data-i="'+j+'" aria-label="More '+esc(it.f.n)+'">+</button></span></div>').join("")+
+    '<div class="mc-why">'+esc(m.why)+' · '+esc(m.fit)+'</div>'+
+    '<button class="mc-add">Add meal · '+Math.round(kc).toLocaleString()+' kcal</button></div>';
 }
 function renderSheetResults(q0){
   const rawQ = String(q0||"").trim(), q = rawQ.toLowerCase();
@@ -1906,11 +1939,14 @@ function renderProgress(){
   $("anaTotal").textContent = Math.round(wkTotal).toLocaleString();
   /* 2026.09.27-a: average over logged days (not ÷7), with the count shown —
      matches the weekly review and the ministat below */
+  /* 2026.11.30-g: this panel is the calendar week (Mon–Sun), so it says "This week", and the
+     day count leaves out days that haven't happened yet (a Monday read "1 of 7 days") */
+  const elapsed = days.filter(x=>!x.future).length;
   $("anaAvg").textContent = lg.length
-    ? Math.round(wkTotal/lg.length).toLocaleString()+"/day average · "+lg.length+" of 7 days"
+    ? Math.round(wkTotal/lg.length).toLocaleString()+"/day average · "+lg.length+" of "+elapsed+" day"+(elapsed===1?"":"s")+(weekOffset===0 && elapsed<7 ? " so far" : "")
     : "no logged days yet";
   /* week backtrack labels + nav state */
-  const wkLbl = weekOffset===0 ? "Last 7 days" : weekLabel(days);
+  const wkLbl = weekOffset===0 ? "This week" : weekLabel(days);
   $("anaRange").textContent = wkLbl;
   $("mcWeek").textContent = weekOffset===0 ? "Weekly" : weekLabel(days);
   $("pgWkPrev").disabled = weekOffset>=MAX_WEEKS_BACK;
@@ -3658,7 +3694,7 @@ function updateMacroSplit(){
   if(!(tot>0)){ an.textContent = ""; return; }
   const diff = Math.round(sum-tot);
   let st = "Macros total " + Math.round(sum).toLocaleString() + " kcal";
-  if(diff !== 0) st += " · " + Math.abs(diff).toLocaleString() + (diff>0 ? " over" : " under") + " the goal";
+  if(Math.abs(diff) > 5) st += " · " + Math.abs(diff).toLocaleString() + (diff>0 ? " over" : " under") + " the goal"; /* grams round, so a few kcal either way is the same goal */
   const kg2 = goalWeight().lb/2.20462; /* 2026.11.30-d: the same weight the protein target is set from (7-day weigh-in average), so this reads 2.2 g/kg when it is */
   if(kg2>0 && p>0) st += " · protein " + (p/kg2).toFixed(1) + " g/kg";
   an.textContent = st;
