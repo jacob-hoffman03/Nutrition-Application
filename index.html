@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#5b5bf0">
 <title>Fuel — Nutrition Tracker</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27white%27%2F%3E%3Cpolygon%20points%3D%278%2C8%2056%2C8%2056%2C17%2029%2C31%2056%2C31%2056%2C40%208%2C40%208%2C31%2035%2C17%208%2C17%27%20fill%3D%27black%27%2F%3E%3Ctext%20x%3D%2732%27%20y%3D%2754%27%20font-family%3D%27Arial%2Csans-serif%27%20font-weight%3D%27900%27%20font-size%3D%278%27%20text-anchor%3D%27middle%27%20fill%3D%27black%27%20textLength%3D%2748%27%20lengthAdjust%3D%27spacingAndGlyphs%27%3ENUTRITION%3C%2Ftext%3E%3C%2Fsvg%3E">
-<link rel="stylesheet" href="styles.css?v=2026.11.30-e">
+<link rel="stylesheet" href="styles.css?v=2026.11.30-f">
 </head>
 <body>
 <div id="app">
@@ -66,12 +66,29 @@
             <circle id="ringSurp" cx="64" cy="64" r="46" fill="none" stroke="#d5d5e0" stroke-width="5"
               stroke-linecap="round" stroke-dasharray="289.03" stroke-dashoffset="289.03"/>
           </svg>
-          <div class="center">
+          <div class="center" id="ringCenter" role="button" tabindex="0" aria-expanded="false" aria-controls="aiPanel">
             <span class="ctitle">Eaten</span>
             <b id="calEaten">0</b>
             <span class="flagkc" id="flagKcal"></span>
             <span class="flagsur" id="flagSur"></span>
+            <span class="ai-sr">. Open the nutrition helper</span>
           </div>
+          <!-- NUTRITION HELPER face (2026.11.30-f): only shows after a tap on the ring -->
+          <button class="aiface" id="aiFace" type="button" tabindex="-1" data-mood="idle" aria-label="Close the nutrition helper">
+            <svg viewBox="0 0 100 100" aria-hidden="true">
+              <g class="ai-eyes">
+                <g class="ai-eye"><rect class="e-open" x="26" y="29" width="15" height="24" rx="7.5"/><path class="e-hap" d="M26 45 Q33.5 34 41 45"/></g>
+                <g class="ai-eye"><rect class="e-open" x="59" y="29" width="15" height="24" rx="7.5"/><path class="e-hap" d="M59 45 Q66.5 34 74 45"/></g>
+              </g>
+              <g class="ai-mouth">
+                <path class="m-smile" d="M37 66 Q50 77 63 66"/>
+                <path class="m-big" d="M34 63 Q50 86 66 63 Z"/>
+                <ellipse class="m-talk" cx="50" cy="69" rx="8" ry="6.5"/>
+                <path class="m-sad" d="M39 73 Q50 64 61 73"/>
+                <circle class="m-o" cx="53" cy="69" r="3.8"/>
+              </g>
+            </svg>
+          </button>
         </div>
         <button class="scorewheel hwheel" id="adhWheelH" aria-label="Adherence details">
           <svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="36" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="9"/><circle id="adhArcH" cx="42" cy="42" r="36" fill="none" stroke="#ffffff" stroke-width="9" stroke-linecap="round" transform="rotate(-90 42 42)"/></svg>
@@ -1032,11 +1049,28 @@
 <!-- STORAGE WARNING -->
 <div id="saveWarn" hidden></div>
 
-<script src="js/core.js?v=2026.11.30-e"></script>
-<script src="js/app.js?v=2026.11.30-e"></script>
-<script src="js/gestures.js?v=2026.11.30-e"></script>
-<script src="js/autopilot.js?v=2026.11.30-e"></script>
-<script src="js/health.js?v=2026.11.30-e"></script>
-<script src="js/boot.js?v=2026.11.30-e"></script>
+<!-- NUTRITION HELPER chat box (2026.11.30-f): drops in from the top when the ring is tapped -->
+<div class="ai-panel" id="aiPanel" role="dialog" aria-label="Nutrition helper" aria-hidden="true">
+  <div class="ai-head">
+    <div class="ai-ttl"><b>Nutrition helper</b><span>Answers from your data · stays on this phone</span></div>
+    <button class="ai-x" id="aiClose" type="button" aria-label="Close the nutrition helper"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  </div>
+  <div class="ai-msgs" id="aiMsgs" role="log" aria-live="polite"></div>
+  <div class="ai-chips" id="aiChips"></div>
+  <form class="ai-bar" id="aiForm" autocomplete="off">
+    <button class="ai-cam" id="aiCam" type="button" aria-label="Add a food photo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.2"/></svg></button>
+    <input id="aiInput" type="text" placeholder="Ask, or log food: “2 eggs for breakfast”" enterkeyhint="send" autocomplete="off" aria-label="Message the nutrition helper">
+    <button class="ai-send" id="aiSend" type="submit" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="M5.5 11.5 12 5l6.5 6.5"/></svg></button>
+    <input type="file" id="aiPhotoFile" accept="image/*" hidden>
+  </form>
+</div>
+
+<script src="js/core.js?v=2026.11.30-f"></script>
+<script src="js/app.js?v=2026.11.30-f"></script>
+<script src="js/gestures.js?v=2026.11.30-f"></script>
+<script src="js/autopilot.js?v=2026.11.30-f"></script>
+<script src="js/health.js?v=2026.11.30-f"></script>
+<script src="js/assistant.js?v=2026.11.30-f"></script>
+<script src="js/boot.js?v=2026.11.30-f"></script>
 </body>
 </html>

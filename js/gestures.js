@@ -6,7 +6,7 @@
   const el = document.getElementById("ptr");
   const spin = el.querySelector(".ptrspin");
   let pulling = false, sy = 0, pid = null;
-  const busy = ()=>!!document.querySelector(".sheet.open")||!!document.querySelector(".lightbox.open");
+  const busy = ()=>!!document.querySelector(".sheet.open")||!!document.querySelector(".lightbox.open")||document.body.classList.contains("ai-open");
   document.addEventListener("touchstart", e=>{
     pulling = false;
     if(busy() || e.target.closest(".tabbar") || e.touches.length!==1) return;
@@ -95,7 +95,7 @@
   }
   window.__goBack=goBack; window.__navHist=navHist;
   let sx=0, sy=0, pid=null, active=false, locked=false;
-  const busy=()=>!!document.querySelector(".sheet.open")||!!document.querySelector(".lightbox.open");
+  const busy=()=>!!document.querySelector(".sheet.open")||!!document.querySelector(".lightbox.open")||document.body.classList.contains("ai-open");
   document.addEventListener("touchstart", e=>{
     active=false; locked=false;
     if(busy()||e.touches.length!==1) return;

@@ -3950,7 +3950,7 @@ document.getElementById("exportBtn").onclick = ()=>{
      without it still import fine). Snapshots stay on-device by design. */
   const side = {};
   try{ for(let i=0;i<localStorage.length;i++){ const k = localStorage.key(i);
-    if(k && (k.indexOf("fuel.quit.")===0 || k==="fuel.lockedDays.v1" || k==="fuel.health.v1" || k==="fuel.flags.v1" || k==="fuel.foodSort.v1" || k==="fuel_ncat_collapsed" || k==="fuel_goals_secs")) side[k] = localStorage.getItem(k); } }catch(e){}
+    if(k && (k.indexOf("fuel.quit.")===0 || k==="fuel.lockedDays.v1" || k==="fuel.health.v1" || k==="fuel.ai.v1" || k==="fuel.flags.v1" || k==="fuel.foodSort.v1" || k==="fuel_ncat_collapsed" || k==="fuel_goals_secs")) side[k] = localStorage.getItem(k); } }catch(e){}
   const blob = new Blob([JSON.stringify(Object.assign({}, S, {__side: side}),null,2)],{type:"application/json"});
   const a = document.createElement("a"); a.href=URL.createObjectURL(blob);
   a.download="fuel-data.json"; document.body.appendChild(a); a.click(); a.remove();
