@@ -1755,3 +1755,13 @@ button.dthumb > img{width:100%; height:100%; object-fit:cover;}
 .ana-tv{text-align:right; font-size:12.5px; color:var(--muted); font-family:var(--font-num); white-space:nowrap;}
 .ana-tv b{color:var(--ink); font-size:14.5px;}
 .ana-tv small{display:block; font-size:11.5px;}
+/* weight goal reached: the bar turns green */
+.wgoalbar.done i{background:var(--green);}
+
+/* ============ NO ZOOM ON TAP (2026.11.30-i) ============
+   iOS Safari zooms the whole page into any text box whose text is under 16px, and
+   leaves it zoomed and shifted after you leave the box. On iPhone/iPad every text
+   box gets 16px text so it never has a reason to (the feature query only matches iOS). */
+@supports (-webkit-touch-callout: none){
+  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), select, textarea{font-size:16px !important;}
+}

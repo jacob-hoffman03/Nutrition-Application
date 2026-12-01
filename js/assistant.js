@@ -1000,7 +1000,7 @@ function aiApplyFacts(f, o){
     S.weights = (S.weights||[]).filter(x=>x.d!==T); S.weights.push({d:T, w});
     p.weightLb = w; did.push("weight ("+aiW(w)+", logged as today's weigh-in)");
   }
-  if(f.goalW){ g.weight = Math.round(f.goalW*10)/10; g.weightStart = curBodyWeight(); did.push("goal weight ("+aiW(g.weight)+")"); }
+  if(f.goalW){ setWeightGoal(f.goalW); did.push("goal weight ("+aiW(g.weight)+")"); }
   if(did.length){
     p.updatedAt = T;
     if(w && typeof syncWeightFromLog==="function") syncWeightFromLog(w, T);

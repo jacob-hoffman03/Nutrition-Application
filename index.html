@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#5b5bf0">
 <title>Fuel — Nutrition Tracker</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27white%27%2F%3E%3Cpolygon%20points%3D%278%2C8%2056%2C8%2056%2C17%2029%2C31%2056%2C31%2056%2C40%208%2C40%208%2C31%2035%2C17%208%2C17%27%20fill%3D%27black%27%2F%3E%3Ctext%20x%3D%2732%27%20y%3D%2754%27%20font-family%3D%27Arial%2Csans-serif%27%20font-weight%3D%27900%27%20font-size%3D%278%27%20text-anchor%3D%27middle%27%20fill%3D%27black%27%20textLength%3D%2748%27%20lengthAdjust%3D%27spacingAndGlyphs%27%3ENUTRITION%3C%2Ftext%3E%3C%2Fsvg%3E">
-<link rel="stylesheet" href="styles.css?v=2026.11.30-h">
+<link rel="stylesheet" href="styles.css?v=2026.11.30-i">
 </head>
 <body>
 <div id="app">
@@ -73,7 +73,7 @@
             <span class="flagsur" id="flagSur"></span>
             <span class="ai-sr">. Open the nutrition helper</span>
           </div>
-          <!-- NUTRITION HELPER face (2026.11.30-h): only shows after a tap on the ring -->
+          <!-- NUTRITION HELPER face (2026.11.30-i): only shows after a tap on the ring -->
           <button class="aiface" id="aiFace" type="button" tabindex="-1" data-mood="idle" aria-label="Close the nutrition helper">
             <svg viewBox="0 0 100 100" aria-hidden="true">
               <g class="ai-eyes">
@@ -134,7 +134,7 @@
       <h1><span id="analysisTitle">Today</span><button class="ginfo" id="analysisInfo" aria-label="Analysis information">i</button></h1>
       <div class="ticons" style="width:86px"></div>
     </div>
-    <!-- NUTRITION ANALYSIS (redesign 2026.11.30-h): calories by meal as one part-to-whole bar with a
+    <!-- NUTRITION ANALYSIS (redesign 2026.11.30-i): calories by meal as one part-to-whole bar with a
          labelled legend, macros as progress rings plus your calorie split against the goal split,
          and the foods that did the most today. -->
     <div class="card ana-card" id="aCalCard">
@@ -1043,7 +1043,7 @@
 <!-- STORAGE WARNING -->
 <div id="saveWarn" hidden></div>
 
-<!-- NUTRITION HELPER chat box (2026.11.30-h): drops in from the top when the ring is tapped -->
+<!-- NUTRITION HELPER chat box (2026.11.30-i): drops in from the top when the ring is tapped -->
 <div class="ai-panel" id="aiPanel" role="dialog" aria-label="Nutrition helper" aria-hidden="true">
   <div class="ai-head">
     <div class="ai-ttl"><b>Nutrition helper</b><span>Answers from your data · stays on this phone</span></div>
@@ -1071,13 +1071,13 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.11.30-h"></script>
-<script src="js/app.js?v=2026.11.30-h"></script>
-<script src="js/gestures.js?v=2026.11.30-h"></script>
-<script src="js/autopilot.js?v=2026.11.30-h"></script>
-<script src="js/health.js?v=2026.11.30-h"></script>
-<script src="js/meals.js?v=2026.11.30-h"></script>
-<script src="js/assistant.js?v=2026.11.30-h"></script>
-<script src="js/boot.js?v=2026.11.30-h"></script>
+<script src="js/core.js?v=2026.11.30-i"></script>
+<script src="js/app.js?v=2026.11.30-i"></script>
+<script src="js/gestures.js?v=2026.11.30-i"></script>
+<script src="js/autopilot.js?v=2026.11.30-i"></script>
+<script src="js/health.js?v=2026.11.30-i"></script>
+<script src="js/meals.js?v=2026.11.30-i"></script>
+<script src="js/assistant.js?v=2026.11.30-i"></script>
+<script src="js/boot.js?v=2026.11.30-i"></script>
 </body>
 </html>

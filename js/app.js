@@ -1115,12 +1115,11 @@ function trendState(){
   if(!wt || wt.rateWk==null) return {dir:"none", vsGoal:"none", conf:"sparse", rateWk:null, spanD:0, n:0};
   const rateWk = wt.rateWk;
   const dir = Math.abs(rateWk)<0.1 ? "flat" : (rateWk>0 ? "up" : "down");
-  const gw = S.goals.weight>0 ? S.goals.weight : 0;
-  const cur = curBodyWeight();
+  const c = wgCore();
   let vsGoal = "none";
-  if(gw>0 && cur>0){
-    if(Math.abs(gw-cur)<=1) vsGoal = "at";
-    else if(Math.sign(gw-cur)===Math.sign(rateWk) && Math.abs(rateWk)>=0.05) vsGoal = "toward";
+  if(c.set && c.cur>0){
+    if(c.reached) vsGoal = "at";
+    else if(Math.sign(rateWk)===c.need && Math.abs(rateWk)>=0.05) vsGoal = "toward";
     else vsGoal = "away";
   }
   const conf = (wt.n>=4 && wt.spanD>=14) ? "solid" : "sparse";
@@ -1144,17 +1143,63 @@ function rateConfidence(){
   if(rE==null || rR==null || rF==null) return null;
   return {rateWk: rF, margin: Math.max(0.1, Math.abs(rR-rE)/2)};
 }
+/* ============ WEIGHT GOAL — one source of truth (2026.11.30-i) ============
+   Every surface (Progress card, weight sheet, trend chip, status line, weekly
+   review) reads the goal from here, so they can't disagree. The goal points
+   one way (up from where you set it, or down); once your weight reaches it or
+   goes past it in that direction it's REACHED (never "trending away"). The
+   calorie plan is checked against it: Fuel's goals only maintain or gain, so a
+   lower goal or a gain goal on Maintain says so plainly. */
+const WG_AT = 0.5; /* lb either side that counts as "at goal" */
+function weightPlan(){
+  const g = S.goals, r = (g.maintenance>0 && g.surplus>0) ? g.surplus*7/3500 : 0;
+  return {rateWk:r, label: !(g.maintenance>0) ? "No plan yet" : r<=0 ? "Maintain" : r<=0.55 ? "Lean bulk" : "Bulk"};
+}
+function wgCore(){
+  const g = S.goals.weight>0 ? S.goals.weight : 0, ws = sortedWeights(), cur = curBodyWeight();
+  if(!(g>0) || !(cur>0)) return {set:g>0, g, cur, reached:false, need:0};
+  const start = S.goals.weightStart>0 ? S.goals.weightStart : (ws.length ? ws[0].w : cur);
+  const startD = S.goals.weightStartD || (!(S.goals.weightStart>0) && ws.length ? ws[0].d : "");
+  const dir = Math.abs(g-start)<0.25 ? 0 : Math.sign(g-start);
+  const toGo = g - cur;
+  const reached = dir>0 ? cur>=g-WG_AT : dir<0 ? cur<=g+WG_AT : Math.abs(toGo)<=WG_AT;
+  const past = reached ? Math.max(0, dir>0 ? cur-g : dir<0 ? g-cur : 0) : 0;
+  const need = reached ? 0 : Math.sign(toGo);
+  const pct = reached ? 100 : dir===0 ? 0 : Math.min(100, Math.max(0, (cur-start)/(g-start)*100));
+  return {set:true, g, cur, start, startD, dir, toGo, reached, past, need, pct};
+}
+function weightGoalState(){
+  const c = wgCore(), st = trendState(), plan = weightPlan(), wu = wUnit();
+  const o = Object.assign({}, c, {rate:st.rateWk, conf:st.conf, plan, status:"none", planNote:""});
+  if(!c.set || !(c.cur>0)) return o;
+  if(c.reached){ o.status = "reached"; return o; }
+  if(c.need<0) o.planNote = plan.rateWk>0
+    ? "Your calorie plan ("+plan.label+", +"+wDisp(plan.rateWk).toFixed(1)+" "+wu+"/wk) adds weight, so it works against a lower goal. Fuel's calorie goals go no lower than maintenance."
+    : "Fuel's calorie goals go no lower than maintenance, so the plan won't take you down to this goal.";
+  else if(c.need>0 && !(plan.rateWk>0)) o.planNote = S.goals.maintenance>0
+    ? "You're set to Maintain. Pick a gain rate on the Calorie Goal page to head toward this goal."
+    : "Set up your calorie goal to plan a pace toward this goal.";
+  if(c.need>0 && plan.rateWk>0){
+    o.planWeeks = Math.ceil(Math.abs(c.toGo)/plan.rateWk);
+    o.planEta = new Date(addDays(todayStr(), o.planWeeks*7)+"T12:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric"});
+  }
+  if(st.conf!=="solid" || st.rateWk==null) o.status = "building";
+  else if(Math.abs(st.rateWk)<0.05) o.status = "flat";
+  else o.status = Math.sign(st.rateWk)===c.need ? "toward" : "away";
+  return o;
+}
 function goalProjection(){
-  const gw = S.goals.weight>0 ? S.goals.weight : 0;
-  if(!(gw>0)) return {ok:false, why:"Set a weight goal and this estimates your arrival date."};
-  const cur = curBodyWeight();
-  if(!(cur>0)) return {ok:false, why:"Log your weight and this estimates your arrival date."};
-  const toGo = gw-cur;
-  if(Math.abs(toGo)<=1) return {ok:false, why:"At goal — set a new one to keep going.", atGoal:true};
-  const st = trendState();
-  if(st.conf==="sparse") return {ok:false, why:"Log your weight for 2+ weeks (at least 4 weigh-ins) and this estimates your arrival date."};
-  if(Math.abs(st.rateWk)<0.05) return {ok:false, why:"Your trend is flat right now — there is no pace to project. Give it 2-3 weeks."};
-  if(st.vsGoal==="away") return {ok:false, why:"You are trending away from your goal — this only projects forward motion."};
+  const s = weightGoalState(), wu = wUnit();
+  if(!s.set) return {ok:false, why:"Set a weight goal and this estimates your arrival date."};
+  if(!(s.cur>0)) return {ok:false, why:"Log your weight and this estimates your arrival date."};
+  if(s.reached) return {ok:false, atGoal:true, why: s.past>WG_AT
+    ? "Goal reached, and you're "+wDisp(s.past).toFixed(1)+" "+wu+" past it. Set a new goal to keep going."
+    : "At goal. Set a new one to keep going."};
+  const planTxt = s.planWeeks ? " At your plan's pace (+"+wDisp(s.plan.rateWk).toFixed(1)+" "+wu+"/wk) that's around "+s.planEta+"." : "";
+  if(s.status==="building") return {ok:false, why:"Log your weight for 2+ weeks (at least 4 weigh-ins) and this estimates your arrival from your real pace."+planTxt};
+  if(s.status==="flat") return {ok:false, why:"Your trend is flat right now, so there's no pace to project yet."+(s.planNote ? " "+s.planNote : planTxt)};
+  if(s.status==="away") return {ok:false, why:"Your trend ("+fmtRate(s.rate)+" "+wu+"/wk) is moving away from this goal."+(s.planNote ? " "+s.planNote : "")};
+  const toGo = s.toGo, st = {rateWk:s.rate};
   const etaWeeks = Math.ceil(Math.abs(toGo)/Math.abs(st.rateWk));
   const etaDs = addDays(todayStr(), etaWeeks*7);
   const etaDate = new Date(etaDs+"T12:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric"});
@@ -1173,8 +1218,7 @@ function goalProjection(){
     if(st.rateWk > 1.0) paceWarn = "Gaining fast — over ~1 lb/wk on a bulk usually adds more fat than muscle. Consider trimming the surplus a little.";
     else if(st.rateWk < 0.15) paceWarn = "Gaining slower than a lean-bulk pace (~0.25–0.5 lb/wk). If this holds, the surplus may need a bump.";
   } else {
-    if(sp > 1.5) paceWarn = "Losing fast — over ~1.5 lb/wk risks muscle loss. Consider easing the deficit.";
-    else if(sp < 0.25) paceWarn = "Losing slower than a typical cut pace (~0.5–1 lb/wk). The deficit may need a nudge.";
+    if(sp > 1.5) paceWarn = "Losing fast: over ~1.5 lb/wk risks muscle loss.";
   }
   return {ok:true, etaWeeks, wkLo, wkHi, rangeTxt, paceWarn, etaDs, etaDate, rateWk:st.rateWk, toGo};
 }
@@ -1315,8 +1359,9 @@ function suggestedMilestone(){
   let target = Math.round((cur+delta)*2)/2;
   if(!passed && g>0){ target = dir>0 ? Math.min(target,g) : Math.max(target,g); }
   if(target===cur || (!passed && g>0 && Math.abs(target-g)<0.01)) return null;
-  const base = passed ? todayStr() : ((S.goals.profile||{}).updatedAt || todayStr());
-  const dt = new Date(base+"T12:00:00"); dt.setDate(dt.getDate()+30);
+  /* 2026.11.30-i: a month from TODAY (it's projected from today's weight); it used to count
+     from the last profile edit, so the date could be in the past */
+  const dt = new Date(todayStr()+"T12:00:00"); dt.setDate(dt.getDate()+30);
   return {target, dateStr: dt.toLocaleDateString(undefined,{month:"short",day:"numeric"}),
           lbWk, pctWk, dir, gap, basis, modeName: MODE_LABEL[S.goals.mode]||"Custom", passed};
 }
@@ -1341,7 +1386,11 @@ function milestoneHtml(ms){
     ev = `No deficit configured — paced at −${d1(ms.lbWk)} ${wu}/week (~0.7% of bodyweight), the range that best preserves muscle while cutting (Ruiz-Castellano et al., Nutrients 2021).`;
   }
   MS_EV = ev+` Early weeks read high — that's glycogen and water, not tissue. Judge the 4-week trend, not week 1.`;
-  return `<div class="msugg"><div class="msrow"><div><b>${ms.passed?"Goal reached — next milestone":"Suggested 1-month milestone"}</b><span>${d1(ms.target)} ${wu} by ${ms.dateStr} — ${ms.passed?"one month from today, rolling forward":"one month from your profile update"}</span></div><div style="display:flex;gap:10px;align-items:center;flex:none"><button class="ginfo" id="msInfo" aria-label="How this milestone is estimated">i</button><button class="chip" id="msUse">Use as goal</button></div></div></div>`;
+  /* with a goal you haven't reached, the milestone is a checkpoint on the way: it no longer offers
+     to replace your goal (that used to swap a 170 lb goal for a 164 lb one) */
+  const checkpoint = S.goals.weight>0 && !ms.passed;
+  const title = checkpoint ? "Checkpoint in a month" : ms.passed ? "Goal reached: a next goal" : "Suggested goal for the next month";
+  return `<div class="msugg"><div class="msrow"><div><b>${title}</b><span>${d1(ms.target)} ${wu} by ${ms.dateStr}${checkpoint ? ", on the way to "+d1(S.goals.weight)+" "+wu : ""}</span></div><div style="display:flex;gap:10px;align-items:center;flex:none"><button class="ginfo" id="msInfo" aria-label="How this milestone is estimated">i</button>${checkpoint ? "" : '<button class="chip" id="msUse">Use as goal</button>'}</div></div></div>`;
 }
 function paintWtGoal(){
   const val = document.getElementById("wtGoalVal"), box = document.getElementById("wtGoalProg");
@@ -1352,29 +1401,23 @@ function paintWtGoal(){
   const ms = suggestedMilestone(), msHtml = ms ? milestoneHtml(ms) : "";
   const wireMs = ()=>{
     const b = document.getElementById("msUse");
-    if(b && ms) b.onclick = ()=>{ S.goals.weightStart = cur; S.goals.weight = ms.target; save(); renderProgress(); };
+    if(b && ms) b.onclick = ()=>{ setWeightGoal(ms.target); renderProgress(); };
     const mi = document.getElementById("msInfo");
     if(mi) mi.onclick = ()=>openInfo("milestone");
   };
   if(!(g>0)){ box.innerHTML = `<div class="rangenote">Set a target weight — this tracks progress and estimates your pace from weigh-ins.</div>`+msHtml; wireMs(); return; }
   if(!(cur>0)){ box.innerHTML = `<div class="rangenote">Log your weight below to start tracking progress toward ${d1(g)} ${wu}.</div>`+msHtml; wireMs(); return; }
-  const ws = sortedWeights(), start = (S.goals.weightStart>0) ? S.goals.weightStart : (ws.length ? ws[0].w : cur);
-  const toGo = g - cur;
-  const done = toGo===0 ? "At goal" : toGo>0 ? d1(toGo)+" "+wu+" to go" : d1(Math.abs(toGo))+" "+wu+" above goal";
-  const pct = g===start ? 100 : Math.min(100, Math.max(0,(cur-start)/(g-start)*100));
-  const tr = weightTrend();
-  const f1 = v => (v>=0?"+":"")+d1(v);
-  let eta = "";
-  if(tr && tr.rateWk!=null && Math.abs(tr.rateWk)>=0.05){
-    if(toGo>0 && tr.rateWk>0) eta = ` · ≈${Math.ceil(toGo/tr.rateWk)} wk at ${f1(tr.rateWk)} ${wu}/wk`;
-    else if(toGo<0 && tr.rateWk<0) eta = ` · ≈${Math.ceil(Math.abs(toGo)/Math.abs(tr.rateWk))} wk at ${f1(tr.rateWk)} ${wu}/wk`;
-    else eta = ` · trending ${f1(tr.rateWk)} ${wu}/wk (away from goal)`;
-  }
-  const justStarted = ws.length <= 1;
-  box.innerHTML = `<div style="display:flex;justify-content:space-between;font-size:13px"><b>${done}</b><span style="color:var(--muted)">${pct.toFixed(0)}%</span></div>`+
-    `<div class="wgoalbar"><i style="width:${pct.toFixed(1)}%"></i></div>`+
-    (toGo===0 ? `<div class="rangenote" style="margin-top:6px">Goal reached — set a new one to keep going.</div>`
-              : `<div class="rangenote" style="margin-top:6px">${justStarted ? "Starting point set — log weigh-ins and this bar tracks your run." : "Pace from your weigh-ins"+eta+". <button class=\"linkbtn\" id=\"paceWhy\">Why it jumps around</button>"}</div>`)+msHtml;
+  /* 2026.11.30-i: one goal state for every surface (weightGoalState) */
+  const st = weightGoalState(), pj = goalProjection();
+  const done = st.reached ? (st.past>WG_AT ? "Goal reached · "+d1(st.past)+" "+wu+" past it" : "At goal")
+    : d1(Math.abs(st.toGo))+" "+wu+" to "+(st.need>0 ? "gain" : "lose");
+  let note;
+  if(st.reached) note = "Goal reached. Set a new one to keep going.";
+  else if(pj.ok) note = "At your pace from weigh-ins ("+fmtRate(pj.rateWk)+" "+wu+"/wk): about "+pj.rangeTxt.replace("≈","")+", around "+pj.etaDate+"."+(st.planNote ? " "+esc(st.planNote) : "")+" <button class=\"linkbtn\" id=\"paceWhy\">Why it jumps around</button>";
+  else note = esc(pj.why)+(st.planNote && pj.why.indexOf(st.planNote)<0 ? " "+esc(st.planNote) : "");
+  box.innerHTML = `<div style="display:flex;justify-content:space-between;font-size:13px"><b>${done}</b><span style="color:var(--muted)">${st.pct.toFixed(0)}%</span></div>`+
+    `<div class="wgoalbar${st.reached ? " done" : ""}"><i style="width:${st.pct.toFixed(1)}%"></i></div>`+
+    `<div class="rangenote" style="margin-top:6px">${note}</div>`+msHtml;
   wireMs();
   const pw = document.getElementById("paceWhy");
   if(pw) pw.onclick = ()=>openInfo("wtgoal");
@@ -1833,15 +1876,12 @@ function wtStatusText(){
   const flat = rate==null || Math.abs(rate)<0.05;
   const g = S.goals.weight;
   if(g>0){
-    const toGo = g - tw;
-    if(Math.abs(toGo) < 0.25) return "At your goal — hold this line.";
-    if(flat) return "Holding steady — "+f1(Math.abs(toGo))+" "+wu+" to go.";
-    const toward = (toGo>0 && rate>0) || (toGo<0 && rate<0);
-    if(toward){
-      const wk = Math.ceil(Math.abs(toGo)/Math.abs(rate));
-      return "Trending "+sgn(rate)+" "+wu+"/wk — about "+wk+" week"+(wk>1?"s":"")+" from "+f1(g)+" "+wu+".";
-    }
-    return "Trending "+sgn(rate)+" "+wu+"/wk — that's away from your goal.";
+    /* 2026.11.30-i: the same goal state and week count every other surface uses */
+    const gs = weightGoalState(), pj = goalProjection();
+    if(gs.reached) return gs.past>WG_AT ? "Goal reached: "+f1(gs.past)+" "+wu+" past "+f1(g)+" "+wu+"." : "At your goal. Hold this line.";
+    if(flat) return "Holding steady, "+f1(Math.abs(gs.toGo))+" "+wu+" to go.";
+    if(pj.ok) return "Trending "+sgn(rate)+" "+wu+"/wk, about "+pj.rangeTxt.replace("≈","")+" from "+f1(g)+" "+wu+".";
+    return "Trending "+sgn(rate)+" "+wu+"/wk"+(gs.status==="away" ? ", away from your goal." : ".");
   }
   if(flat) return "Holding steady.";
   return "Trending "+sgn(rate)+" "+wu+"/wk.";
@@ -2284,14 +2324,14 @@ function paintInsights(){
   document.getElementById("insCard").style.display = shown.length ? "" : "none";
 }
 function paintTrajectory(){
-  const p = goalProjection();
+  const p = goalProjection(), gs = weightGoalState();
   const head = $("trajHead"), sub = $("trajSub"), pctEl = $("trajPct"), fill = $("trajBarFill"), wrap = $("trajBarWrap");
   const g = S.goals.weight, wu = wUnit(), cur = curBodyWeight();
-  const ws = sortedWeights(), start = (S.goals.weightStart>0) ? S.goals.weightStart : (ws.length ? ws[0].w : cur);
-  const pct = g===start ? 100 : Math.min(100, Math.max(0,(cur-start)/(g-start)*100));
+  const ws = sortedWeights(), start = gs.set && gs.start>0 ? gs.start : (ws.length ? ws[0].w : cur);
+  const pct = gs.set ? (gs.pct||0) : 0;
 
   if(!p.ok){
-    head.textContent = p.atGoal ? "At goal" : "Paused";
+    head.textContent = p.atGoal ? "Goal reached" : (gs.set && gs.planWeeks ? "Plan ≈"+gs.planEta : "Paused");
     sub.textContent = p.why;
     pctEl.textContent = ""; fill.style.width = "0%"; wrap.style.display = p.atGoal ? "" : "none";
   } else {
@@ -2311,15 +2351,19 @@ function paintTrajectory(){
   const rPill = $("roadPill");
 
   if(rStartVal && cur > 0){
+    /* 2026.11.30-i: the start is where you set the goal, dated the day you set it
+       (it used to show that weight next to the date of your first-ever weigh-in) */
+    const fd = d => new Date(d+"T12:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric"});
     rStartVal.textContent = wDisp(start).toFixed(1) + " " + wu;
-    rStartDate.textContent = ws.length ? new Date(ws[0].d+"T12:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric"}) : "Baseline";
+    rStartDate.textContent = gs.set ? (gs.startD ? fd(gs.startD) : "Goal start") : (ws.length ? fd(ws[0].d) : "Baseline");
     rCurVal.textContent = wDisp(cur).toFixed(1) + " " + wu;
     const net = cur - start;
     rNetVal.textContent = (net >= 0 ? "+" : "−") + wDisp(Math.abs(net)).toFixed(1) + " " + wu;
     rGoalVal.textContent = g > 0 ? wDisp(g).toFixed(1) + " " + wu : "Set goal";
-    rGoalEta.textContent = p.ok ? "≈" + p.etaDate : (g > 0 ? "Target set" : "No goal");
-    if(rRateVal) rRateVal.textContent = p.ok ? fmtRate(p.rateWk) + " " + wu + "/wk" : "Building pace";
-    if(rToGoVal) rToGoVal.textContent = g > 0 ? wDisp(Math.abs(g - cur)).toFixed(1) + " " + wu : "–";
+    rGoalEta.textContent = gs.reached ? "Reached ✓" : p.ok ? "≈" + p.etaDate : gs.planWeeks ? "Plan ≈" + gs.planEta : (g > 0 ? "Target set" : "No goal");
+    /* the rate is your trend whether or not a goal is set */
+    if(rRateVal) rRateVal.textContent = gs.conf==="solid" && gs.rate!=null ? fmtRate(gs.rate) + " " + wu + "/wk" : "Building pace";
+    if(rToGoVal) rToGoVal.textContent = !(g > 0) ? "–" : gs.reached ? "Done" : wDisp(Math.abs(g - cur)).toFixed(1) + " " + wu;
     
     /* 7-day adherence */
     const days = weekDays(0), calGoal = goalTotal();
@@ -2327,16 +2371,13 @@ function paintTrajectory(){
     if(rAdhVal) rAdhVal.textContent = hits + " / 7 days";
     var wtRing = document.getElementById("wtRingFill"); /* 2026.10.14-i: progress ring replaces the straight bar */
     if(wtRing) wtRing.style.strokeDashoffset = (289 * (1 - Math.min(100, Math.max(0, pct)) / 100)).toFixed(1);
-    if(rPill){
-      const m = S.goals.mode;
-      rPill.textContent = m === "bulk" ? "Surplus Bulk" : (m === "maintain" ? "Maintenance" : "Lean Bulk");
-    }
+    /* the badge names your actual calorie plan (a custom surplus used to read "Lean Bulk") */
+    if(rPill) rPill.textContent = gs.plan.label + (gs.plan.rateWk>0 ? " · +" + wDisp(gs.plan.rateWk).toFixed(1) + " " + wu + "/wk" : "");
     if(rSummary){
-      if(p.ok){
-        rSummary.textContent = "At your current pace of " + fmtRate(p.rateWk) + " " + wu + "/wk, you are on track to reach " + wDisp(g).toFixed(1) + " " + wu + " around " + p.etaDate + " (" + p.rangeTxt + ").";
-      } else {
-        rSummary.textContent = g > 0 ? "Log weigh-ins regularly to calculate your velocity and project your exact milestone arrival." : "Tap your weight circle to set a target weight goal.";
-      }
+      if(!(g > 0)) rSummary.textContent = "Tap your weight circle to set a target weight goal.";
+      else if(gs.reached) rSummary.textContent = "You reached " + wDisp(g).toFixed(1) + " " + wu + (gs.past>WG_AT ? " and you're " + wDisp(gs.past).toFixed(1) + " " + wu + " past it" : "") + ". Tap your weight circle to set a new goal.";
+      else if(p.ok) rSummary.textContent = "At your current pace of " + fmtRate(p.rateWk) + " " + wu + "/wk, you are on track to reach " + wDisp(g).toFixed(1) + " " + wu + " around " + p.etaDate + " (" + p.rangeTxt + ")." + (gs.planNote ? " " + gs.planNote : "");
+      else rSummary.textContent = p.why;
     }
   }
 }
@@ -2386,17 +2427,27 @@ document.getElementById("wtGoalRow").onclick = (e)=>{
   const ed = document.getElementById("wtGoalEdit");
   if(ed.style.display==="none") openWtGoalEdit(); else closeWtGoalEdit();
 };
+/* 2026.11.30-i: the one way a weight goal is set (editor, milestone, helper): it starts from
+   your current weight (the same number the card shows as current, so progress starts at 0%)
+   and remembers the day you set it */
+function setWeightGoal(lb){
+  const g = S.goals;
+  if(!(lb>0)){ g.weight = 0; g.weightStart = 0; g.weightStartD = ""; save(); return; }
+  g.weight = Math.round(lb*10)/10;
+  g.weightStart = Math.round(curBodyWeight()*10)/10;
+  g.weightStartD = todayStr();
+  save();
+}
 document.getElementById("wtGoalEditSave").onclick = ()=>{
   const wu = wUnit(), lo = wIsMet()?23:50, hi = wIsMet()?275:600;
   const n = parseFloat(document.getElementById("wtGoalEditInput").value);
   if(!(n>lo && n<hi)){ alert("Enter a weight between "+lo+" and "+hi+" "+wu+"."); return; }
-  S.goals.weight = Math.round(wToLb(n)*10)/10;
-  S.goals.weightStart = curBodyWeight();
-  save(); renderProgress(); closeWtGoalEdit();
+  setWeightGoal(wToLb(n));
+  renderProgress(); closeWtGoalEdit();
 };
 document.getElementById("wtGoalEditClear").onclick = ()=>{
-  S.goals.weight = 0; S.goals.weightStart = 0;
-  save(); renderProgress(); closeWtGoalEdit();
+  setWeightGoal(0);
+  renderProgress(); closeWtGoalEdit();
 };
 document.getElementById("wtGoalEditCancel").onclick = closeWtGoalEdit;
 

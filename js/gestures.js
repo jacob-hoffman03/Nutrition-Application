@@ -137,3 +137,14 @@
   }, {passive:true});
   document.addEventListener("touchcancel", ()=>{ if(active){ active=false; const av=activeViewEl(); if(av){ av.style.transition=""; av.style.transform=""; } } }, {passive:true});
 })();
+
+/* 2026.11.30-i: iOS pans the page up to show a focused text box and can leave it there after
+   the keyboard closes. The app scrolls inside its views, never the page itself, so once no
+   text box has focus, put the page back at the top. */
+document.addEventListener("focusout", function(){
+  setTimeout(function(){
+    var a = document.activeElement;
+    if(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+    if(window.scrollY || window.scrollX) window.scrollTo(0, 0);
+  }, 120);
+});
