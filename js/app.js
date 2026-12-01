@@ -403,6 +403,7 @@ function openDetail(f){
     dm.appendChild(b);
   });
   paintDUnits(); paintDPresets(); paintDModes(); updateDetail();
+  paintDGroc(f);
 }
 /* 2026.11.30-h: tap the food's picture to add or change its photo; it's saved to the food
    everywhere (library rows, the diary, meal ideas, the helper), not just this entry */
@@ -659,7 +660,20 @@ function paintLocChips(){
   S.customFoods.slice().reverse().forEach(f=>{ if(f.loc && !seen.includes(f.loc)) seen.push(f.loc); });
   box.style.display = seen.length ? "" : "none";
   box.innerHTML = seen.slice(0,8).map(l=>`<button type="button" class="chip" data-loc="${esc(l)}">${esc(l)}</button>`).join("");
-  box.querySelectorAll(".chip").forEach(ch=>ch.onclick=()=>{ document.getElementById("cLoc").value = ch.dataset.loc; });
+  box.querySelectorAll(".chip").forEach(ch=>ch.onclick=()=>{ document.getElementById("cLoc").value = ch.dataset.loc; cGrocFollow(); });
+}
+/* the Grocery item switch on the create/edit form (2026.11.30-j) */
+let cGroc = true, cGrocTouched = false;
+function paintCGroc(){
+  const r = document.getElementById("cGrocRow"), t = document.getElementById("cGrocTgl");
+  if(t) t.classList.toggle("on", cGroc);
+  if(r) r.setAttribute("aria-checked", String(cGroc));
+}
+/* until you flip it yourself, a new food follows its place: your other foods from there, or the fast-food list */
+function cGrocFollow(){
+  if(cGrocTouched || cEditing) return;
+  cGroc = grocDefaultFor(document.getElementById("cLoc").value, document.getElementById("cName").value);
+  paintCGroc();
 }
 let cEditing = null; // name of the custom food being edited (null = creating a new one)
 let cForkOf = null; // built-in food being forked into a custom one on save (2026.10.14-i)
@@ -711,6 +725,7 @@ function editCustomFood(name){
     (f.nutrs||[]).forEach(x=>{ const id = idByName[x.n]; if(id) document.getElementById(id).value = x.amt; });
   }
   setCPhoto(f.img || "");
+  cGroc = isGrocery(f); cGrocTouched = true; paintCGroc();
   document.querySelector("#csheet h2").textContent = cForkOf ? "Edit Food" : "Edit Custom Food";
   document.getElementById("cSave").textContent = "Save changes";
   customFromSheet = false; csheet.classList.add("open");
@@ -738,6 +753,7 @@ function resetCustomForm(){
   document.querySelectorAll("#cUnitChips .chip").forEach(x=>x.classList.toggle("sel", x.dataset.u==="capsule"));
   document.getElementById("cNutrRows").innerHTML = ""; cNutrSeed = "";
   document.getElementById("cXW").checked = false; paintXWTgl();
+  cGroc = true; cGrocTouched = false; paintCGroc();
   const sv = document.getElementById("cServ"); sv.dataset.dirty = "";
   document.getElementById("cCal").placeholder = "Required";
 }
@@ -826,6 +842,7 @@ document.getElementById("cSave").onclick = ()=>{
     kind:isSupp?"supp":"food", unit:isSupp?cUnit:null, nutrs, xw:isSupp && document.getElementById("cXW").checked,
     createdAt: Date.now()}; /* Recent tab shows fresh creations immediately (2026.09.24-x) */
   if(cLocTxt) rec.loc = cLocTxt; /* restaurant or store; absent = homemade (2026.10.13-a) */
+  rec.groc = !!cGroc; /* grocery item or not (2026.11.30-j) */
   if(cEditing){
     if(rec.n!==cEditing && S.customFoods.some(x=>x.n===rec.n)){ alert("You already have a food called \""+rec.n+"\"."); return; }
     const ix = S.customFoods.findIndex(x=>x.n===cEditing);
@@ -3871,6 +3888,37 @@ function grocCategory(f){
   return "Other";
 }
 function grocItems(){ if(!Array.isArray(S.groceries)) S.groceries = []; return S.groceries; }
+/* ============ GROCERY ITEM OR NOT (2026.11.30-j) ============
+   Each food is a grocery item or not (fast food, restaurant meals). Your own foods keep it
+   on the food (f.groc); other foods you log keep it in S.grocFlags. Not set yet: a food from
+   a known fast-food chain or restaurant isn't one, everything else is. Only grocery items
+   show in Groceries suggestions, staples and the food list there. */
+const GROC_FASTFOOD = /mcdonald|burger king|wendy|taco bell|chick-?fil-?a|\bkfc\b|popeyes|subway|chipotle|domino|pizza hut|papa john|five guys|in-?n-?out|\bsonic\b|arby|jack in the box|panda express|starbucks|dunkin|culver|whataburger|raising cane|wingstop|jimmy john|panera|qdoba|\bcava\b|sweetgreen|shake shack|dairy queen|little caesars|del taco|el pollo|carl'?s jr|hardee|zaxby|bojangles|white castle|steak n shake|applebee|chili'?s|olive garden|ihop|denny|on the border|\brestaurant\b|fast foods?\b|food truck|drive[- ]thru/i;
+function isGrocery(f){
+  const n = typeof f==="string" ? f : (f && f.n);
+  if(!n || n==="Quick add" || n==="Photo log") return false;
+  const cf = (S.customFoods||[]).find(x=>x.n===n);
+  if(cf && typeof cf.groc==="boolean") return cf.groc;
+  const fl = S.grocFlags && S.grocFlags[n];
+  if(typeof fl==="boolean") return fl;
+  const food = cf || findFood(n);
+  if(!food) return false; /* a logged name that isn't a food (a named quick add) */
+  return !GROC_FASTFOOD.test((food.loc||"")+" "+food.n);
+}
+function setGrocery(n, on){
+  const cf = (S.customFoods||[]).find(x=>x.n===n);
+  if(cf) cf.groc = !!on; else (S.grocFlags = S.grocFlags || {})[n] = !!on;
+  save();
+}
+/* a new food from a place: follow what your other foods from that place are; else the chain list */
+function grocDefaultFor(loc, name){
+  const l = String(loc||"").trim().toLowerCase();
+  if(l){
+    const same = (S.customFoods||[]).filter(f=>f.loc && f.loc.trim().toLowerCase()===l && typeof f.groc==="boolean");
+    if(same.length) return same.filter(f=>f.groc).length >= same.length/2;
+  }
+  return !GROC_FASTFOOD.test(l+" "+(name||""));
+}
 function grocFood(name){ try{ return findFood(name) || null; }catch(e){ return null; } }
 function grocNutrLine(f){
   if(!f) return "";
@@ -3902,7 +3950,7 @@ function grocSuggestions(){
   const stats = grocLogStats(14);
   const onList = new Set(grocItems().map(i => i.n));
   return Object.keys(stats)
-    .filter(n => !onList.has(n) && (stats[n].serv >= 4 || stats[n].days.size >= 3))
+    .filter(n => !onList.has(n) && isGrocery(n) && (stats[n].serv >= 4 || stats[n].days.size >= 3))
     .map(n => ({ n, serv: stats[n].serv, days: stats[n].days.size }))
     .sort((a, b) => b.serv - a.serv).slice(0, 8);
 }
@@ -3941,7 +3989,7 @@ function grocPickPool(){
   const seen = new Map();
   recentFoods().forEach(f => seen.set(f.n, f));
   allFoods().forEach(f => { if(!seen.has(f.n)) seen.set(f.n, f); });
-  return [...seen.values()];
+  return [...seen.values()].filter(f => isGrocery(f));
 }
 function renderGrocPick(){
   const box = document.getElementById("grocPick"); if(!box) return;
@@ -3963,7 +4011,7 @@ function renderGrocStaples(){
   const box = document.getElementById("grocStaples"); if(!box) return;
   const stats = grocLogStats(28);
   const onList = new Set(grocItems().map(i => i.n));
-  const top = Object.keys(stats).filter(n => !onList.has(n)).sort((a, b) => stats[b].serv - stats[a].serv).slice(0, 6);
+  const top = Object.keys(stats).filter(n => !onList.has(n) && isGrocery(n)).sort((a, b) => stats[b].serv - stats[a].serv).slice(0, 6);
   box.innerHTML = top.length
     ? `<span class="gsub" style="font-weight:700">Staples:</span>` + top.map(n => `<button class="gchip" data-gact="add" data-n="${esc(n)}">+ ${esc(n)}</button>`).join("")
     : "";
@@ -3978,7 +4026,7 @@ function renderGrocSugg(){
     const qty = grocSuggestedQty(s.n, perWk);
     const f = grocFood(s.n);
     const basis = s.serv + " servings on " + s.days + (s.days === 1 ? " day" : " days") + " (2 wks) · ~" + (Math.round(perWk * 10) / 10) + "/wk" + ((f && f.ps > 0) ? " · ≈" + qty + " pack" + (qty > 1 ? "s" : "") : "");
-    return `<div class="grow">${grocThumb(f)}<div class="gmain"><div class="gname">${esc(s.n)}</div><div class="gsub">${esc(basis)}</div></div><button class="gadd" data-gact="addsugg" data-n="${esc(s.n)}" data-q="${qty}" aria-label="Add suggested">+</button></div>`;
+    return `<div class="grow">${grocThumb(f)}<div class="gmain"><div class="gname">${esc(s.n)}</div><div class="gsub">${esc(basis)}</div></div><button class="gnot" data-gact="notgroc" data-n="${esc(s.n)}" aria-label="${esc(s.n)} is not a grocery item">Not a grocery</button><button class="gadd" data-gact="addsugg" data-n="${esc(s.n)}" data-q="${qty}" aria-label="Add suggested">+</button></div>`;
   }).join("");
 }
 function renderGroceries(){
@@ -4027,6 +4075,7 @@ function renderGroceries(){
     else if(act === "del"){ S.groceries = items.filter(i => i.n !== name); save(); renderGroceries(); }
     else if(act === "add"){ addGroc(name, 1); }
     else if(act === "addsugg"){ addGroc(name, parseInt(b.dataset.q || "1", 10) || 1); }
+    else if(act === "notgroc"){ setGrocery(name, false); renderGroceries(); showToast(name+" won't show in Groceries", "Undo", ()=>{ setGrocery(name, true); renderGroceries(); }); }
   });
 });
 const grocSearchEl = document.getElementById("grocSearch");
@@ -4525,3 +4574,21 @@ if(corruptBoot){
 window.addEventListener("storage", function(e){
   if(e && e.key===KEY) showSaveWarn("Fuel is open in another tab — use one tab so you don't lose changes.", true);
 });
+/* ---- Grocery item switches (2026.11.30-j): the create/edit food form and the logging screen ---- */
+(function(){
+  const flip = (row, fn)=>{ if(!row) return; row.addEventListener("click", fn); row.addEventListener("keydown", e=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); fn(); } }); };
+  flip(document.getElementById("cGrocRow"), ()=>{ cGroc = !cGroc; cGrocTouched = true; paintCGroc(); });
+  ["cLoc","cName"].forEach(id=>{ const el = document.getElementById(id); if(el) el.addEventListener("input", cGrocFollow); });
+  flip(document.getElementById("dGrocRow"), ()=>{
+    if(!sheetFood) return;
+    const on = !isGrocery(sheetFood);
+    setGrocery(sheetFood.n, on); paintDGroc(sheetFood);
+    if(typeof renderGroceries==="function") renderGroceries();
+  });
+})();
+function paintDGroc(f){
+  const r = document.getElementById("dGrocRow"), t = document.getElementById("dGrocTgl"); if(!r || !f) return;
+  const on = isGrocery(f), supp = f.kind==="supp";
+  r.parentElement.style.display = supp ? "none" : "";
+  t.classList.toggle("on", on); r.setAttribute("aria-checked", String(on));
+}

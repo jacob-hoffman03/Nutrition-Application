@@ -1765,3 +1765,10 @@ button.dthumb > img{width:100%; height:100%; object-fit:cover;}
 @supports (-webkit-touch-callout: none){
   input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]):not([type=file]), select, textarea{font-size:16px !important;}
 }
+
+/* ============ GROCERY ITEM SWITCH (2026.11.30-j) ============ */
+.grocsw{cursor:pointer; -webkit-tap-highlight-color:transparent;}
+.grocsw .ws{max-width:250px;}
+.card.dgroc{padding:0 14px;}
+.card.dgroc .wdet{padding:12px 2px;}
+.gnot{flex:none; border:0; background:none; color:var(--muted); font-size:12px; font-weight:700; padding:6px 4px; margin-right:2px;}
