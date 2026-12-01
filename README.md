@@ -4,7 +4,7 @@ A private, phone-first nutrition tracker in the style of the RENPHO Health app, 
 
 - Calorie ring + protein/carbs/fat macro bars with daily targets
 - Meal sections (breakfast, lunch, dinner, snacks) with per-meal totals
-- Food search over a built-in database, favorites, and custom foods
+- Food search over your own foods: the ones you create, star or have logged (no built-in list)
 - Serving-size picker when logging
 - Water tracker, body-weight log with trend chart
 - 7-day calorie chart, weekly averages, logging streak
