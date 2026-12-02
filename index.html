@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#5b5bf0">
 <title>Fuel — Nutrition Tracker</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27white%27%2F%3E%3Cpolygon%20points%3D%278%2C8%2056%2C8%2056%2C17%2029%2C31%2056%2C31%2056%2C40%208%2C40%208%2C31%2035%2C17%208%2C17%27%20fill%3D%27black%27%2F%3E%3Ctext%20x%3D%2732%27%20y%3D%2754%27%20font-family%3D%27Arial%2Csans-serif%27%20font-weight%3D%27900%27%20font-size%3D%278%27%20text-anchor%3D%27middle%27%20fill%3D%27black%27%20textLength%3D%2748%27%20lengthAdjust%3D%27spacingAndGlyphs%27%3ENUTRITION%3C%2Ftext%3E%3C%2Fsvg%3E">
-<link rel="stylesheet" href="styles.css?v=2026.12.01-j">
+<link rel="stylesheet" href="styles.css?v=2026.12.01-l">
 </head>
 <body>
 <div id="app">
@@ -262,7 +262,7 @@
           <div class="cfrow"><span>Weight</span><span><input id="pfWeight" type="number" inputmode="decimal" style="width:90px"> <span class="ph" id="pfWeightUnit">lb</span></span></div>
           <div class="cfrow"><span>Body fat <span class="ph">(optional)</span></span><span><input id="pfFat" type="number" inputmode="decimal" style="width:90px"> <span class="ph">%</span></span></div>
           <div class="cfrow"><span>Waist <span class="ph">(optional)</span></span><span><input id="pfWaist" type="number" inputmode="decimal" style="width:90px"> <span class="ph" id="pfWaistUnit">in</span></span></div>
-          <!-- BMI cut-offs (2026.12.01-j): NICE NG246 lower thresholds, the user's choice -->
+          <!-- BMI cut-offs (2026.12.01-l): NICE NG246 lower thresholds, the user's choice -->
           <div class="cfrow"><span>BMI cut-offs</span><span class="chips" id="pfBmiScale" style="flex-wrap:nowrap"><button type="button" class="chip" data-b="std">Standard</button><button type="button" class="chip" data-b="lower">Lower</button></span></div>
           <div class="rangenote" style="margin:-4px 0 10px">NICE recommends the lower cut-offs (overweight from 23, obesity from 27.5) for people of South Asian, Chinese, other Asian, Middle Eastern, Black African or African-Caribbean family background, who face health risks at a lower BMI.</div>
         
@@ -376,7 +376,7 @@
           </div><!-- /pg-duo -->
           <div class="xdetail" id="xdetail-bmi"><div class="pad">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><button class="ginfo" id="bmiInfo" aria-label="About BMI">i</button><span class="rangenote">How BMI is calculated</span></div>
-            <!-- BMI (2026.12.01-j): scale labels sit on their real boundaries; adults, lower NICE thresholds and CDC teen percentiles -->
+            <!-- BMI (2026.12.01-l): scale labels sit on their real boundaries; adults, lower NICE thresholds and CDC teen percentiles -->
             <div class="bmiverdict" id="bmiVerdict"></div>
             <div class="bmibar" id="bmiBar"><i id="bmiMark" style="display:none"></i></div>
             <div class="bmilbls" id="bmiLbls" aria-hidden="true"></div>
@@ -988,6 +988,11 @@
       <div id="cSuppSec" style="display:none">
         <div class="cfsec">Serving unit</div>
         <div class="cfcard"><div class="chips" id="cUnitChips" style="padding:12px 0"></div></div>
+        <!-- WHEN TO TAKE (2026.12.01-l): Auto = research timing (js/supps.js), or your own slot -->
+        <div class="cfsec">When to take</div>
+        <div class="cfcard"><div class="chips" id="cWhenChips" style="padding:12px 0 6px">
+          <button type="button" class="chip sel" data-w="">Auto</button><button type="button" class="chip" data-w="morning">Morning</button><button type="button" class="chip" data-w="midday">Midday</button><button type="button" class="chip" data-w="evening">Evening</button><button type="button" class="chip" data-w="night">Night</button>
+        </div><div class="cnote" id="cWhenNote"></div></div>
         <div class="cfsec">Hydration</div>
         <div class="cfcard"><div class="wdet" id="cXWRow" style="cursor:pointer"><div><div class="wt">Needs extra water</div><div class="ws">Adds +2 glasses to your water target on days you log it — not needed for creatine</div></div><button class="wtgl" id="cXWTgl" tabindex="-1" aria-hidden="true"><span class="knob"></span></button></div><input type="checkbox" id="cXW" style="display:none"></div>
       </div>
@@ -1120,13 +1125,14 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.01-j"></script>
-<script src="js/app.js?v=2026.12.01-j"></script>
-<script src="js/gestures.js?v=2026.12.01-j"></script>
-<script src="js/autopilot.js?v=2026.12.01-j"></script>
-<script src="js/health.js?v=2026.12.01-j"></script>
-<script src="js/meals.js?v=2026.12.01-j"></script>
-<script src="js/assistant.js?v=2026.12.01-j"></script>
-<script src="js/boot.js?v=2026.12.01-j"></script>
+<script src="js/core.js?v=2026.12.01-l"></script>
+<script src="js/app.js?v=2026.12.01-l"></script>
+<script src="js/gestures.js?v=2026.12.01-l"></script>
+<script src="js/autopilot.js?v=2026.12.01-l"></script>
+<script src="js/health.js?v=2026.12.01-l"></script>
+<script src="js/meals.js?v=2026.12.01-l"></script>
+<script src="js/supps.js?v=2026.12.01-l"></script>
+<script src="js/assistant.js?v=2026.12.01-l"></script>
+<script src="js/boot.js?v=2026.12.01-l"></script>
 </body>
 </html>

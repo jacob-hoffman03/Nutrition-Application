@@ -1263,6 +1263,21 @@ function aiOnPend(p, n){
 }
 
 /* ---------- the router: text in, reply out ---------- */
+function aiSuppAnswer(){
+  const p = suppPlan(todayStr());
+  if(p.none) return {t:"You haven't added any supplements yet. Add the ones you take (Foods › + Add custom food › Supplement) and I'll time them for you: morning, midday, evening or night."};
+  const cur = SUPP_SLOTS.indexOf(p.nowSlot), nm = it=>esc(it.f.n);
+  const skip = it=> it.lateWarn || (it.rule.key==="protein" && it.prio<1);
+  const due = p.items.filter(it=>!it.taken && !skip(it) && SUPP_SLOTS.indexOf(it.slot)<=cur);
+  const later = p.items.filter(it=>!it.taken && !skip(it) && SUPP_SLOTS.indexOf(it.slot)>cur);
+  const done = p.items.filter(it=>it.taken);
+  let t = due.length ? "Due now: "+due.map(it=>"<b>"+nm(it)+"</b> ("+esc(it.rule.short)+")").join(", ")+"." : "Nothing due right now.";
+  if(later.length) t += " Later: "+later.map(it=>nm(it)+" in the "+SUPP_SLOT_LABEL[it.slot].toLowerCase()).join(", ")+".";
+  if(done.length) t += " Already taken today: "+done.map(nm).join(", ")+".";
+  const notes = due.concat(later).filter(it=>it.notes.length && it.prio>=2).slice(0,2).map(it=>esc(it.f.n)+": "+esc(it.notes[0]));
+  if(notes.length) t += " "+notes.join(" ");
+  return {t, mood: due.length ? "listen" : "happy"};
+}
 function aiAnswer(raw){
   const n = aiNorm(raw), p = aiPlain(n);
   if(!p) return {t:"Ask me anything about your food, goals or health, or tell me what you ate."};
@@ -1281,6 +1296,8 @@ function aiAnswer(raw){
   if(/^(hi|hello|hey|yo|sup|hiya|howdy|good (morning|afternoon|evening))\b/.test(p) && p.split(" ").length<=4){ const r = aiChat(p); if(r) return r; }
   if(aiCtx && /^(and|what about|how about|same for|now)\b/.test(p) && p.split(" ").length<=6){ const r = aiFollow(p); if(r) return r; }
   let r = aiGoalSay(p, n, isQ); if(r) return r;
+  /* 2026.12.01-k: "what supplements should I take now?" — from your saved supplements only */
+  if(/\b(supplements?|vitamins?|pills?|supps?)\b/.test(p) && /\b(what|which|when|should|take|now|today|tonight|morning|evening|night|plan|due|left)\b/.test(p) && typeof suppPlan==="function") return aiSuppAnswer();
   if(!isQ && /\bwater\b|\bbottle\b/.test(p) && !/\b(coconut|tonic|vitamin|flavored|sparkling)\s+water\b/.test(p) && /\b(add|log|drank|drink|had|track)\b|^\d/.test(p)){ r = aiWaterLog(p); if(r) return r; }
   m = p.match(/^(?:my\s+)?(?:usual|normal|regular)\s+(breakfast|lunch|dinner|supper|snacks?)$/);
   if(m) return aiUsualMeal(aiMealOf(m[1]) || "dinner", viewDate());

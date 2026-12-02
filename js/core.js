@@ -173,7 +173,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.01-j";
+const APP_VERSION = "2026.12.01-l";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -486,7 +486,7 @@ function profileMissing(){
 }
 function profileReady(){ return profileMissing().length===0; }
 function profileMissingText(){ return profileMissing().map(k=>PROFILE_FIELD_LABEL[k]).join(", "); }
-/* ================= BODY METRICS (2026.12.01-j) =================
+/* ================= BODY METRICS (2026.12.01-l) =================
    The research each number follows:
    - BMI = kg / m², with exact conversions (1 lb = 0.45359237 kg, 1 in = 2.54 cm; the old
      ×703 shortcut ran 0.01% low). It uses your 7-day average weight, the same weight the
@@ -1281,6 +1281,7 @@ function renderDiary(){
     const mc = items.reduce((a,e)=>a+(+e.cal||0),0); /* 2026.10.21-e (audit): NaN guard, matches totals() */
     const mp = items.reduce((a,e)=>a+(e.p||0),0); /* per-meal protein subtotal (2026.09.24-u) */
     let html = `<div class="mrow${mi===MEALS.length-1 && !items.length ? "" : " noborder"}"><span class="mico" style="background:${MEAL_TINT[m]}">${MEAL_ICON[m]}</span><span class="mname">${MEAL_LABEL[m]}</span><span class="mkcal">${Math.round(mc)} kcal${mp>0.5 ? " · "+Math.round(mp)+"g P" : ""}</span><button class="mcopy" data-copy="${m}" aria-label="Copy ${MEAL_LABEL[m]} from another day">⧉</button><button class="madd" data-add="${m}" aria-label="Add to ${MEAL_LABEL[m]}">+</button></div>`;
+    if(m==="supplements" && typeof suppDueHtml==="function") html += suppDueHtml(viewDate()); /* 2026.12.01-l */
     html += items.length ? items.map(e=>{ const im = entryImg(e);
       const eqty = (e.qty==null||isNaN(e.qty)) ? 1 : e.qty; /* 2026.10.09-f: old/seed entries may lack qty/s */
       const eserv = e.s || "1 serving";
@@ -1297,6 +1298,10 @@ function renderDiary(){
     while(wrap.firstChild) mh.appendChild(wrap.firstChild);
   });
   mh.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>openSheet(b.dataset.add));
+  mh.querySelectorAll(".sn-chip[data-sn]").forEach(b=>b.onclick=()=>{
+    const ds = viewDate(), rec = typeof logSupp==="function" ? logSupp(b.dataset.sn, ds) : null; if(!rec) return;
+    haptic(); showToast("Logged "+b.dataset.sn, "Undo", ()=>{ unlogItems(rec); });
+  });
   mh.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>openCopySheet(b.dataset.copy));
   mh.querySelectorAll(".logdel").forEach(b=>b.onclick=()=>{
     /* 2026.11.25-a: one tap removes the entry, so it gets an Undo — a mis-tap
@@ -1317,7 +1322,7 @@ function renderDiary(){
 
   const wtOz = waterTarget(viewDate())*8; /* target in oz; 0 = unset, logging still works */
   const oz = Math.round((d.waterOz||0)*10)/10;
-  $("waterLabel").textContent = wtOz>0 ? waterNum(oz).toLocaleString()+" / "+waterFmt(wtOz) : waterFmt(oz); /* mL for metric (2026.12.01-j) */
+  $("waterLabel").textContent = wtOz>0 ? waterNum(oz).toLocaleString()+" / "+waterFmt(wtOz) : waterFmt(oz); /* mL for metric (2026.12.01-l) */
   $("waterFill").style.width = (wtOz>0 ? Math.min(oz/wtOz,1)*100 : 0)+"%";
   const br = $("bottleRow"); br.innerHTML = "";
   (S.bottles||[]).forEach(b=>{
@@ -1692,7 +1697,7 @@ document.getElementById("closeDayBtn").onclick = ()=>{ if(viewDate()===todayStr(
    in fluid oz (d.waterOz); the target stays in glasses internally and is shown
    as oz (×8) so bottles and target speak the same unit. */
 const OZ_PER_ML = 0.033814;
-/* Water in your units (2026.12.01-j): stored in US fluid ounces (1 fl oz = 29.5735 mL);
+/* Water in your units (2026.12.01-l): stored in US fluid ounces (1 fl oz = 29.5735 mL);
    metric users see and type mL, rounded to the nearest 10 mL. */
 const ML_PER_FLOZ = 29.5735;
 function waterMet(){ return ((S.goals||{}).profile||{}).units==="met"; }

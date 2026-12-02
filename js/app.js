@@ -159,12 +159,17 @@ function paintSheetSmart(q){
     if(pm && !sheetMealIdeas.some(m=>m.key.split("\u0001").sort().join("\u0001")===pm.key.slice(5))) sheetMealIdeas.unshift(pm);
     sheetMealIdeas = sheetMealIdeas.slice(0, 3);
   }
+  /* 2026.12.01-k: the supplements that go with this meal ride along; adding the meal logs them to Supplements */
+  if(typeof addSuppsToMeal==="function" && ["breakfast","lunch","dinner"].indexOf(sheetMeal)>=0) sheetMealIdeas.forEach(m=>addSuppsToMeal(m, sheetMeal, viewDate()));
   if(sheetMealIdeas.length)
     h += '<div class="flabel" style="margin:6px 0 6px">Meals for '+esc((MEAL_LABEL[sheetMeal]||"").toLowerCase())+'</div><div class="mealrow">' + sheetMealIdeas.map((m,i)=>mealCardHtml(m, i)).join("") + '</div>';
-  const gotos = gotoFoods(sheetMeal).slice(0, 3);
+  if(sheetMeal==="supplements" && typeof suppPlan==="function") h += suppPlanHtml(viewDate());
+  /* the Supplements sheet's go-tos are supplements only (they used to list foods there) */
+  const gotos = gotoFoods(sheetMeal).filter(r=>sheetMeal!=="supplements" || (r.f && r.f.kind==="supp")).slice(0, 3);
   if(gotos.length)
     h += '<div class="flabel" style="margin:'+(sheetMealIdeas.length ? 14 : 6)+'px 0 2px">Go-tos · '+esc(MEAL_LABEL[sheetMeal]||"")+'</div>' + gotos.map(r=>sheetRowHtml(r.f, r.reason)).join("");
   smart.innerHTML = h; smart.style.display = h ? "" : "none";
+  bindSuppPlan(smart, viewDate(), ()=>paintSheetSmart(""));
   smart.querySelectorAll(".arow2").forEach(r=>r.onclick=()=>{ const f=findFood(r.dataset.n); if(f) openDetail(f); });
   smart.querySelectorAll(".arow2 .aplus").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const f=findFood(b.dataset.n); if(f) openDetail(f); });
   bindMealCards();
@@ -199,13 +204,39 @@ function bindIdeaCards(box, arr, onAdd){
 }
 /* one suggested meal: each food with its photo and your logged amount (in its units), ± per food,
    totals, why it was picked, one Add button. A new combination wears a "New" tag. */
+/* ---- supplement plan (2026.12.01-k, js/supps.js): your saved supplements by time of day ---- */
+function suppPlanHtml(ds){
+  const p = suppPlan(ds);
+  if(p.none) return '<div class="supplan"><div class="flabel" style="margin:6px 0 4px">Your supplement plan</div><div class="hint">Add the supplements and vitamins you take (Foods › + Add custom food › Supplement) and Fuel times them: morning, midday, evening or night, with the right meal.</div></div>';
+  const cur = p.isT ? p.nowSlot : null;
+  const rows = SUPP_SLOTS.filter(s=>p.slots[s].length).map(s=>
+    '<div class="sp-slot'+(s===cur ? ' now' : '')+'"><div class="sp-sh">'+SUPP_SLOT_LABEL[s]+(s===cur ? ' <span class="sp-now">now</span>' : '')+(SUPP_SLOT_MEAL[s] ? '<span> · with '+SUPP_SLOT_MEAL[s]+'</span>' : '<span> · before bed</span>')+'</div>'+
+    p.slots[s].map(it=>{
+      const note = it.notes.length ? '<span class="sp-note">'+esc(it.notes.join(" "))+'</span>' : "";
+      const how = esc(it.rule.short)+(it.src==="habit" ? " · your usual time" : it.src==="you" ? " · your choice" : "");
+      return '<div class="sp-row'+(it.taken ? ' done' : '')+'"><span class="sp-n"><b>'+esc(it.f.n)+'</b><span>'+how+'</span>'+note+'</span>'+
+        (it.taken ? '<span class="sp-ok" aria-label="Taken">✓</span>' : '<button class="sp-add" data-sp="'+esc(it.f.n)+'" aria-label="Log '+esc(it.f.n)+'">+</button>')+'</div>';
+    }).join("")+'</div>').join("");
+  return '<div class="supplan"><div class="sp-head"><span class="flabel" style="margin:0">Your supplement plan</span><button class="ginfo" id="suppPlanInfo" aria-label="How supplement timing works">i</button></div>'+rows+'</div>';
+}
+function bindSuppPlan(box, ds, repaint){
+  if(!box) return;
+  box.querySelectorAll(".sp-add[data-sp]").forEach(b=>b.onclick=e=>{
+    e.stopPropagation();
+    const rec = logSupp(b.dataset.sp, ds); if(!rec) return;
+    haptic(); if(repaint) repaint();
+    showToast("Logged "+b.dataset.sp, "Undo", ()=>{ unlogItems(rec); if(repaint) repaint(); });
+  });
+  const inf = box.querySelector("#suppPlanInfo"); if(inf) inf.onclick = e=>{ e.stopPropagation(); openInfo("supps"); };
+}
 function mealCardHtml(m, i){
   const kc = m.items.reduce((a,it)=>a+it.f.cal*it.serv, 0), p = m.items.reduce((a,it)=>a+(it.f.p||0)*it.serv, 0);
   return '<div class="mealidea'+(m.isNew ? ' isnew' : '')+'" data-mi="'+i+'">'+
     '<div class="mc-top"><span class="mc-kc"><b>'+Math.round(kc).toLocaleString()+'</b> kcal · <b>'+Math.round(p)+'</b> g protein</span>'+(m.isNew ? '<span class="mc-tag">New</span>' : '')+(m.isPlan ? '<span class="mc-tag plan">'+esc(m.tag||"Plan")+' plan</span>' : '')+'</div>'+
     m.items.map((it,j)=>{ const im = foodPhoto(it.f.n);
-      return '<div class="mc-it">'+(im ? '<span class="mc-th"><img src="'+im+'" alt=""></span>' : '<span class="mc-th mc-ph" aria-hidden="true">'+esc((it.f.n||"?").charAt(0).toUpperCase())+'</span>')+
-      '<span class="mc-n">'+locPrefixHTML(it.f.loc)+esc(it.f.n)+'<small>'+esc(fmtAmount(it.f, it.serv))+' · '+Math.round(it.f.cal*it.serv)+' kcal</small></span>'+
+      const sup = it.f.kind==="supp"; /* 2026.12.01-k: a supplement that belongs with this meal; it logs to Supplements */
+      return '<div class="mc-it'+(sup ? ' supp' : '')+'">'+(im ? '<span class="mc-th"><img src="'+im+'" alt=""></span>' : '<span class="mc-th mc-ph" aria-hidden="true">'+(sup ? MEAL_ICON.supplements : esc((it.f.n||"?").charAt(0).toUpperCase()))+'</span>')+
+      '<span class="mc-n">'+locPrefixHTML(it.f.loc)+esc(it.f.n)+'<small>'+(sup ? '<b class="mc-stag">Supplement</b> '+esc(fmtAmount(it.f, it.serv))+(it.why ? ' · '+esc(it.why) : '') : esc(fmtAmount(it.f, it.serv))+' · '+Math.round(it.f.cal*it.serv)+' kcal')+'</small></span>'+
       '<span class="mc-q"><button data-ms="-" data-i="'+j+'" aria-label="Less '+esc(it.f.n)+'">−</button><button data-ms="+" data-i="'+j+'" aria-label="More '+esc(it.f.n)+'">+</button></span></div>'; }).join("")+
     '<div class="mc-why">'+esc(m.why)+' · '+esc(m.fit)+'</div>'+
     '<button class="mc-add">Add meal · '+Math.round(kc).toLocaleString()+' kcal</button></div>';
@@ -687,7 +718,7 @@ function renderDayPlan(){
   const T = todayStr(), dp = dayPlan(T), title = document.getElementById("dpTitle"), sub = document.getElementById("dpSub");
   const tg = document.getElementById("dpToggle"), body = document.getElementById("dpBody");
   title.textContent = "Today's "+dp.label.toLowerCase()+" plan";
-  dpMeals = dp.meals || [];
+  dpMeals = (dp.meals || []).map(m=>typeof addSuppsToMeal==="function" && ["breakfast","lunch","dinner"].indexOf(m.slot)>=0 ? addSuppsToMeal(m, m.slot, T) : m);
   if(dp.need==="goal"){ sub.textContent = "Set your goal on the Goals page and Fuel builds your day around it."; tg.style.display = "none"; body.style.display = "none"; return; }
   if(dp.need==="foods"){ sub.textContent = "Add at least 3 foods and Fuel builds your day from them."; tg.style.display = "none"; body.style.display = "none"; return; }
   if(dp.done || !dpMeals.length){ sub.textContent = "Today's calories are covered."; tg.style.display = "none"; body.style.display = "none"; return; }
@@ -799,6 +830,7 @@ function editCustomFood(name){
     });
     cNutrSeed = [...document.querySelectorAll("#cNutrRows .nutrrow")].map(r=>r.children[0].value+"|"+r.children[2].value).join(";");
     document.getElementById("cXW").checked = !!f.xw; paintXWTgl();
+    cWhen = SUPP_SLOTS.indexOf(f.when)>=0 ? f.when : ""; paintCWhen();
   } else {
     document.getElementById("fProt").value = f.p || "";
     document.getElementById("fCarb").value = f.c || "";
@@ -848,6 +880,7 @@ function resetCustomForm(){
   document.getElementById("cNutrRows").innerHTML = ""; cNutrSeed = "";
   document.getElementById("cXW").checked = false; paintXWTgl();
   cGroc = true; cGrocTouched = false; paintCGroc();
+  cWhen = ""; if(typeof paintCWhen==="function") paintCWhen();
   const sv = document.getElementById("cServ"); sv.dataset.dirty = "";
   document.getElementById("cCal").placeholder = "Required";
   paintCGrams(); paintCWt();
@@ -956,7 +989,7 @@ document.getElementById("cSave").onclick = ()=>{
   const cLocTxt = document.getElementById("cLoc").value.trim();
   const rec = {n, s:sTxt,
     cal, p, c, f, img:cPhotoData, pr:cPr, ps:cPs,
-    kind:isSupp?"supp":"food", unit:isSupp?cUnit:null, nutrs, xw:isSupp && document.getElementById("cXW").checked,
+    kind:isSupp?"supp":"food", unit:isSupp?cUnit:null, when:isSupp && cWhen ? cWhen : undefined, nutrs, xw:isSupp && document.getElementById("cXW").checked,
     createdAt: Date.now()}; /* Recent tab shows fresh creations immediately (2026.09.24-x) */
   if(gIn>0) rec.g = Math.round(gIn*10)/10;
   if(liq){ rec.mlS = Math.round(mlIn*10)/10; rec.dens = densIn; }
@@ -1082,6 +1115,17 @@ function paintCGrams(){
     : "The weight of one serving, from the label";
 }
 document.getElementById("cGrams").addEventListener("input", e=>{ e.target.dataset.dirty = e.target.value.trim() ? "1" : ""; });
+/* ---- supplement timing on the form (2026.12.01-k) ---- */
+let cWhen = "";
+function paintCWhen(){
+  document.querySelectorAll("#cWhenChips .chip").forEach(c=>c.classList.toggle("sel", c.dataset.w===cWhen));
+  const note = document.getElementById("cWhenNote"); if(!note || typeof suppRule!=="function") return;
+  const rule = suppRule({n:document.getElementById("cName").value, nutrs:[...document.querySelectorAll("#cNutrRows .nutrrow")].map(r=>({n:r.children[0].value, amt:parseFloat(r.children[1].value)||0, u:r.children[2].value}))});
+  note.textContent = cWhen ? "You'll see it in your "+SUPP_SLOT_LABEL[cWhen].toLowerCase()+" plan. Auto would say: "+rule.short+"."
+    : "Auto: "+rule.short+". "+rule.why;
+}
+document.querySelectorAll("#cWhenChips .chip").forEach(c=>c.onclick=()=>{ cWhen = c.dataset.w; paintCWhen(); });
+document.getElementById("cName").addEventListener("input", ()=>{ if(cKind==="supp") paintCWhen(); });
 /* ---- liquids (2026.12.01-d) ---- */
 let cLiq = false, cLiqTouched = false, cMlUnit = "ml";
 const DENS_PRESETS = [["Water",1.00],["Milk",1.03],["Juice",1.04],["Oil",0.91],["Syrup",1.33],["Honey",1.42]];
@@ -1162,6 +1206,7 @@ document.querySelectorAll("#cKindChips .chip").forEach(c=>c.onclick=()=>{
   if(cKind==="supp" && !sv.dataset.dirty) sv.value = "1 "+cUnit;
   else if(cKind==="food" && !sv.dataset.dirty) sv.value = "100 "+cFoodUnit;
   if(cKind==="supp" && nutrRowsPristine()) seedNutrRows();
+  if(cKind==="supp") paintCWhen();
   paintCGrams();
   document.getElementById("cGrams").placeholder = cKind==="supp" ? "Optional" : "Required";
 });
@@ -3293,6 +3338,13 @@ function infoContent(k){
      <div class="irow">A manual weight edit in Goals › Profile becomes today's weigh-in, so the goal bar always tracks the same number as Progress.</div>`};
   if(k==="milestone") return {t:"1-month milestone", b:
     `<div class="irow">${MS_EV||"Log weigh-ins and set your calorie goal and this explains the suggested milestone."}</div>`};
+  if(k==="supps") return {t:"Supplement timing", b:
+    `<div class="irow"><b>Only yours.</b> Fuel times the supplements and vitamins you've added. It never suggests a product you haven't saved.</div>
+     <div class="irow"><b>Where each one goes:</b> your own choice (When to take, on the supplement) first; then your habit, if you've logged it at the same time 3+ times; then the research timing below. Iron, caffeine, casein and melatonin keep their research timing.</div>
+     <div class="irow"><b>With meals:</b> the ones that need food ride along on that meal's ideas in Add food. Adding the meal logs them to Supplements.</div>
+     <div class="irow"><b>From your data:</b> protein powder shows up when food leaves you 15 g or more short of your protein target today. For a vitamin or mineral, the plan tells you what share of your target your food gave over the last 7 days. Creatine shows how many of the last 7 days you took it.</div>
+     <div class="irow"><b>The research:</b> creatine 3–5 g daily, retained more consistently with carbs and protein (ISSN 2017) · vitamin D peaked 32% higher with a fat-containing meal (Dawson-Hughes 2015; one 2013 study disagreed, so it's "with a meal") · fish oil with a meal that has fat · iron in the morning, away from calcium, dairy, coffee and tea, with vitamin C (Stoffel 2017) · calcium 500 mg or less at a time, with food · zinc with a meal if it upsets your stomach · magnesium in the evening, though the evidence that it helps sleep is weak (Mah & Pitre 2021) · no caffeine within 6 hours of bed (Drake 2013) · 40 g casein before bed raised overnight muscle building about 22% (Res 2012) · probiotics with or just before a meal (Tompkins 2011).</div>
+     <div class="irow">This is timing help for what you already take, not medical advice. Check new supplements with a doctor or pharmacist, especially with medication.</div>`};
   if(k==="bmi") return {t:"BMI", b:
     `<div class="irow">${BMI_CTX||"Add your height and weight to see your BMI analysis."}</div>
      <div class="irow"><b>How it's worked out:</b> weight in kg ÷ height in m², with exact conversions (1 lb = 0.45359237 kg, 1 in = 2.54 cm). It uses your 7-day average weight, the same one your calorie goal uses, so one morning's water swing doesn't move it. The category is read from the rounded number you see.</div>
