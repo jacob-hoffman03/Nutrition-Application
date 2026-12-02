@@ -4413,9 +4413,35 @@ function renderGrocSugg(){
     return `<div class="grow">${grocThumb(f)}<div class="gmain"><div class="gname">${esc(s.n)}</div><div class="gsub">${esc(basis)}</div></div><button class="gnot" data-gact="notgroc" data-n="${esc(s.n)}" aria-label="${esc(s.n)} is not a grocery item">Not a grocery</button><button class="gadd" data-gact="addsugg" data-n="${esc(s.n)}" data-q="${qty}" aria-label="Add suggested">+</button></div>`;
   }).join("");
 }
+/* Grocery list sort (2026.12.01-i): aisle (default), A–Z, price high to low, or the order you added.
+   Checked items always sink to the bottom, so the list reads as "what's left to get". */
+const GROC_SORTS = [["aisle","By aisle"],["name","A–Z"],["price","Price ↓"],["added","Added order"]];
+let grocSort = "aisle";
+try { grocSort = (JSON.parse(localStorage.getItem("fuel.grocSort.v1")||"null")||{}).s || "aisle"; } catch(e) {}
+if(GROC_SORTS.findIndex(x=>x[0]===grocSort)<0) grocSort = "aisle";
+function grocLineUnit(it){ const f = grocFood(it.n); return (f && f.pr > 0) ? f.pr * (it.qty || 1) : 0; }
+function sortGroceries(items, mode){
+  const idx = new Map(items.map((it,i)=>[it,i]));
+  const cmp = {
+    name: (a,b)=> a.n.localeCompare(b.n),
+    price: (a,b)=> grocLineUnit(b) - grocLineUnit(a) || a.n.localeCompare(b.n),
+    added: (a,b)=> idx.get(a) - idx.get(b)
+  }[mode];
+  return items.slice().sort((a,b)=> (a.done?1:0) - (b.done?1:0) || (cmp ? cmp(a,b) : 0));
+}
+function paintGrocSortChips(){
+  const box = document.getElementById("grocSortChips"); if(!box) return;
+  box.innerHTML = GROC_SORTS.map(([k,l])=>`<button class="chip${k===grocSort?" sel":""}" data-gs="${k}">${l}</button>`).join("");
+  box.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{
+    grocSort = c.dataset.gs;
+    try { localStorage.setItem("fuel.grocSort.v1", JSON.stringify({s: grocSort})); } catch(e) {}
+    renderGroceries();
+  });
+}
 function renderGroceries(){
   const listEl = document.getElementById("grocList"); if(!listEl) return;
   const items = grocItems();
+  paintGrocSortChips();
   const done = items.filter(i => i.done).length;
   const total = items.reduce((t, i) => { const f = grocFood(i.n); return t + ((f && f.pr > 0) ? f.pr * (i.qty || 1) : 0); }, 0);
   const sum = document.getElementById("grocSummary");
@@ -4435,11 +4461,14 @@ function renderGroceries(){
   const prog = document.getElementById("grocProg");
   if(prog) prog.style.width = items.length ? Math.round(done / items.length * 100) + "%" : "0%";
   if(!items.length) listEl.innerHTML = "";
-  else{
+  else if(grocSort !== "aisle"){
+    /* flat list in the chosen order; checked items at the bottom */
+    listEl.innerHTML = sortGroceries(items, grocSort).map(grocRowHTML).join("");
+  } else {
     const byCat = {};
     items.forEach(it => { const c = grocCategory(grocFood(it.n) || it.n); (byCat[c] || (byCat[c] = [])).push(it); });
     listEl.innerHTML = GROC_CATS.filter(c => byCat[c]).map(c =>
-      `<div class="gcat">${c}</div>` + byCat[c].slice().sort((a, b) => (a.done ? 1 : 0) - (b.done ? 1 : 0)).map(grocRowHTML).join("")
+      `<div class="gcat">${c}</div>` + sortGroceries(byCat[c], "added").map(grocRowHTML).join("")
     ).join("");
   }
   renderGrocPick();
@@ -4486,7 +4515,7 @@ document.getElementById("exportBtn").onclick = ()=>{
      without it still import fine). Snapshots stay on-device by design. */
   const side = {};
   try{ for(let i=0;i<localStorage.length;i++){ const k = localStorage.key(i);
-    if(k && (k.indexOf("fuel.quit.")===0 || k==="fuel.lockedDays.v1" || k==="fuel.health.v1" || k==="fuel.ai.v1" || k==="fuel.flags.v1" || k==="fuel.foodSort.v1" || k==="fuel_ncat_collapsed" || k==="fuel_goals_secs")) side[k] = localStorage.getItem(k); } }catch(e){}
+    if(k && (k.indexOf("fuel.quit.")===0 || k==="fuel.lockedDays.v1" || k==="fuel.health.v1" || k==="fuel.ai.v1" || k==="fuel.flags.v1" || k==="fuel.foodSort.v1" || k==="fuel.grocSort.v1" || k==="fuel_ncat_collapsed" || k==="fuel_goals_secs")) side[k] = localStorage.getItem(k); } }catch(e){}
   const blob = new Blob([JSON.stringify(Object.assign({}, S, {__side: side}),null,2)],{type:"application/json"});
   const a = document.createElement("a"); a.href=URL.createObjectURL(blob);
   a.download="fuel-data.json"; document.body.appendChild(a); a.click(); a.remove();
