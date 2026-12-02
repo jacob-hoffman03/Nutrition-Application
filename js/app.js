@@ -825,7 +825,7 @@ function editCustomFood(name){
   const gEl = document.getElementById("cGrams"), g0 = foodGrams(f);
   gEl.value = g0>0 ? g0 : ""; gEl.dataset.dirty = g0>0 ? "1" : "";
   /* a liquid (2026.12.01-d): its volume and density are the source; grams follow */
-  cLiq = +f.mlS>0; cMlUnit = "ml";
+  cLiq = +f.mlS>0; cMlUnit = "ml"; cDensTouched = true; /* an edited food keeps the density it was saved with */
   document.getElementById("cMl").value = cLiq ? f.mlS : "";
   document.getElementById("cDens").value = cLiq ? (f.dens || (g0>0 && f.mlS ? Math.round(g0/f.mlS*100)/100 : 1)) : "";
   paintCLiq();
@@ -874,7 +874,7 @@ function resetCustomForm(){
   ["cName","cServ","cCal","cPrice","cPServ","cLoc","cP","cC","cF","cGrams","cYld"].forEach(id=>document.getElementById(id).value="");
   document.getElementById("cGrams").dataset.dirty = "";
   cWt = ""; cWtTouched = false; cYldTouched = false;
-  cLiq = false; cLiqTouched = false; cMlUnit = "ml";
+  cLiq = false; cLiqTouched = false; cDensTouched = false; cMlUnit = "ml";
   document.getElementById("cMl").value = ""; document.getElementById("cDens").value = "";
   paintCLiq();
   paintLocChips();
@@ -956,7 +956,7 @@ document.getElementById("cSave").onclick = ()=>{
     mlIn = cMlUnit==="floz" ? v*29.5735 : v;
     densIn = parseFloat(document.getElementById("cDens").value) || 1;
     if(!(mlIn>0)){ alert("Enter the volume per serving from the label, for example 240 mL or 8 fl oz."); document.getElementById("cMl").focus(); return; }
-    if(!(densIn>=0.5 && densIn<=2)){ alert("Density should be between 0.5 and 2 grams per mL (water is 1.00)."); return; }
+    if(!(densIn>=0.5 && densIn<=2)){ paintCDensHint(); alert("Density should be between 0.5 and 2 grams per mL (water is 1.00). Olive oil is 0.91 — pick it from the chips."); document.getElementById("cDens").focus(); return; }
   }
   const gIn = liq ? Math.round(mlIn*densIn*10)/10 : (parseFloat(document.getElementById("cGrams").value) || 0);
   if(!isSupp && !(gIn>0)){ alert("Enter grams per serving: the weight of one serving in grams, from the label (for example 40 for \"1/2 cup (40 g)\")."); document.getElementById("cGrams").focus(); return; }
@@ -1145,7 +1145,7 @@ function paintCWhen(){
 document.querySelectorAll("#cWhenChips .chip").forEach(c=>c.onclick=()=>{ cWhen = c.dataset.w; paintCWhen(); });
 document.getElementById("cName").addEventListener("input", ()=>{ if(cKind==="supp") paintCWhen(); });
 /* ---- liquids (2026.12.01-d) ---- */
-let cLiq = false, cLiqTouched = false, cMlUnit = "ml";
+let cLiq = false, cLiqTouched = false, cDensTouched = false, cMlUnit = "ml";
 const DENS_PRESETS = [["Water",1.00],["Milk",1.03],["Juice",1.04],["Oil",0.91],["Syrup",1.33],["Honey",1.42]];
 /* write a volume into the mL/fl oz box in the unit the box is showing (2026.12.01-o: an mL value was
    read back as fl oz after the unit had been switched, so a 1 tbsp coffee showed as 177 mL) */
@@ -1168,8 +1168,14 @@ function paintCLiq(){
   gEl.readOnly = cLiq;
   if(!cLiq){ gEl.readOnly = false; }
   const name = document.getElementById("cName").value, ld = liquidDensity(name);
-  document.getElementById("cDensChips").innerHTML = DENS_PRESETS.map(([n,d])=>`<button type="button" class="chip${ld && ld.label===n ? " sel" : ""}" data-d="${d}">${n} ${d.toFixed(2)}</button>`).join("");
-  document.querySelectorAll("#cDensChips .chip").forEach(c=>c.onclick=()=>{ cLiqTouched = true; document.getElementById("cDens").value = c.dataset.d; document.querySelectorAll("#cDensChips .chip").forEach(x=>x.classList.toggle("sel", x===c)); syncLiquidGrams(); });
+  /* 2026.12.01-p: until you type a density yourself, it follows the food name (olive oil → 0.91). The
+     chip highlight follows the number in the box, so the two can't disagree (a 15 showed under "Oil 0.91"). */
+  const dBox = document.getElementById("cDens");
+  if(cLiq && !cDensTouched && ld) dBox.value = ld.d;
+  const dv = parseFloat(dBox.value);
+  document.getElementById("cDensChips").innerHTML = DENS_PRESETS.map(([n,d])=>`<button type="button" class="chip${Math.abs(dv-d)<0.005 ? " sel" : ""}" data-d="${d}">${n} ${d.toFixed(2)}</button>`).join("");
+  paintCDensHint();
+  document.querySelectorAll("#cDensChips .chip").forEach(c=>c.onclick=()=>{ cLiqTouched = true; cDensTouched = true; document.getElementById("cDens").value = c.dataset.d; document.querySelectorAll("#cDensChips .chip").forEach(x=>x.classList.toggle("sel", x===c)); syncLiquidGrams(); });
   document.querySelectorAll("#cMlUnitChips .chip").forEach(c=>c.classList.toggle("sel", c.dataset.mu===cMlUnit));
   if(cLiq) syncLiquidGrams(); else paintCGrams();
 }
@@ -1186,7 +1192,15 @@ document.querySelectorAll("#cMlUnitChips .chip").forEach(c=>c.onclick=()=>{
   paintCLiq();
 });
 document.getElementById("cMl").addEventListener("input", syncLiquidGrams);
-document.getElementById("cDens").addEventListener("input", ()=>{ cLiqTouched = true; syncLiquidGrams(); });
+document.getElementById("cDens").addEventListener("input", ()=>{ cLiqTouched = true; cDensTouched = true; syncLiquidGrams(); paintCLiq(); });
+/* the density box says what's wrong with the number, as you type (grams need 0.5–2 g per mL) */
+function paintCDensHint(){
+  const hint = document.getElementById("cDensHint"); if(!hint) return;
+  const v = parseFloat(document.getElementById("cDens").value);
+  const bad = document.getElementById("cDens").value.trim()!=="" && !(v>=0.5 && v<=2);
+  hint.style.display = bad ? "" : "none";
+  hint.textContent = bad ? "That's not a density. Water is 1.00 g per mL; olive oil about 0.91, honey 1.42. Pick a preset or type 0.5 to 2." : "";
+}
 /* ---- raw or cooked (2026.12.01-c) ---- */
 let cWt = "", cWtTouched = false, cYldTouched = false;
 function paintCWt(){
