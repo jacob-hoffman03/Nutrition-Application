@@ -14,7 +14,8 @@ A private, phone-first nutrition tracker in the style of the RENPHO Health app, 
 - Finished days only: averages, adherence, weekly review and the day-by-day charts count a day once it is over (or closed), so a half-logged morning never drags them down. Totals still include today so far.
 - History stays put: each logged day keeps the calorie goal and macro targets it was logged under, so changing your goal re-judges nothing already logged. The diary's week strip, Progress, the heatmap and Analysis all use Monday-to-Sunday weeks.
 - Per 100 g: the Foods page can show and sort every food per 100 g instead of per serving.
-- Water tracker, body-weight log with trend chart
+- Water tracker (fl oz, or mL with metric units), body-weight log with trend chart
+- BMI that holds up: kg/m² with exact unit conversions from your 7-day average weight; WHO adult classes, NICE's lower cut-offs as an option, CDC BMI-for-age percentiles for ages 10–19, and a note for 65+. Add your waist and the card shows waist-to-height (NICE), body fat estimated as relative fat mass (Woolcott & Bergman 2018), lean mass and FFMI, so it can tell muscle from fat. Above BMI 30, protein targets use your weight at BMI 30 unless your waist is under half your height.
 - 7-day calorie chart, weekly averages, logging streak
 - Day-by-day history navigation, JSON data export
 - Nutrition helper: tap the middle of the calorie ring and a face pops up with a chat box. It answers from your own data (log, goals, weigh-ins, Apple Health import), logs food by name or with a photo, sets your goal from what you tell it, and says "more data needed" when it doesn't have the data. It only looks up foods you've saved or logged. It runs on the phone (`js/assistant.js`), with no AI service and no download.

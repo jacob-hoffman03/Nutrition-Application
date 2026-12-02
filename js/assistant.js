@@ -451,19 +451,19 @@ function aiWaterQ(agg, per, ds){
   const w = waterCalc(ds), tgt = w.target>0 && !w.unset ? w.target*8 : 0;
   if(agg==="target"){
     if(!tgt) return aiNeed("your water target comes from your calorie goal", "Set up your goal first.", {opts:["Set up my goal"]});
-    return {t:"Your water target is <b>"+tgt+" oz</b> a day: about 1 mL per kcal of your "+aiN(w.tdee)+" kcal maintenance, with 80% coming from drinks (IOM)."};
+    return {t:"Your water target is <b>"+waterFmt(tgt)+"</b> a day: about 1 mL per kcal of your "+aiN(w.tdee)+" kcal maintenance, with 80% coming from drinks (IOM)."};
   }
   if(per && !per.one){
     const vals = [];
     for(let k=per.from, i=0; k<=per.to && i<400; k=addDays(k,1), i++){ const d = S.days[k]; if(d && d.waterOz>0 && !isLocked(k)) vals.push(d.waterOz); }
     if(!vals.length) return aiNeed("no water is logged for "+per.label);
-    return {t:"For "+per.label+" you averaged <b>"+aiG(vals.reduce((a,v)=>a+v,0)/vals.length)+" oz</b> of water on "+vals.length+" day"+(vals.length>1?"s":"")+" with water logged"+(tgt ? " (target "+tgt+" oz)" : "")+"."};
+    return {t:"For "+per.label+" you averaged <b>"+waterFmt(vals.reduce((a,v)=>a+v,0)/vals.length)+"</b> of water on "+vals.length+" day"+(vals.length>1?"s":"")+" with water logged"+(tgt ? " (target "+waterFmt(tgt)+")" : "")+"."};
   }
   const oz = (S.days[ds]||{}).waterOz || 0;
   if(!(oz>0)) return ds===todayStr()
-    ? {t:"No water logged yet today"+(tgt ? ". Your target is "+tgt+" oz." : ".")+" Say “add 16 oz water” to log some."}
+    ? {t:"No water logged yet today"+(tgt ? ". Your target is "+waterFmt(tgt)+"." : ".")+(waterMet() ? " Say “add 500 mL water” to log some." : " Say “add 16 oz water” to log some.")}
     : aiNeed("no water is logged for "+aiDayLbl(ds));
-  return {t:"You've had <b>"+aiG(oz)+" oz</b> of water "+aiDayLbl(ds)+(tgt ? " of "+tgt+" oz ("+Math.round(oz/tgt*100)+"%)." : "."), mood: tgt && oz>=tgt ? "happy" : "idle"};
+  return {t:"You've had <b>"+waterFmt(oz)+"</b> of water "+aiDayLbl(ds)+(tgt ? " of "+waterFmt(tgt)+" ("+Math.round(oz/tgt*100)+"%)." : "."), mood: tgt && oz>=tgt ? "happy" : "idle"};
 }
 function aiWeightQ(per){
   const ws = sortedWeights();
@@ -891,7 +891,7 @@ function aiWaterLog(p){
   save(); if(typeof renderDiary==="function") renderDiary();
   aiLast = {kind:"water", ds, oz:v};
   const tgt = waterTarget(ds)*8;
-  return {t:"Added <b>"+aiG(v)+" oz</b> of water. "+(tgt>0 ? aiG(d.waterOz)+" of "+tgt+" oz "+aiDayLbl(ds)+" ("+Math.round(d.waterOz/tgt*100)+"%)." : aiG(d.waterOz)+" oz so far."),
+  return {t:"Added <b>"+waterFmt(v)+"</b> of water. "+(tgt>0 ? waterFmt(d.waterOz)+" of "+waterFmt(tgt)+" "+aiDayLbl(ds)+" ("+Math.round(d.waterOz/tgt*100)+"%)." : waterFmt(d.waterOz)+" so far."),
     cards:[{type:"undo"}], mood:"happy"};
 }
 

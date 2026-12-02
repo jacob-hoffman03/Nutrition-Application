@@ -1666,16 +1666,46 @@ function paintWtGoal(){
    cannot separate muscle from fat); waist-to-height ratio NICE NG246 2022
    (<0.5 lower, 0.5-0.59 increased, 0.6+ high central-adiposity risk). */
 let BMI_CTX = ""; /* full BMI explainer, shown in the ⓘ sheet */
+/* 2026.12.01-h: the BMI card runs on core.js bodyStatsFrom() — exact units, the same 7-day
+   average weight the calorie goal uses, WHO adult / NICE lower / CDC teen categories, and
+   waist-to-height, body fat and FFMI where your profile has the inputs. */
+function bodyStats(){ return bodyStatsFrom(S.goals.profile||{}, goalWeight()); }
+const BMI_PILL = {under:["Underweight","#1767a8","#e8f3fe"], healthy:["Healthy","#146c3f","#e6f6ec"], over:["Overweight","#8f5200","#fdf3e2"],
+  ob1:["Obesity","#b42318","#fdecec"], ob2:["Obesity","#b42318","#fdecec"], ob3:["Obesity","#b42318","#fdecec"], ob:["Obesity","#b42318","#fdecec"], sev:["Obesity","#b42318","#fdecec"]};
+const BMI_ZONE_CLR = {under:"#2f9df0", healthy:"#2fbf71", over:"#f0a02f", ob:"#ff5c5c", ob2:"#e5484d", ob3:"#c9383d"};
+function ordinal(n){ n = Math.round(n); const s = ["th","st","nd","rd"], v = n%100; return n+(s[(v-20)%10]||s[v]||s[0]); }
+/* the scale under the number: zones and labels drawn where the boundaries really are */
+function paintBmiScale(bs){
+  const bar = document.getElementById("bmiBar"), lbls = document.getElementById("bmiLbls"), mark = document.getElementById("bmiMark");
+  let stops, labels, pos;
+  if(bs.mode==="teen" && bs.pct!=null){
+    pos = Math.min(99.5, Math.max(0.5, bs.pct));
+    stops = [[0,BMI_ZONE_CLR.under],[5,BMI_ZONE_CLR.healthy],[85,BMI_ZONE_CLR.over],[95,BMI_ZONE_CLR.ob],[100]];
+    labels = [[5,"5th"],[85,"85th"],[95,"95th"]];
+  } else {
+    const lo = 15, hi = 40, at = v => (v-lo)/(hi-lo)*100;
+    const c = bs.lower ? [18.5,23,27.5,32.5,37.5] : [18.5,25,30,35,40];
+    pos = Math.min(100, Math.max(0, at(bs.bmiR)));
+    stops = [[0,BMI_ZONE_CLR.under],[at(c[0]),BMI_ZONE_CLR.healthy],[at(c[1]),BMI_ZONE_CLR.over],[at(c[2]),BMI_ZONE_CLR.ob],[at(c[3]),BMI_ZONE_CLR.ob2],[Math.min(100,at(c[4])),BMI_ZONE_CLR.ob3],[100]];
+    labels = c.filter(v=>v<hi).map(v=>[at(v), String(v)]);
+  }
+  const g = []; for(let i=0;i<stops.length-1;i++){ if(!stops[i][1]) continue; g.push(stops[i][1]+" "+stops[i][0].toFixed(2)+"%", stops[i][1]+" "+stops[i+1][0].toFixed(2)+"%"); }
+  bar.style.background = "linear-gradient(90deg,"+g.join(",")+")";
+  lbls.innerHTML = labels.map(l=>'<span style="left:'+l[0].toFixed(2)+'%">'+l[1]+'</span>').join("");
+  mark.style.display = ""; mark.style.left = pos.toFixed(1)+"%";
+}
 function paintWtAnalysis(){
-  const p = S.goals.profile||{}, hIn = p.heightIn>0 ? p.heightIn : 0, w = curBodyWeight();  const bv = document.getElementById("bmiVal"), pill = document.getElementById("bmiPill"),
-        mark = document.getElementById("bmiMark"), note = document.getElementById("bmiNote"),
-        stats = document.getElementById("wtStats"), ctx = document.getElementById("wtContext");
-  if(!(w>0) || !(hIn>0)){
-    bv.textContent = "—"; pill.style.display = "none"; mark.style.display = "none";
-    const needH = !(hIn>0), needW = !(w>0);
-    note.innerHTML = (needH && needW)
+  const p = S.goals.profile||{}, bs = bodyStats();
+  const bv = document.getElementById("bmiVal"), pill = document.getElementById("bmiPill"), mark = document.getElementById("bmiMark"),
+        note = document.getElementById("bmiNote"), verdict = document.getElementById("bmiVerdict"), comp = document.getElementById("bodyComp"),
+        stats = document.getElementById("wtStats"), ctx = document.getElementById("wtContext"), wn = document.getElementById("whtrNote");
+  if(wn){ wn.style.display = "none"; wn.textContent = ""; }
+  if(!bs.ok){
+    bv.textContent = "—"; pill.style.display = "none"; mark.style.display = "none"; verdict.textContent = ""; comp.innerHTML = "";
+    document.getElementById("bmiLbls").innerHTML = ""; document.getElementById("bmiBar").style.background = "";
+    note.innerHTML = (bs.needH && bs.needW)
       ? `Log your weight below and add your height in <button class="linkbtn bmi-go-prof">Goals › Profile</button> for BMI, a healthy range, and rate stats.`
-      : needH
+      : bs.needH
       ? `Add your height in <button class="linkbtn bmi-go-prof">Goals › Profile</button> for BMI and your healthy weight range.`
       : `Log your weight below for BMI and rate stats.`;
     const go = note.querySelector(".bmi-go-prof");
@@ -1683,38 +1713,74 @@ function paintWtAnalysis(){
     stats.innerHTML = ""; ctx.textContent = ""; ctx.style.display = "none"; BMI_CTX = "";
     return;
   }
-  const bmi = w/(hIn*hIn)*703;
-  const cat = bmi<18.5 ? ["Underweight","#1767a8","#e8f3fe"] : bmi<25 ? ["Healthy","#146c3f","#e6f6ec"] : bmi<30 ? ["Overweight","#8f5200","#fdf3e2"] : ["Obese","#b42318","#fdecec"]; /* 2026.11.25-e: darker pill text, 4.5:1+ on its tint */
-  bv.textContent = bmi.toFixed(1);
-  pill.style.display = ""; pill.textContent = cat[0]; pill.style.color = cat[1]; pill.style.background = cat[2];
-  mark.style.display = ""; mark.style.left = Math.min(100,Math.max(0,(bmi-14)/20*100)).toFixed(1)+"%";
-  const m = hIn*0.0254, lo = 18.5*m*m*2.20462, hi = 24.9*m*m*2.20462;
-  const ht = Math.floor(hIn/12)+"'"+Math.round(hIn%12)+'"';
+  const met = wIsMet(), wu = wUnit(), ht = fmtHeight(bs.hIn, met);
+  bv.textContent = bs.bmiR.toFixed(1);
+  const pc = bs.cat ? BMI_PILL[bs.cat] : null;
+  if(pc){ pill.style.display = ""; pill.textContent = pc[0]; pill.style.color = pc[1]; pill.style.background = pc[2]; }
+  else pill.style.display = "none";
+  /* the verdict: the category in plain words, against the scale that applies to you */
+  const sexWord = bs.sex==="m" ? "boy" : "girl";
+  if(bs.mode==="teen"){
+    verdict.textContent = bs.needSex ? "Add your sex in Goals › Your stats: under 20, BMI is judged against others your age and sex."
+      : bs.label+" for a "+Math.floor(bs.months/12)+"-year-old "+sexWord+" · "+ordinal(bs.pct)+" percentile (CDC)";
+  } else {
+    const range = bs.cat==="under" ? "under 18.5" : bs.cat==="healthy" ? (bs.lower ? "18.5–22.9" : "18.5–24.9") : bs.cat==="over" ? (bs.lower ? "23–27.4" : "25–29.9")
+      : bs.cat==="ob1" ? (bs.lower ? "27.5–32.4" : "30–34.9") : bs.cat==="ob2" ? (bs.lower ? "32.5–37.4" : "35–39.9") : (bs.lower ? "37.5+" : "40+");
+    verdict.textContent = bs.label+" · BMI "+range+(bs.lower ? " on the lower NICE cut-offs" : "");
+  }
+  if(!(bs.mode==="teen" && bs.needSex)) paintBmiScale(bs); else { mark.style.display = "none"; document.getElementById("bmiLbls").innerHTML = ""; }
+  /* what it's made of: the weight it used, your height, and your healthy range */
+  const wTxt = wDisp(bs.wLb).toFixed(1)+" "+wu+(bs.wN>1 ? " (7-day average of "+bs.wN+" weigh-ins)" : bs.wN===1 ? " (latest weigh-in)" : " (your profile weight)");
+  let nt = "Uses "+wTxt+" at "+ht+".";
+  const lastW = sortedWeights().slice(-1)[0];
+  if(lastW){ const ago = Math.round((new Date(todayStr()+"T12:00:00") - new Date(lastW.d+"T12:00:00"))/864e5);
+    if(ago>=14) nt += " Your last weigh-in was "+new Date(lastW.d+"T12:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})+" ("+ago+" days ago), so weigh in for a current BMI."; }
+  if(bs.rangeLb) nt += " Healthy range for your height"+(bs.mode==="teen" ? " and age right now" : "")+": "+Math.round(wDisp(bs.rangeLb[0]))+"–"+Math.round(wDisp(bs.rangeLb[1]))+" "+wu+".";
   const g = S.goals.weight;
-  const wu3 = wUnit();
-  note.textContent = `Healthy range for ${ht}: ${Math.round(wDisp(lo))}–${Math.round(wDisp(hi))} ${wu3} (WHO BMI 18.5–24.9).` +
-    (g>0 ? (g>=lo-0.5 && g<=hi+0.5 ? ` Your ${wDisp(g)} ${wu3} goal sits inside it.` : ` Your ${wDisp(g)} ${wu3} goal is outside it — worth a second look.`) : "");
-  const tr = weightTrend(), wu2 = wUnit();
-  const f1 = v => (v>=0?"+":"")+wDisp(v).toFixed(1);
+  if(g>0 && bs.rangeLb && bs.mode!=="teen"){
+    const inR = g>=bs.rangeLb[0]-0.5 && g<=bs.rangeLb[1]+0.5;
+    nt += inR ? " Your "+wDisp(g)+" "+wu+" goal sits inside it." : " Your "+wDisp(g)+" "+wu+" goal is "+(g<bs.rangeLb[0] ? "below" : "above")+" it"+(g>bs.rangeLb[1] && bs.whtr!=null && bs.whtr<0.5 ? " — fine for muscle if your waist stays under half your height." : " — worth a second look.");
+  }
+  note.textContent = nt;
+  /* body composition: what BMI can't see */
+  const rows = [];
+  if(bs.whtr!=null){
+    const zl = {low:"under the 0.4–0.49 healthy band", healthy:"healthy (0.4–0.49)", increased:"increased risk (0.5–0.59)", high:"further increased risk (0.6+)"}[bs.whtrZone];
+    rows.push(["Waist ÷ height", bs.whtr.toFixed(2), zl+" · NICE"]);
+  }
+  if(bs.bf>0){
+    rows.push(["Body fat", (Math.round(bs.bf*10)/10)+"%", bs.bfSrc==="measured" ? "your measurement" : "estimated from height and waist (relative fat mass)"]);
+    rows.push(["Lean mass", wDisp(bs.leanKg/KG_PER_LB).toFixed(1)+" "+wu, wDisp(bs.fatKg/KG_PER_LB).toFixed(1)+" "+wu+" fat"]);
+    rows.push(["FFMI", bs.ffmiN.toFixed(1), "fat-free mass index, height-normalized"+(bs.sex==="m" ? " · natural lifters topped out near 25 (Kouri 1995)" : "")]);
+  }
+  comp.innerHTML = rows.length
+    ? rows.map(r=>'<div class="bcrow"><span class="bcl">'+esc(r[0])+'</span><b>'+esc(r[1])+'</b><span class="bcs">'+esc(r[2])+'</span></div>').join("")
+    : (bs.mode!=="teen" ? '<div class="bcnone">Add your waist in <button class="linkbtn bmi-go-prof">Goals › Your stats</button> to see waist-to-height and an estimated body fat. BMI can’t tell muscle from fat; your waist can.</div>' : "");
+  const go2 = comp.querySelector(".bmi-go-prof");
+  if(go2) go2.onclick = ()=>{ commitGoalsInputs(); save(); renderGoals(); showView("goals"); };
+  /* weight rate stats (unchanged) */
+  const tr = weightTrend(), f1 = v => (v>=0?"+":"")+wDisp(v).toFixed(1);
   stats.innerHTML = tr ? [
-      [tr.daily==null?"—":f1(tr.daily)+" "+wu2,"Daily rate"],
-      [f1(tr.change)+" "+wu2,"Change · "+tr.spanD+"d"],
-      [wDisp(tr.hi).toFixed(1)+" "+wu2,"Highest"],
-      [wDisp(tr.lo).toFixed(1)+" "+wu2,"Lowest"]
+      [tr.daily==null?"—":f1(tr.daily)+" "+wu,"Daily rate"],
+      [f1(tr.change)+" "+wu,"Change · "+tr.spanD+"d"],
+      [wDisp(tr.hi).toFixed(1)+" "+wu,"Highest"],
+      [wDisp(tr.lo).toFixed(1)+" "+wu,"Lowest"]
     ].map(x=>`<div class="stat2"><b>${x[0]}</b><span>${x[1]}</span></div>`).join("")
     : `<div class="stat2"><b>—</b><span>Log 2+ weigh-ins for rate stats</span></div>`;
+  /* the read: one short line on the card, the full explainer behind ⓘ */
   let c;
-  if(bmi<18.5) c = "Under 18.5 is classified as underweight (WHO/CDC). BMI can't tell muscle from fat — as you train, judge the scale alongside strength and photos. A 5–20% calorie surplus with 1.6–2.2 g/kg protein is the research-backed way to gain.";
-  else if(bmi<25) c = "BMI is in the healthy range (WHO/CDC 18.5–24.9). It still can't separate muscle from fat — lifters often read higher than their body-fat % suggests.";
-  else if(bmi<30) c = "BMI 25–29.9 is classified as overweight (WHO/CDC). For lifters this often overstates fat — waist and body-fat % tell the truer story.";
-  else c = "BMI 30+ is classified as obese (WHO/CDC). BMI is a screening tool, not a diagnosis — body-fat % and waist give the fuller picture.";
-  BMI_CTX = c; ctx.style.display = "none"; ctx.textContent = ""; /* explainer lives in the ⓘ sheet */
-  /* Waist-to-height ratio (NICE 2022): <0.5 lower central-adiposity risk, 0.5-0.59 increased, 0.6+ high. Needs waist + height in Goals › Profile. */
-  const wn = document.getElementById("whtrNote"), waist = (S.goals.profile||{}).waistIn>0 ? S.goals.profile.waistIn : 0;
-  if(waist>0 && hIn>0){
-    const r = waist/hIn, zone = r<0.5 ? "lower central-adiposity risk" : r<0.6 ? "increased central-adiposity risk" : "high central-adiposity risk";
-    wn.style.display = ""; wn.textContent = "Waist-to-height ratio "+r.toFixed(2)+" ("+zone+", NICE 2022 — keep waist under half your height).";
-  } else { wn.style.display = "none"; wn.textContent = ""; }
+  const high = bs.mode!=="teen" && ["over","ob1","ob2","ob3"].indexOf(bs.cat)>=0;
+  if(bs.mode==="teen") c = bs.needSex ? "" : "Under 20, BMI is compared with others your age and sex (CDC 2000 BMI-for-age charts): under the 5th percentile is underweight, 5th to under 85th healthy, 85th to under 95th overweight, 95th and up obesity. The healthy range moves up as you grow.";
+  else if(bs.cat==="under") c = "Under 18.5 is underweight. A 5–20% calorie surplus with 1.6–2.2 g/kg protein is the research-backed way to gain.";
+  else if(high && bs.whtr!=null && bs.whtr<0.5 && bs.whtrApplies) c = "BMI reads "+bs.label.toLowerCase()+", but your waist is under half your height (NICE's healthy band). That points to muscle, not belly fat, carrying the extra BMI.";
+  else if(high && bs.whtr!=null && bs.whtrApplies) c = "BMI and your waist-to-height ratio both point to extra central fat. Waist is the better guide to health risk (NICE NG246).";
+  else if(high && bs.whtr!=null) c = "At BMI 35 and up, BMI alone already marks high risk; NICE uses waist-to-height alongside BMI below 35.";
+  else if(high) c = "BMI can't tell muscle from fat. Add your waist in Goals › Your stats: waist-to-height shows which one is carrying the extra BMI.";
+  else c = "In the healthy range. BMI still can't separate muscle from fat, so lifters often read higher than their body fat suggests.";
+  if(bs.mode==="older") c += " At 65+, a large meta-analysis (Winter 2014) found risk rose below BMI 23, and BMI 25–29.9 wasn't linked with higher mortality.";
+  if(bs.lower && bs.mode!=="teen") c += " You're using NICE's lower cut-offs (overweight from 23, obesity from 27.5).";
+  BMI_CTX = c;
+  ctx.textContent = c; ctx.style.display = c ? "" : "none";
 }
 function paintCalCheck(){
   const out = document.getElementById("calCheckOut"), wrap = document.getElementById("calCheckApply"), btn = document.getElementById("calApplyBtn");
@@ -2134,7 +2200,7 @@ function wtStatusText(){
 let dbOffset = 0;
 const DB_METRICS = {
   crb: { unit:"g", get:t=>t.c, has:t=>t.foodLogged, fmt:v=>String(Math.round(v)), tot:v=>Math.round(v).toLocaleString(), grad:"", gradT:"background:linear-gradient(var(--acc),var(--acc-deep));" },
-  wtr: { unit:"oz", get:t=>t.waterOz, has:t=>t.waterOz>0, fmt:v=>String(Math.round(v)), tot:v=>Math.round(v).toLocaleString(), grad:"background:linear-gradient(#6fc3f7,#2f8fe8);", gradT:"background:linear-gradient(#2f8fe8,#1f6fc4);" },
+  wtr: { get unit(){ return waterUnit(); }, get:t=>waterMet() ? t.waterOz*ML_PER_FLOZ : t.waterOz, has:t=>t.waterOz>0, fmt:v=>String(waterMet() ? Math.round(v/10)*10 : Math.round(v)), tot:v=>Math.round(v).toLocaleString(), grad:"background:linear-gradient(#6fc3f7,#2f8fe8);", gradT:"background:linear-gradient(#2f8fe8,#1f6fc4);" },
   sod: { unit:"mg", get:t=>t.sodium, has:t=>t.foodLogged, fmt:v=>v>=1000?((v/1000).toFixed(1).replace(/\.0$/,"")+"k"):String(Math.round(v)), tot:v=>Math.round(v).toLocaleString(), grad:"background:linear-gradient(#bcbcd8,#8383a8);", gradT:"background:linear-gradient(#8383a8,#5f5f86);" }
 };
 /* Bar columns for This week + Day by day (2026.11.25-e). The bar lives in its
@@ -2164,13 +2230,14 @@ function paintDayCharts(){
   const todayOpen = lgAll.some(r=>!dayDone(r.k));
   $("dbTotal").textContent = m.tot(totalAll);
   $("dbUnit").textContent = m.unit;
-  $("dbAvg").textContent = lg.length ? Math.round(total/lg.length).toLocaleString()+"/day average · "+lg.length+" full day"+(lg.length===1?"":"s")+(todayOpen ? " + today so far" : "")
+  const rnd = v => seg==="wtr" && waterMet() ? Math.round(v/10)*10 : Math.round(v); /* mL to the nearest 10, like the diary */
+  $("dbAvg").textContent = lg.length ? rnd(total/lg.length).toLocaleString()+"/day average · "+lg.length+" full day"+(lg.length===1?"":"s")+(todayOpen ? " + today so far" : "")
     : lgAll.length ? "today so far · the average starts once a day is over" : "no logged days yet";
   $("dbRange").textContent = dbOffset===0 ? "Last 7 days" : weekLabel(rows);
   $("dbPrev").disabled = dbOffset>=MAX_WEEKS_BACK;
   $("dbNext").disabled = dbOffset===0;
   /* goal line: your carb target, water target, or the 2,300 mg sodium limit */
-  const goal = seg==="crb" ? (S.goals.carbs||0) : seg==="wtr" ? (waterTarget(todayStr())*8||0) : 2300;
+  const goal = seg==="crb" ? (S.goals.carbs||0) : seg==="wtr" ? ((waterTarget(todayStr())*8||0)*(waterMet() ? ML_PER_FLOZ : 1)) : 2300;
   const isLimit = seg==="sod";
   const max = Math.max(...rows.map(r=>r.v), goal, 1);
   box.className = "bars7 m-"+seg;
@@ -2185,7 +2252,7 @@ function paintDayCharts(){
     box.appendChild(c);
   });
   const dk = $("dbKey");
-  if(dk) dk.innerHTML = goal>0 ? barKeyHTML((isLimit?"Limit ":"Goal ")+Math.round(goal).toLocaleString()+" "+m.unit, isLimit?"over the limit":"reached the goal", isLimit) : "";
+  if(dk) dk.innerHTML = goal>0 ? barKeyHTML((isLimit?"Limit ":"Goal ")+rnd(goal).toLocaleString()+" "+m.unit, isLimit?"over the limit":"reached the goal", isLimit) : "";
   /* vs the week before: one quiet line in the rangenote style */
   const note = $("dbNote");
   if(note){
@@ -2195,7 +2262,7 @@ function paintDayCharts(){
     if(lg.length && plg.length){
       const cur = total/lg.length, prev = plg.reduce((a,r)=>a+r.v,0)/plg.length;
       const nm = seg==="crb" ? "Carbs" : seg==="wtr" ? "Water" : "Sodium";
-      note.textContent = nm+" averaged "+Math.round(cur).toLocaleString()+" "+m.unit+"/day — "+(Math.abs(cur-prev)<0.5 ? "same as " : (cur>prev ? "up from " : "down from "))+Math.round(prev).toLocaleString()+" "+m.unit+" the week before.";
+      note.textContent = nm+" averaged "+rnd(cur).toLocaleString()+" "+m.unit+"/day — "+(Math.abs(cur-prev)<0.5 ? "same as " : (cur>prev ? "up from " : "down from "))+rnd(prev).toLocaleString()+" "+m.unit+" the week before.";
     } else note.textContent = "";
   }
 }
@@ -2279,7 +2346,7 @@ function renderProgress(){
     const lb = document.createElement("span"); lb.textContent = x.label; ml.appendChild(lb);
   });
   const dw = S.days[todayStr()];
-  $("stWater").innerHTML = (dw&&dw.waterOz?Math.round(dw.waterOz*10)/10:0)+' <small>oz</small>';
+  $("stWater").innerHTML = waterNum(dw&&dw.waterOz ? dw.waterOz : 0).toLocaleString()+' <small>'+waterUnit()+'</small>';
   const wu = wUnit();
   document.getElementById("weightInput").placeholder = "Weight ("+wu+")";
   const wd = document.getElementById("weightDate");
@@ -2339,8 +2406,8 @@ function renderProgress(){
 /* display helpers: weigh-ins are stored in lb; the UI follows the profile units toggle */
 const wIsMet = () => (S.goals.profile||{}).units==="met";
 const wUnit = () => wIsMet() ? "kg" : "lb";
-const wDisp = lb => wIsMet() ? Math.round(lb/2.20462*10)/10 : Math.round(lb*10)/10;
-const wToLb = v => wIsMet() ? v*2.20462 : v;
+const wDisp = lb => wIsMet() ? Math.round(lb*KG_PER_LB*10)/10 : Math.round(lb*10)/10; /* exact: 1 lb = 0.45359237 kg */
+const wToLb = v => wIsMet() ? v/KG_PER_LB : v;
 document.getElementById("wtGoalRow").addEventListener("keydown", e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); document.getElementById("wtGoalRow").click(); } });
 document.getElementById("wtGoalInfo").onclick = (e)=>{ e.stopPropagation(); openInfo("wtgoal"); };
 document.getElementById("waterInfo").onclick = ()=>openInfo("waterinfo");
@@ -2375,7 +2442,7 @@ document.getElementById("weightAdd").onclick = ()=>{
   let k = document.getElementById("weightDate").value || todayStr();
   if(k>todayStr()){ alert("That date is in the future — pick today or an earlier date."); return; }
   if(k<"2000-01-01") k = todayStr();
-  const v = Math.round(wToLb(raw)*10)/10;
+  const v = wIsMet() ? Math.round(wToLb(raw)*100)/100 : Math.round(raw*10)/10; /* kg input keeps 2 decimals of lb (2026.12.01-h) */
   if(wtSlot==="pm"){
     S.pmWeights = (S.pmWeights||[]).filter(p=>p.d!==k); S.pmWeights.push({d:k, w:v});
     S.pmWeights.sort((a,b)=>a.d<b.d?-1:1);
@@ -2710,6 +2777,18 @@ function goalTotal(){ return (S.goals.maintenance>0) ? Math.round(S.goals.mainte
    practical guidance is 0.3-0.4 g/kg across 3-5 meals. Fat 20-35% of energy (AMDR,
    still current); carbs fill the rest (~3-6 g/kg for lifters). Typing any macro
    switches to manual. */
+/* Protein reference weight (2026.12.01-h). Protein is 2.2 g per kg of your weight, but above
+   BMI 30 grams per kg of TOTAL weight overshoot, since fat mass needs little protein. There
+   the weight used is capped at your weight at BMI 30 (the capped-weight approach in Weijs et al.,
+   "Protein requirement in obesity") — unless your waist is under half your height (NICE NG246),
+   which points to muscle rather than fat carrying the extra BMI. */
+function proteinRefWeight(){
+  const gw = goalWeight(), p = S.goals.profile||{}, hIn = +p.heightIn||0;
+  if(!(gw.lb>0) || !(hIn>0)) return {lb:gw.lb, capped:false};
+  const capLb = lbAtBmi(30, hIn), muscular = p.waistIn>0 && p.waistIn/hIn < 0.5;
+  if(gw.lb > capLb && !muscular) return {lb:capLb, capped:true, actualLb:gw.lb};
+  return {lb:gw.lb, capped:false};
+}
 function deriveMacros(){
   const tot = goalTotal();
   if(!(tot>0)){ S.goals.protein=0; S.goals.carbs=0; S.goals.fat=0; return; }
@@ -2722,7 +2801,7 @@ function deriveMacros(){
     S.goals.carbs = Math.max(0, Math.round((tot - S.goals.protein*4 - S.goals.fat*9)/4));
     return;
   }
-  const wKg = goalWeight().lb/2.20462; /* 2026.11.25-c: no assumed 150 lb — your weigh-in average */
+  const wKg = proteinRefWeight().lb*KG_PER_LB; /* your weigh-in average; capped at BMI 30 (2026.12.01-h) */
   if(!(wKg>0)){ S.goals.protein=0; S.goals.carbs=0; S.goals.fat=0; return; }
   S.goals.protein = Math.round(wKg*2.2);
   S.goals.fat = Math.max(0, Math.round(tot*0.25/9));
@@ -2789,34 +2868,45 @@ function paintMaintNote(){
   const el = document.getElementById("pfNote");
   if(el) el.textContent = "";
 }
+/* 2026.12.01-h: a field is read back only when you changed it. Every input remembers what it
+   showed (dataset.shown); re-reading an untouched, rounded display used to rewrite your data:
+   a metric user's 168.3 lb showed as 76.3 kg and came back as 168.2 lb, which logged a
+   weigh-in for today nobody entered; 70.5 in showed as 5 ft 11 in and was saved as 71. */
+let pfShownUnits = null; /* the units the profile inputs were last drawn in */
+function pfShow(id, v){ const el = document.getElementById(id); if(!el) return; el.value = v; el.dataset.shown = el.value; }
+function pfChanged(id){ const el = document.getElementById(id); return !!el && el.value !== (el.dataset.shown||""); }
 function readProfile(){
   const p = S.goals.profile, met = p.units==="met";
   const oldW = p.weightLb||0;
-  const age = parseInt(document.getElementById("pfAge").value);
-  /* store the age with today's date only when it actually changed, so it keeps counting up */
-  if(age>=10 && age<=100 && (age!==effAge(p) || !p.ageAsOf)){ p.age = age; p.ageAsOf = todayStr(); }
-  if(met){
-    const cm = parseFloat(document.getElementById("pfHtCm").value);
-    if(cm>100 && cm<250) p.heightIn = cm/2.54;
-    const kg = parseFloat(document.getElementById("pfWeight").value);
-    if(kg>20 && kg<700) p.weightLb = kg*2.20462;
-  } else {
-    const ft = parseFloat(document.getElementById("pfHtFt").value)||0;
-    const inch = parseFloat(document.getElementById("pfHtIn").value)||0;
-    if(ft>2 && ft<9 && inch>=0 && inch<12) p.heightIn = ft*12+inch;
-    const lb = parseFloat(document.getElementById("pfWeight").value);
-    if(lb>40 && lb<1500) p.weightLb = lb;
+  /* inputs drawn in other units than the profile now uses are stale: never read 80 kg as 80 lb */
+  if(pfShownUnits!==null && pfShownUnits!==(p.units||"imp")) return;
+  if(pfChanged("pfAge")){
+    const age = parseInt(document.getElementById("pfAge").value);
+    /* store the age with today's date only when it actually changed, so it keeps counting up */
+    if(age>=10 && age<=100 && (age!==effAge(p) || !p.ageAsOf)){ p.age = age; p.ageAsOf = todayStr(); }
   }
-  const f = parseFloat(document.getElementById("pfFat").value);
-  p.bodyFat = (f>=0 && f<=70) ? f : 0;
-  const wst = parseFloat(document.getElementById("pfWaist").value);
-  if(met) p.waistIn = (wst>40 && wst<200) ? wst/2.54 : 0; /* cm → in */
-  else p.waistIn = (wst>15 && wst<80) ? wst : 0;
+  if(met){
+    if(pfChanged("pfHtCm")){ const cm = parseFloat(document.getElementById("pfHtCm").value); if(cm>100 && cm<250) p.heightIn = cm/2.54; }
+    if(pfChanged("pfWeight")){ const kg = parseFloat(document.getElementById("pfWeight").value); if(kg>20 && kg<700) p.weightLb = kg/KG_PER_LB; }
+  } else {
+    if(pfChanged("pfHtFt") || pfChanged("pfHtIn")){
+      const ft = parseFloat(document.getElementById("pfHtFt").value)||0;
+      const inch = parseFloat(document.getElementById("pfHtIn").value)||0;
+      if(ft>2 && ft<9 && inch>=0 && inch<12) p.heightIn = ft*12+inch;
+    }
+    if(pfChanged("pfWeight")){ const lb = parseFloat(document.getElementById("pfWeight").value); if(lb>40 && lb<1500) p.weightLb = lb; }
+  }
+  if(pfChanged("pfFat")){ const f = parseFloat(document.getElementById("pfFat").value); p.bodyFat = (f>=0 && f<=70) ? f : 0; }
+  if(pfChanged("pfWaist")){
+    const wst = parseFloat(document.getElementById("pfWaist").value);
+    if(met) p.waistIn = (wst>40 && wst<200) ? wst/2.54 : 0; /* cm → in */
+    else p.waistIn = (wst>15 && wst<80) ? wst : 0;
+  }
   /* A manual profile-weight edit IS a weigh-in: it becomes today's entry (replacing
      any existing one) so the Progress header, chart, and history always agree with
      the profile field. Editing any other field leaves weigh-ins untouched. */
   if(p.weightLb>0 && Math.abs(p.weightLb-oldW)>=0.05){
-    const t = todayStr(), w = Math.round(p.weightLb*10)/10;
+    const t = todayStr(), w = met ? Math.round(p.weightLb*100)/100 : Math.round(p.weightLb*10)/10;
     S.weights = (S.weights||[]).filter(x=>x.d!==t); S.weights.push({d:t, w});
     syncWeightFromLog(w, t);
   }
@@ -2837,17 +2927,24 @@ function renderGoalsProfile(){
   const p = S.goals.profile, met = p.units==="met";
   document.querySelectorAll("#pfUnits .chip").forEach(c=>c.classList.toggle("sel", c.dataset.u===p.units));
   document.querySelectorAll("#pfSex .chip").forEach(c=>c.classList.toggle("sel", c.dataset.x===p.sex));
-  /* 2026.11.25-c: an unset field is empty, not "0"; age shows your age today */
-  document.getElementById("pfAge").value = effAge(p) || "";
+  /* 2026.11.25-c: an unset field is empty, not "0"; age shows your age today.
+     2026.12.01-h: heights keep one decimal (5 ft 10.5 in, 178.1 cm) and never read 5 ft 12 in */
+  pfShownUnits = p.units||"imp";
+  pfShow("pfAge", effAge(p) || "");
   document.getElementById("htImpRow").style.display = met?"none":"flex";
   document.getElementById("htMetRow").style.display = met?"flex":"none";
   const hasH = p.heightIn>0, hasW = p.weightLb>0;
-  if(met) document.getElementById("pfHtCm").value = hasH ? Math.round(p.heightIn*2.54) : "";
-  else { document.getElementById("pfHtFt").value = hasH ? Math.floor(p.heightIn/12) : ""; document.getElementById("pfHtIn").value = hasH ? Math.round(p.heightIn%12) : ""; }
-  document.getElementById("pfWeight").value = hasW ? (met ? (p.weightLb/2.20462).toFixed(1) : Math.round(p.weightLb*10)/10) : "";
+  if(met){ pfShow("pfHtCm", hasH ? Math.round(p.heightIn*2.54*10)/10 : ""); pfShow("pfHtFt", ""); pfShow("pfHtIn", ""); }
+  else {
+    let ft = Math.floor(p.heightIn/12), inch = Math.round((p.heightIn-ft*12)*10)/10;
+    if(inch>=12){ ft += 1; inch = Math.round((inch-12)*10)/10; }
+    pfShow("pfHtFt", hasH ? ft : ""); pfShow("pfHtIn", hasH ? inch : ""); pfShow("pfHtCm", "");
+  }
+  pfShow("pfWeight", hasW ? (met ? Math.round(p.weightLb*KG_PER_LB*10)/10 : Math.round(p.weightLb*10)/10) : "");
   document.getElementById("pfWeightUnit").textContent = met?"kg":"lb";
-  document.getElementById("pfFat").value = p.bodyFat>0 ? p.bodyFat : "";
-  document.getElementById("pfWaist").value = p.waistIn>0 ? (met ? Math.round(p.waistIn*2.54*10)/10 : Math.round(p.waistIn*10)/10) : "";
+  pfShow("pfFat", p.bodyFat>0 ? p.bodyFat : "");
+  pfShow("pfWaist", p.waistIn>0 ? (met ? Math.round(p.waistIn*2.54*10)/10 : Math.round(p.waistIn*10)/10) : "");
+  document.querySelectorAll("#pfBmiScale .chip").forEach(c=>c.classList.toggle("sel", (c.dataset.b==="lower")===(p.bmiScale==="lower")));
   document.getElementById("pfWaistUnit").textContent = met?"cm":"in";
   document.querySelectorAll("#pfAct .chip").forEach(c=>c.classList.toggle("sel", c.dataset.k===p.activityKey));
   paintMaintNote();
@@ -3198,7 +3295,12 @@ function infoContent(k){
     `<div class="irow">${MS_EV||"Log weigh-ins and set your calorie goal and this explains the suggested milestone."}</div>`};
   if(k==="bmi") return {t:"BMI", b:
     `<div class="irow">${BMI_CTX||"Add your height and weight to see your BMI analysis."}</div>
-     <div class="irow"><b>Healthy range</b> uses WHO BMI 18.5–24.9 for your height. BMI is a screening tool, not a diagnosis — it can't separate muscle from fat.</div>`};
+     <div class="irow"><b>How it's worked out:</b> weight in kg ÷ height in m², with exact conversions (1 lb = 0.45359237 kg, 1 in = 2.54 cm). It uses your 7-day average weight, the same one your calorie goal uses, so one morning's water swing doesn't move it. The category is read from the rounded number you see.</div>
+     <div class="irow"><b>Adults (20+):</b> under 18.5 underweight · 18.5–24.9 healthy · 25–29.9 overweight · 30+ obesity (classes 1/2/3 at 30, 35, 40), WHO and CDC. <b>Lower cut-offs</b> (Goals › Your stats): NICE NG246 sets overweight from 23 and obesity from 27.5 for South Asian, Chinese, other Asian, Middle Eastern, Black African and African-Caribbean family backgrounds.</div>
+     <div class="irow"><b>Under 20:</b> CDC BMI-for-age percentiles for your age and sex (CDC 2000 growth-chart data): under the 5th underweight, 5th to under 85th healthy, 85th to under 95th overweight, 95th and up obesity.</div>
+     <div class="irow"><b>65 and over:</b> in a meta-analysis of 32 studies (Winter et al., 2014), mortality rose below BMI 23, and BMI 25–29.9 wasn't linked with higher risk.</div>
+     <div class="irow"><b>What BMI can't see:</b> muscle vs fat. The AMA (2023) calls BMI alone an imperfect measure for one person. Add your waist and the card shows waist-to-height (NICE: 0.4–0.49 healthy, 0.5–0.59 increased risk, 0.6+ further increased; "keep your waist under half your height"), body fat estimated as relative fat mass (Woolcott & Bergman 2018: 64 − 20 × height ÷ waist, +12 for women, which tracked DXA scans better than BMI), lean mass and FFMI (Kouri 1995). A body-fat % you enter yourself always wins over the estimate.</div>
+     <div class="irow"><b>Protein above BMI 30:</b> grams per kg of total weight overshoot when much of it is fat, so your protein target uses your weight at BMI 30 instead, unless your waist is under half your height.</div>`};
   if(k==="calcheck") return {t:"How this checks your target", b:
     `<div class="irow">Needs <b>4+ weigh-ins spanning 2+ weeks</b>. It splits the span into halves by date and compares the average weight of each half — that gives your real %/week against the target band (0.25–0.5%/week for lean gains).</div>
      <div class="irow">If you're clearly off-target and it's been 3+ weeks since the last tune, Fuel can nudge maintenance ±150 kcal — at most once every 2 weeks, and only with your tap.</div>`};
@@ -3937,7 +4039,7 @@ function paintWater(){
   const hv = document.getElementById("waterHeadVal");
   if(hv) hv.textContent = "Auto";
   const av = document.getElementById("waterAutoVal");
-  if(av) av.textContent = w.unset ? "Auto · add your stats" : "Auto · " + (w.target*8) + " oz (" + w.target + " glasses)";
+  if(av) av.textContent = w.unset ? "Auto · add your stats" : "Auto · " + waterFmt(w.target*8) + " (" + w.target + " glasses)";
 }
 /* Macro split steppers (2026.10.14-i): % of the goal, GymGeek-style. The
    percentages shown are always derived from the stored grams, so the tiles,
@@ -4012,8 +4114,8 @@ function updateMacroSplit(){
   const diff = Math.round(sum-tot);
   let st = "Macros total " + Math.round(sum).toLocaleString() + " kcal";
   if(Math.abs(diff) > 5) st += " · " + Math.abs(diff).toLocaleString() + (diff>0 ? " over" : " under") + " the goal"; /* grams round, so a few kcal either way is the same goal */
-  const kg2 = goalWeight().lb/2.20462; /* 2026.11.30-d: the same weight the protein target is set from (7-day weigh-in average), so this reads 2.2 g/kg when it is */
-  if(kg2>0 && p>0) st += " · protein " + (p/kg2).toFixed(1) + " g/kg";
+  const pref = proteinRefWeight(), kg2 = pref.lb*KG_PER_LB; /* the weight the protein target is set from */
+  if(kg2>0 && p>0) st += " · protein " + (p/kg2).toFixed(1) + " g/kg" + (pref.capped ? " of your weight at BMI 30 ("+wDisp(pref.lb).toFixed(0)+" "+wUnit()+")" : "");
   an.textContent = st;
   paintGoalChecks();
 }
@@ -4028,7 +4130,7 @@ function updateMacroSplit(){
 function goalChecks(){
   const g = S.goals, tot = goalTotal(), out = [];
   if(!(tot>0)) return out;
-  const ph = goalPhase(), label = PHASE_LABEL[ph], kg = goalWeight().lb/2.20462;
+  const ph = goalPhase(), label = PHASE_LABEL[ph], kg = proteinRefWeight().lb*KG_PER_LB; /* BMI-30 cap (2026.12.01-h) */
   const p = +g.protein||0, c = +g.carbs||0, f = +g.fat||0, sum = p*4 + c*4 + f*9;
   if((g.mode==="bulk" || g.mode==="lean") && !(+g.surplus>0))
     out.push({lvl:"warn", t:"Your goal says "+label.toLowerCase()+" but there's no calorie surplus, so the plan holds your weight. Pick a gain rate on this page."});
@@ -4073,6 +4175,11 @@ document.querySelectorAll("#pfUnits .chip").forEach(c=>c.onclick=()=>{
   commitGoalsInputs();
   S.goals.profile.units = c.dataset.u;
   save(); renderGoalsProfile();
+});
+document.querySelectorAll("#pfBmiScale .chip").forEach(c=>c.onclick=()=>{
+  commitGoalsInputs();
+  S.goals.profile.bmiScale = c.dataset.b==="lower" ? "lower" : "";
+  save(); renderGoalsProfile(); renderProgress(); /* display only: the calorie goal doesn't use BMI cut-offs */
 });
 document.querySelectorAll("#pfSex .chip").forEach(c=>c.onclick=()=>{
   commitGoalsInputs();
@@ -4675,8 +4782,7 @@ function renderProfile(){
   const curW = curBodyWeight();
   const wLb = curW > 0 ? curW : (lw ? lw.w : (p.weightLb || 0));
   const wu = wUnit();
-  const bmi = (wLb>0 && hIn>0) ? (wLb/(hIn*hIn)*703) : 0;
-  const whtr = (p.waistIn>0 && hIn>0) ? (p.waistIn/hIn) : 0;
+  const bsP = bodyStats(), bmi = bsP.ok ? bsP.bmiR : 0; /* the same BMI as the Progress card (2026.12.01-h) */
 
   const cal = document.getElementById("pfCal");
   if(cal){
@@ -4693,7 +4799,7 @@ function renderProfile(){
     const tile = function(v,l){ return '<div class="pf-met"><b>'+v+'</b><span>'+l+'</span></div>'; };
     mx.innerHTML =
       tile(wLb>0 ? wDisp(wLb).toFixed(1)+" "+wUnit() : "\u2013", "Weight") +
-      tile(bmi>0 ? bmi.toFixed(1) : "\u2013", "BMI") +
+      tile(bmi>0 ? bmi.toFixed(1) : "\u2013", "BMI") + /* same number, same weight as Progress */
       tile(maint>0 ? maint.toLocaleString()+" kcal" : "\u2013", "Maintenance") +
       tile(streak(), "Day streak") +
       tile(ndays, "Days logged") +

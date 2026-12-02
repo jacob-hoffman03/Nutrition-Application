@@ -173,7 +173,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.01-g";
+const APP_VERSION = "2026.12.01-h";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -486,6 +486,139 @@ function profileMissing(){
 }
 function profileReady(){ return profileMissing().length===0; }
 function profileMissingText(){ return profileMissing().map(k=>PROFILE_FIELD_LABEL[k]).join(", "); }
+/* ================= BODY METRICS (2026.12.01-h) =================
+   The research each number follows:
+   - BMI = kg / m², with exact conversions (1 lb = 0.45359237 kg, 1 in = 2.54 cm; the old
+     ×703 shortcut ran 0.01% low). It uses your 7-day average weight, the same weight the
+     calorie goal uses, so one morning's water swing doesn't move it.
+   - Adults 20+: WHO/CDC categories — under 18.5 underweight, 18.5–24.9 healthy,
+     25–29.9 overweight, 30–34.9 / 35–39.9 / 40+ obesity class 1 / 2 / 3. The category
+     is read from the rounded number you see, so the label and the number always agree.
+   - Lower thresholds (your choice in Goals › Your stats): NICE NG246 — for South Asian,
+     Chinese, other Asian, Middle Eastern, Black African or African-Caribbean family
+     backgrounds, risk starts at a lower BMI: overweight 23–27.4, obesity 27.5+
+     (classes 2 and 3 at 32.5 and 37.5).
+   - Ages 10–19: adult cut-offs don't apply. CDC BMI-for-age percentiles, from the CDC 2000
+     LMS reference (cdc.gov/growthcharts/data/zscore/bmiagerev.csv), every 6 months:
+     under 5th underweight, 5th to under 85th healthy, 85th to under 95th overweight,
+     95th+ obesity; severe obesity at 120% of the 95th percentile or BMI 35+.
+   - 65+: Winter et al. 2014 (AJCN, 32 studies, ~198,000 people) — mortality rose below
+     BMI 23, and BMI 25–29.9 wasn't linked with higher risk.
+   - Waist-to-height (NICE NG246, adults with BMI under 35): 0.4–0.49 healthy,
+     0.5–0.59 increased risk, 0.6+ further increased. "Keep your waist to less than
+     half your height."
+   - Body fat: your measured % when you enter one; otherwise, with a waist measurement,
+     relative fat mass (Woolcott & Bergman 2018, NHANES vs DXA): 64 − 20 × height/waist,
+     +12 for women. It tracked DXA scans better than BMI; healthy cut-offs for it are not
+     settled, so it's shown as a number, never a category.
+   - FFMI = lean kg / m², normalized to a 1.8 m man with + 6.3 × (1.8 − height m)
+     (Kouri et al. 1995). Natural lifters in that study topped out near 25.
+   - AMA 2023: BMI alone is an imperfect measure for one person; pair it with waist,
+     body composition or relative fat mass. The BMI card does exactly that. */
+const KG_PER_LB = 0.45359237, M_PER_IN = 0.0254;
+const BMI_STD = [[18.5,"under"],[25,"healthy"],[30,"over"],[35,"ob1"],[40,"ob2"],[Infinity,"ob3"]];
+const BMI_LOWER = [[18.5,"under"],[23,"healthy"],[27.5,"over"],[32.5,"ob1"],[37.5,"ob2"],[Infinity,"ob3"]];
+const BMI_CAT_LABEL = {under:"Underweight", healthy:"Healthy", over:"Overweight", ob1:"Obesity class 1", ob2:"Obesity class 2", ob3:"Obesity class 3", sev:"Severe obesity", ob:"Obesity"};
+/* CDC 2000 BMI-for-age LMS, [age in months, L, M, S], 10 to 20 years */
+const CDC_BMI_LMS = {
+  m: [[120.5,-2.765648008,16.64613844,0.120112464],[126.5,-2.673903164,16.91512487,0.123664186],[132.5,-2.590560148,17.20088732,0.126734613],
+      [138.5,-2.515320235,17.50138161,0.129309001],[144.5,-2.447426113,17.81463359,0.131389042],[150.5,-2.385858029,18.1387275,0.132990575],
+      [156.5,-2.3294571,18.47179706,0.13414147],[162.5,-2.277017201,18.81201584,0.134879611],[168.5,-2.227362173,19.15758672,0.135251083],
+      [174.5,-2.179425674,19.50672885,0.135308594],[180.5,-2.132344989,19.85766121,0.135110159],[186.5,-2.085574403,20.20858236,0.134718085],
+      [192.5,-2.039015385,20.5576474,0.134198323],[198.5,-1.993150137,20.90294449,0.1336202],[204.5,-1.949134561,21.24247982,0.13305669],
+      [210.5,-1.908831065,21.57417053,0.132584784],[216.5,-1.874670324,21.8958685,0.132286382],[222.5,-1.849323204,22.20541249,0.132248993],
+      [228.5,-1.835138046,22.50071778,0.132566359],[234.5,-1.833400825,22.7798953,0.133338999],[240,-1.84233016,23.02029424,0.134539365]],
+  f: [[120.5,-2.171295888,16.86231366,0.137057004],[126.5,-2.100749266,17.16096656,0.140753927],[132.5,-2.045235058,17.46906585,0.143868341],
+      [138.5,-2.003802134,17.78355575,0.146399239],[144.5,-1.975521156,18.10148804,0.148361495],[150.5,-1.959520079,18.42002284,0.149783482],
+      [156.5,-1.954977947,18.73643338,0.150705138],[162.5,-1.9610997,19.04811118,0.151176355],[168.5,-1.977073595,19.35257209,0.151255713],
+      [174.5,-2.002014224,19.64746266,0.151009595],[180.5,-2.034893091,19.9305662,0.150511645],[186.5,-2.074459502,20.19980767,0.14984254],
+      [192.5,-2.119156972,20.45325617,0.14909006],[198.5,-2.167044578,20.6891237,0.148349348],[204.5,-2.215737645,20.90575839,0.147723315],
+      [210.5,-2.26238209,21.10163241,0.147323144],[216.5,-2.303687802,21.27532239,0.14726877],[222.5,-2.336038473,21.42548351,0.147689289],
+      [228.5,-2.355677743,21.55082155,0.148723546],[234.5,-2.358980464,21.65006126,0.150520734],[240,-2.34495843,21.71699934,0.152974718]]
+};
+const Z_P5 = -1.6448536, Z_P85 = 1.0364334, Z_P95 = 1.6448536;
+function sexKey(p){ const s = (p||{}).sex; return s==="m"||s==="male" ? "m" : s==="f"||s==="female" ? "f" : ""; }
+/* age in months: your age when you last entered it (taken as mid-year) plus the time since */
+function effAgeMonths(p){
+  p = p || (S.goals||{}).profile || {};
+  const a = +p.age || 0; if(!a) return 0;
+  const since = p.ageAsOf ? Math.max(0, (new Date(todayStr()+"T12:00:00") - new Date(p.ageAsOf+"T12:00:00")) / (30.436875*864e5)) : 0;
+  return a*12 + 6 + since;
+}
+function lmsAt(sex, months){
+  const rows = CDC_BMI_LMS[sex]; if(!rows) return null;
+  const m = Math.max(rows[0][0], Math.min(rows[rows.length-1][0], months));
+  for(let i=0;i<rows.length-1;i++){
+    const a = rows[i], b = rows[i+1];
+    if(m>=a[0] && m<=b[0]){ const t = (m-a[0])/(b[0]-a[0]); return {L:a[1]+(b[1]-a[1])*t, M:a[2]+(b[2]-a[2])*t, S:a[3]+(b[3]-a[3])*t}; }
+  }
+  const r = rows[rows.length-1]; return {L:r[1], M:r[2], S:r[3]};
+}
+/* standard normal CDF (Abramowitz & Stegun 7.1.26, error < 1.5e-7) */
+function normCdf(z){
+  const x = Math.abs(z)/Math.SQRT2, t = 1/(1+0.3275911*x);
+  const y = 1 - (((((1.061405429*t - 1.453152027)*t) + 1.421413741)*t - 0.284496736)*t + 0.254829592)*t*Math.exp(-x*x);
+  return z>=0 ? (1+y)/2 : (1-y)/2;
+}
+function bmiZ(bmi, lms){ return Math.abs(lms.L)>1e-9 ? (Math.pow(bmi/lms.M, lms.L)-1)/(lms.L*lms.S) : Math.log(bmi/lms.M)/lms.S; }
+function bmiAtZ(z, lms){ return Math.abs(lms.L)>1e-9 ? lms.M*Math.pow(1+lms.L*lms.S*z, 1/lms.L) : lms.M*Math.exp(lms.S*z); }
+function bmiValue(wLb, hIn){ const hM = hIn*M_PER_IN; return wLb>0 && hM>0 ? (wLb*KG_PER_LB)/(hM*hM) : 0; }
+function lbAtBmi(bmi, hIn){ const hM = hIn*M_PER_IN; return bmi*hM*hM/KG_PER_LB; }
+/* Everything the BMI card shows, from your profile and weigh-ins.
+   w = {lb, src, n} is the weight to use (goalWeight() in the app). */
+function bodyStatsFrom(p, w){
+  p = p || {}; w = w || {};
+  const hIn = +p.heightIn||0, wLb = +w.lb||0;
+  if(!(hIn>0) || !(wLb>0)) return {ok:false, needH:!(hIn>0), needW:!(wLb>0)};
+  const hM = hIn*M_PER_IN, wKg = wLb*KG_PER_LB, bmi = wKg/(hM*hM), bmiR = Math.round(bmi*10)/10;
+  const age = effAge(p), sex = sexKey(p), lower = p.bmiScale==="lower";
+  const out = {ok:true, hIn, hM, wLb, wKg, bmi, bmiR, age, sex, lower, wSrc:w.src||"", wN:w.n||0};
+  if(age>=10 && age<20){
+    /* children and teens: BMI-for-age percentile (CDC) — needs sex */
+    out.mode = "teen";
+    if(!sex){ out.cat = ""; out.needSex = true; }
+    else {
+      const months = effAgeMonths(p), lms = lmsAt(sex, months), z = bmiZ(bmiR, lms), pct = normCdf(z)*100;
+      const b5 = bmiAtZ(Z_P5, lms), b85 = bmiAtZ(Z_P85, lms), b95 = bmiAtZ(Z_P95, lms);
+      out.months = months; out.z = z; out.pct = pct; out.b5 = b5; out.b85 = b85; out.b95 = b95;
+      out.cat = bmiR >= 1.2*b95 || bmiR >= 35 ? "sev" : pct>=95 ? "ob" : pct>=85 ? "over" : pct>=5 ? "healthy" : "under";
+      out.rangeLb = [lbAtBmi(b5, hIn), lbAtBmi(b85, hIn)];
+    }
+  } else {
+    out.mode = age>=65 ? "older" : "adult";
+    const cuts = lower ? BMI_LOWER : BMI_STD;
+    out.cat = cuts.find(c=>bmiR < c[0])[1];
+    out.rangeLb = [lbAtBmi(18.5, hIn), lbAtBmi(lower ? 22.9 : 24.9, hIn)];
+  }
+  out.label = out.cat ? BMI_CAT_LABEL[out.cat] : "";
+  /* waist-to-height (NICE NG246): adults */
+  const waist = +p.waistIn||0;
+  if(waist>0 && !(age>0 && age<18)){
+    const r = waist/hIn;
+    out.whtr = r;
+    out.whtrZone = r<0.4 ? "low" : r<0.5 ? "healthy" : r<0.6 ? "increased" : "high";
+    out.whtrApplies = bmi < 35; /* NICE: waist-to-height alongside BMI under 35 */
+  }
+  /* body fat: measured beats estimated; relative fat mass needs waist + sex, ages 15+ */
+  if(+p.bodyFat>0 && +p.bodyFat<70){ out.bf = +p.bodyFat; out.bfSrc = "measured"; }
+  else if(waist>0 && sex && !(age>0 && age<15)){
+    const rfm = 64 - 20*(hIn/waist) + (sex==="f" ? 12 : 0);
+    if(rfm>=3 && rfm<=70){ out.bf = Math.round(rfm*10)/10; out.bfSrc = "rfm"; }
+  }
+  if(out.bf>0){
+    out.leanKg = wKg*(1-out.bf/100); out.fatKg = wKg - out.leanKg;
+    out.ffmi = out.leanKg/(hM*hM); out.ffmiN = out.ffmi + 6.3*(1.8-hM);
+  }
+  return out;
+}
+/* height as people say it: 5′10.5″ or 178.1 cm (never 5′12″) */
+function fmtHeight(hIn, metric){
+  if(!(hIn>0)) return "";
+  if(metric) return (Math.round(hIn*2.54*10)/10)+" cm";
+  let ft = Math.floor(hIn/12), inch = Math.round((hIn-ft*12)*10)/10;
+  if(inch>=12){ ft += 1; inch = Math.round((inch-12)*10)/10; }
+  return ft+"′"+inch+"″";
+}
 /* migrate: an age saved before ageAsOf existed was last confirmed at the last profile save */
 if(S.goals && S.goals.profile && S.goals.profile.age>0 && !S.goals.profile.ageAsOf)
   S.goals.profile.ageAsOf = S.goals.profile.updatedAt || todayStr();
@@ -1184,16 +1317,16 @@ function renderDiary(){
 
   const wtOz = waterTarget(viewDate())*8; /* target in oz; 0 = unset, logging still works */
   const oz = Math.round((d.waterOz||0)*10)/10;
-  $("waterLabel").textContent = wtOz>0 ? oz+" / "+wtOz+" oz" : oz+" oz";
+  $("waterLabel").textContent = wtOz>0 ? waterNum(oz).toLocaleString()+" / "+waterFmt(wtOz) : waterFmt(oz); /* mL for metric (2026.12.01-h) */
   $("waterFill").style.width = (wtOz>0 ? Math.min(oz/wtOz,1)*100 : 0)+"%";
   const br = $("bottleRow"); br.innerHTML = "";
   (S.bottles||[]).forEach(b=>{
     const btn = document.createElement("button");
     btn.className = "bottle";
     btn.innerHTML = b.img
-      ? '<img src="'+b.img+'" alt=""><span>'+esc(b.name)+" · "+b.oz+' oz</span>'
-      : "<b>+"+b.oz+" oz</b><span>"+esc(b.name)+"</span>";
-    btn.title = b.name+" — "+b.oz+" oz";
+      ? '<img src="'+b.img+'" alt=""><span>'+esc(b.name)+" · "+waterFmt(b.oz)+'</span>'
+      : "<b>+"+waterFmt(b.oz)+"</b><span>"+esc(b.name)+"</span>";
+    btn.title = b.name+" — "+waterFmt(b.oz);
     btn.onclick = ()=>{ const dd=day(); dd.waterOz=Math.round(((dd.waterOz||0)+b.oz)*10)/10; (dd.waterHist=dd.waterHist||[]).push(b.oz); save(); renderDiary(); };
     br.appendChild(btn);
   });
@@ -1559,6 +1692,14 @@ document.getElementById("closeDayBtn").onclick = ()=>{ if(viewDate()===todayStr(
    in fluid oz (d.waterOz); the target stays in glasses internally and is shown
    as oz (×8) so bottles and target speak the same unit. */
 const OZ_PER_ML = 0.033814;
+/* Water in your units (2026.12.01-h): stored in US fluid ounces (1 fl oz = 29.5735 mL);
+   metric users see and type mL, rounded to the nearest 10 mL. */
+const ML_PER_FLOZ = 29.5735;
+function waterMet(){ return ((S.goals||{}).profile||{}).units==="met"; }
+function waterUnit(){ return waterMet() ? "mL" : "oz"; }
+function waterNum(oz){ oz = +oz||0; return waterMet() ? Math.round(oz*ML_PER_FLOZ/10)*10 : Math.round(oz*10)/10; }
+function waterFmt(oz){ return waterNum(oz).toLocaleString()+" "+waterUnit(); }
+function waterToOz(v){ v = +v||0; return waterMet() ? v/ML_PER_FLOZ : v; }
 /* Shared photo downscale: file -> small JPEG dataURL (keeps localStorage small) */
 function downscalePhoto(file, max, cb){
   const url = URL.createObjectURL(file);
@@ -1578,22 +1719,22 @@ const CAM_SVG = '<svg viewBox="0 0 24 24" fill="none" style="stroke:var(--acc)" 
 function openBottleSheet(){
   const body = document.getElementById("bottleBody");
   const list = (S.bottles||[]).map(b=>
-    `<div class="botrow">${b.img?`<img class="bthumb" src="${b.img}" alt="">`:`<span class="bthumb"></span>`}<span class="bnm"><b>${esc(b.name)}</b><span>${b.oz} oz · ${Math.round(b.oz/OZ_PER_ML)} mL</span></span><button class="bphoto${b.img?" hasimg":""}" data-id="${b.id}" aria-label="Set bottle photo">${CAM_SVG}</button><button class="botdel" data-id="${b.id}" aria-label="Delete bottle">×</button></div>`
+    `<div class="botrow">${b.img?`<img class="bthumb" src="${b.img}" alt="">`:`<span class="bthumb"></span>`}<span class="bnm"><b>${esc(b.name)}</b><span>${waterMet() ? Math.round(b.oz/OZ_PER_ML)+" mL · "+b.oz+" oz" : b.oz+" oz · "+Math.round(b.oz/OZ_PER_ML)+" mL"}</span></span><button class="bphoto${b.img?" hasimg":""}" data-id="${b.id}" aria-label="Set bottle photo">${CAM_SVG}</button><button class="botdel" data-id="${b.id}" aria-label="Delete bottle">×</button></div>`
   ).join("");
   let bPhoto = "";
   body.innerHTML =
     `<div class="fhead"><span class="flabel">Quick add</span></div>
-     <div class="botform"><input id="qOz" type="number" inputmode="decimal" placeholder="oz" style="width:90px"><button class="chip" id="qAdd">Log</button></div>
+     <div class="botform"><input id="qOz" type="number" inputmode="decimal" placeholder="${waterUnit()}" style="width:90px"><button class="chip" id="qAdd">Log</button></div>
      <div class="fhead" style="margin-top:14px"><span class="flabel">My bottles</span></div>
      ${list||'<div class="rangenote">No bottles yet.</div>'}
      <div class="fhead" style="margin-top:14px"><span class="flabel">Add a bottle</span></div>
      <div class="botform"><button class="bphoto" id="bPhotoBtn" aria-label="Add bottle photo" style="width:44px;height:44px">${CAM_SVG}</button><img class="bimgprev" id="bImgPrev" style="display:none" alt=""><input type="file" id="bPhotoFile" accept="image/*" style="display:none"><input id="bName" placeholder="Name (e.g. Gym bottle)" style="flex:1;min-width:120px"><input id="bSize" type="number" inputmode="decimal" placeholder="Size" style="width:80px">
-     <span class="unitseg" id="bUnit"><button data-u="oz" class="sel">oz</button><button data-u="ml">mL</button></span>
+     <span class="unitseg" id="bUnit"><button data-u="oz"${waterMet() ? "" : ' class="sel"'}>oz</button><button data-u="ml"${waterMet() ? ' class="sel"' : ""}>mL</button></span>
      <button class="chip" id="bAdd">Add</button></div>`;
-  let unit = "oz";
+  let unit = waterMet() ? "ml" : "oz";
   body.querySelectorAll("#bUnit button").forEach(x=>x.onclick=()=>{ unit=x.dataset.u; body.querySelectorAll("#bUnit button").forEach(y=>y.classList.toggle("sel",y===x)); });
   body.querySelector("#qAdd").onclick = ()=>{
-    const v = parseFloat(body.querySelector("#qOz").value);
+    const v = Math.round(waterToOz(parseFloat(body.querySelector("#qOz").value))*10)/10; /* mL for metric users */
     if(!(v>0)) return;
     const dd = day(); dd.waterOz=Math.round(((dd.waterOz||0)+v)*10)/10; (dd.waterHist=dd.waterHist||[]).push(v);
     save(); renderDiary(); closeBottleSheet();
