@@ -2313,3 +2313,76 @@ body{letter-spacing:-.005em;}
 .ginfo{font-family:var(--font-ui); font-style:normal; font-weight:600;}
 /* Poppins draws ‹ › as small guillemets; lone arrow buttons keep the system glyph */
 .tbtn, .wknav, .chev2, .gchev, .pfh-chev, .pfhero-chev, .lbnav, .skcalnav, .wtd-back{font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;}
+
+/* ============ SUPPLEMENTS DUE ROW + TRAINING SHEET (2026.12.02-o) ============ */
+/* Due / Later: a label, then one row of chips that swipes sideways (they used to wrap
+   under the label in purple outlined pills) */
+.supnext{display:block; padding:8px 0 4px; margin-top:0; border-top:none;}
+.sn-row{display:flex; align-items:center; gap:8px; min-width:0;}
+.sn-row + .sn-row{margin-top:6px;}
+.sn-l{flex:none; width:40px; font-size:10.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin:0;}
+.sn-scroll{display:flex; gap:6px; flex:1; min-width:0; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; margin-right:-16px; padding-right:16px;}
+.sn-scroll::-webkit-scrollbar{display:none;}
+.sn-chip{flex:none; display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 11px 0 8px; border:1px solid var(--line-2); background:var(--card); color:var(--ink); border-radius:var(--r-ctl); font-size:12.5px; font-weight:600; white-space:nowrap; cursor:pointer;}
+.sn-chip i{font-style:normal; display:inline-flex; align-items:center; justify-content:center; width:18px; height:18px; border-radius:4px; background:var(--acc); color:#fff; font-size:14px; font-weight:700; line-height:1;}
+.sn-chip:active{transform:scale(.96);}
+.sn-later{flex:none; height:26px; display:inline-flex; align-items:center; padding:0 9px; font-size:12px; color:var(--muted); background:var(--fill); border-radius:var(--r-ctl); white-space:nowrap;}
+.sn-done{font-size:12.5px; color:var(--muted); font-weight:600;}
+
+/* Training sheet: three score squares are the tabs */
+.wotiles{gap:8px; margin:2px 0 12px;}
+.wotile{position:relative; border:1.5px solid transparent; font-family:inherit; cursor:pointer; padding:10px 6px 9px; background:var(--fill); color:var(--ink); transition:background .15s, border-color .15s;}
+.wotile.on{background:var(--card); border-color:var(--ink); box-shadow:var(--sh-1);}
+.wotile.on::after{content:""; position:absolute; bottom:-1.5px; left:50%; width:18px; height:3px; margin-left:-9px; border-radius:3px 3px 0 0; background:var(--acc);}
+.wotile span{font-size:11px; letter-spacing:.06em; text-transform:uppercase;}
+.wotile small{font-size:10.5px;}
+.wopane{display:none;}
+.wopanes[data-tab="growth"] [data-pane="growth"], .wopanes[data-tab="recovery"] [data-pane="recovery"], .wopanes[data-tab="adherence"] [data-pane="adherence"]{display:block; animation:fade .18s ease;}
+.wocap{margin:0 0 10px; font-size:13px; line-height:1.45; color:var(--muted);}
+.wocap b{color:var(--ink); font-weight:600;}
+.woempty{font-size:13px; color:var(--muted); background:var(--fill); border-radius:var(--r-in); padding:14px; text-align:center; margin-bottom:10px;}
+/* the points behind a score, two squares a row */
+.wosqs{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:0 0 10px;}
+.wosq{background:var(--card); border:1px solid var(--line); border-radius:var(--r-in); padding:10px 11px 10px; display:flex; flex-direction:column; gap:3px; min-width:0; cursor:default;}
+.wosq > span{font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted);}
+.wosq > b{font-size:20px; font-weight:700; line-height:1.15; color:var(--ink); font-variant-numeric:tabular-nums;}
+.wosq > b small{font-size:12px; font-weight:600; color:var(--muted); margin-left:1px;}
+.wosq > b.hi{color:#0f7a54;} .wosq > b.mid{color:#9a6200;} .wosq > b.lo{color:#c0303c;}
+.wosq.wonone > b{font-size:14px; color:var(--muted); padding:3px 0 2px;}
+.sqbar{display:block; height:4px; border-radius:2px; background:var(--fill-2); overflow:hidden; margin:2px 0 3px;}
+.sqbar u{display:block; height:100%; border-radius:2px; background:#14a06f;}
+.sqbar u.mid{background:#e8a013;} .sqbar u.lo{background:#e5484d;}
+.wosq > em{font-style:normal; font-size:11.5px; line-height:1.35; color:var(--muted); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; cursor:pointer;}
+.wosq.full > em{-webkit-line-clamp:unset; display:block;}
+/* folds: muscles, food around workouts */
+.wofold{border-top:1px solid var(--line); margin:0;}
+.wofold:last-of-type{border-bottom:1px solid var(--line);}
+.wofold > summary{list-style:none; display:flex; align-items:center; gap:8px; padding:13px 2px; cursor:pointer; font-size:14px; font-weight:600; color:var(--ink);}
+.wofold > summary::-webkit-details-marker{display:none;}
+.wofold > summary em{margin-left:auto; font-style:normal; font-size:12px; font-weight:500; color:var(--muted);}
+.wofold > summary::after{content:"›"; font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif; font-size:20px; line-height:1; color:#a1a1aa; transform:rotate(90deg); transition:transform .18s; margin-left:4px;}
+.wofold > summary > span:only-child{margin-right:auto;}
+.wofold[open] > summary::after{transform:rotate(-90deg);}
+.wofold-b{padding:0 0 12px;}
+.wofold-b .wowhy{margin-top:8px;}
+/* muscles as squares, three a row */
+.womsqs{display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;}
+.womsq{background:var(--fill); border-radius:var(--r-ctl); padding:8px 9px; display:flex; flex-direction:column; gap:2px; min-width:0;}
+.womsq span{font-size:11px; font-weight:600; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.womsq b{font-size:16px; font-weight:700; color:var(--ink); font-variant-numeric:tabular-nums; line-height:1.2;}
+.womsq b.wotime{font-size:11.5px; line-height:1.35; color:#8a5200;}
+.womsq.ok{background:#e9f7f0;} .womsq.ok b{color:#0f7a54;}
+.womsq.sore{background:#fff4e6;}
+.womsq .sqbar{background:rgba(17,17,20,.08);}
+.wopen{font-size:12.5px; color:#b4232f; margin:0 0 10px; line-height:1.4;}
+.wonote2{margin:10px 0 0;}
+.woslp{margin:0 0 12px; padding:10px 11px; border:1px solid var(--line); border-radius:var(--r-in);}
+.woslp > span{font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase;}
+.wostep{border-radius:var(--r-in); margin:2px 0 8px;}
+.wostep span{font-size:13.5px;}
+.woweek{margin-bottom:10px;}
+.woweek span{border-radius:var(--r-ctl);}
+/* the fuel tip is green when that workout was fed before and after, even on a day another one wasn't */
+.wf .wf-tip.wf-tip-ok{color:#0f7a54;}
+.wosq.wogo{cursor:pointer; border-style:dashed; border-color:var(--line-2);}
+.wosq.wogo > em{color:var(--acc-deep);}

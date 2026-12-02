@@ -111,6 +111,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ev(`closeSheet(); renderDiary();`);
   const box = d.querySelector(".supnext");
   ok(!!box && (d.querySelectorAll(".sn-chip").length + d.querySelectorAll(".sn-later").length) >= 1, "the diary shows what's due or coming later: " + (box && box.textContent));
+  ok(!!box && [...box.querySelectorAll(".sn-chip, .sn-later")].every(c => c.parentElement.classList.contains("sn-scroll") && c.closest(".sn-row")), "2026.12.02-o: chips sit in one swipeable row per label (they wrapped under it)");
   const chip = d.querySelector(".sn-chip");
   if(chip){ const nm = chip.dataset.sn; chip.click(); ok(ev(`S.days[todayStr()].meals.supplements.some(e=>e.n===${JSON.stringify(nm)})`), "tapping a due chip logs " + nm); }
   else ok(true, "(nothing due at this hour)");

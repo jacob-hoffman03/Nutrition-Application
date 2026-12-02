@@ -176,12 +176,45 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   $("infoBody").querySelector('[data-wot="-1"]').click();
   ok(ev(`S.goals.woPerWk`) === 3 && /3 workouts a week/.test($("infoBody").textContent), "the weekly target can be set: 4 → 3");
   ok(/Before and after training/.test($("infoBody").textContent) && $("infoBody").querySelector(".wf-line"), "the sheet shows the before/after timeline too");
+  /* 2026.12.02-o: the score squares are tabs; each tab is a grid of squares plus folds */
+  {
+    const ib = $("infoBody"), panes = ib.querySelector(".wopanes");
+    const tabs = [...ib.querySelectorAll(".wotile[data-wotab]")];
+    ok(tabs.length === 3 && tabs.map(t => t.dataset.wotab).join() === "growth,recovery,adherence", "three score squares are the tabs: " + tabs.map(t => t.dataset.wotab).join());
+    ok(panes && panes.dataset.tab === "growth" && ib.querySelector('.wotile.on[data-wotab="growth"]'), "a training day opens on Growth: " + (panes && panes.dataset.tab));
+    const gSq = [...ib.querySelectorAll('[data-pane="growth"] .wosqs > .wosq')].map(x => x.querySelector("span").textContent);
+    ok(gSq.length >= 5 && gSq[0] === "Hard sets" && gSq.indexOf("Protein") >= 0 && gSq.indexOf("Sleep") >= 0, "growth points show as squares with short names: " + gSq.join(", "));
+    ok(/^\d+\/35$/.test(ib.querySelector('[data-pane="growth"] .wosq b').textContent), "each square shows points out of its max: " + ib.querySelector('[data-pane="growth"] .wosq b').textContent);
+    const folds = [...ib.querySelectorAll('[data-pane="growth"] details.wofold > summary')].map(s => s.textContent);
+    ok(folds.some(t => /^Sets per muscle/.test(t)) && folds.some(t => /^Before and after training/.test(t)), "muscles and the food timeline fold away: " + folds.join(" | "));
+    ok(ib.querySelectorAll('[data-pane="growth"] .womsq').length >= 1 && /Chest/.test(ib.querySelector('[data-pane="growth"] .womsqs').textContent), "sets per muscle are squares: " + ib.querySelector('[data-pane="growth"] .womsqs').textContent.slice(0, 40));
+    const tipOk = ib.querySelector(".wf-tip");
+    ok(tipOk && /Fed before and after ✓/.test(tipOk.textContent) && tipOk.classList.contains("wf-tip-ok"), "a fed-before-and-after tip is marked good (it showed red): " + (tipOk && tipOk.className));
+    const scrollBefore = ib.scrollTop;
+    tabs[1].click();
+    ok(panes.dataset.tab === "recovery" && ib.querySelector('.wotile.on[data-wotab="recovery"]') && !ib.querySelector('.wotile.on[data-wotab="growth"]') && ib.scrollTop === scrollBefore, "tapping Recovery switches the tab in place");
+    ok(ib.querySelectorAll('[data-pane="recovery"] .wosq').length >= 2, "recovery points are squares too");
+    tabs[2].click();
+    ok(panes.dataset.tab === "adherence" && /This week/.test(ib.querySelector('[data-pane="adherence"] .wosqs').textContent), "Adherence shows this week as a square");
+    $("infoBody").querySelector('[data-wot="1"]').click();
+    ok(ev(`S.goals.woPerWk`) === 4 && $("infoBody").querySelector(".wopanes").dataset.tab === "adherence", "changing the target keeps you on Adherence");
+    $("infoBody").querySelector('[data-wot="-1"]').click();
+    const sq = $("infoBody").querySelector('[data-pane="growth"] .wosq');
+    sq.click();
+    ok(sq.classList.contains("full"), "tapping a square shows its whole line");
+    const goSleep = $("infoBody").querySelector('[data-pane="growth"] .wosq[data-go="recovery"]');
+    if(goSleep){
+      goSleep.click();
+      ok($("infoBody").querySelector(".wopanes").dataset.tab === "recovery", "the Sleep square on Growth takes you to the hours on Recovery");
+    } else ok(true, "(sleep known for that night)");
+  }
   ev(`closeInfoSheet(); dayOffset = -2; renderDiary();`);
   ok(/0 workouts · 63 recovery/.test($("woCard").querySelector(".mkcal").textContent), "on a rest day it shows recovery instead: " + $("woCard").querySelector(".mkcal").textContent);
 
   console.log("sleep you tap in until Apple Health syncs");
   $("woCard").querySelector(".wostrip").click();
-  ok($("infoBody").querySelector(".woslp") && /not imported yet/.test($("infoBody").querySelector(".woslp").textContent), "no Health sleep for that night: the sheet asks for your hours");
+  ok($("infoBody").querySelector(".wopanes").dataset.tab === "recovery", "a rest day opens the sheet on Recovery");
+  ok($("infoBody").querySelector('[data-pane="recovery"] .woslp') && /not imported yet/.test($("infoBody").querySelector(".woslp").textContent), "no Health sleep for that night: the Recovery tab asks for your hours");
   $("infoBody").querySelector('[data-wslp="6"]').click();
   ok(ev(`S.days[addDays(todayStr(),-2)].sleepH`) === 6 && $("infoBody").querySelector('[data-wslp="6"].sel'), "tapping 6 h saves it");
   const rs = ev(`woRecovery(addDays(todayStr(),-2))`);

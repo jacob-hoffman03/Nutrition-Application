@@ -183,9 +183,10 @@ function suppDueHtml(ds){
   const due = p.items.filter(it=>!skip(it) && SUPP_SLOTS.indexOf(it.slot)<=cur).sort((a,b)=>b.prio-a.prio);
   const later = p.items.filter(it=>!skip(it) && SUPP_SLOTS.indexOf(it.slot)>cur);
   if(!due.length && !later.length) return p.items.some(it=>it.taken) ? '<div class="supnext"><span class="sn-done">All of today\'s supplements are in ✓</span></div>' : "";
+  /* 2026.12.02-o: one row each for Due and Later; the chips swipe sideways instead of wrapping */
   return '<div class="supnext">'+
-    (due.length ? '<span class="sn-l">Due</span>'+due.map(it=>'<button class="sn-chip" data-sn="'+esc(it.f.n)+'" title="'+esc(it.rule.short)+'">+ '+esc(it.f.n)+'</button>').join("") : "")+
-    (later.length ? '<span class="sn-l">Later</span>'+later.slice(0,4).map(it=>'<span class="sn-later">'+esc(it.f.n)+' · '+SUPP_SLOT_LABEL[it.slot].toLowerCase()+'</span>').join("") : "")+
+    (due.length ? '<div class="sn-row"><span class="sn-l">Due</span><div class="sn-scroll">'+due.map(it=>'<button class="sn-chip" data-sn="'+esc(it.f.n)+'" title="'+esc(it.rule.short)+'"><i aria-hidden="true">+</i>'+esc(it.f.n)+'</button>').join("")+'</div></div>' : "")+
+    (later.length ? '<div class="sn-row"><span class="sn-l">Later</span><div class="sn-scroll">'+later.slice(0,4).map(it=>'<span class="sn-later">'+esc(it.f.n)+' · '+SUPP_SLOT_LABEL[it.slot].toLowerCase()+'</span>').join("")+'</div></div>' : "")+
   '</div>';
 }
 
