@@ -4,13 +4,15 @@ A private, phone-first nutrition tracker in the style of the RENPHO Health app, 
 
 - Calorie ring + protein/carbs/fat macro bars with daily targets
 - Meal sections (breakfast, lunch, dinner, snacks) with per-meal totals
-- Food search over your own foods: the ones you create, star or have logged (no built-in list)
+- Food search over your own foods: the ones you create, star or have logged. Fuel ships no built-in foods.
 - Serving-size picker when logging
 - Water tracker, body-weight log with trend chart
 - 7-day calorie chart, weekly averages, logging streak
 - Day-by-day history navigation, JSON data export
 - Nutrition helper: tap the middle of the calorie ring and a face pops up with a chat box. It answers from your own data (log, goals, weigh-ins, Apple Health import), logs food by name or with a photo, sets your goal from what you tell it, and says "more data needed" when it doesn't have the data. It only looks up foods you've saved or logged. It runs on the phone (`js/assistant.js`), with no AI service and no download.
-- Meal ideas: Add food shows whole meals for that time of day, put together only from foods you've logged (chicken + rice + soy sauce), at exactly the amounts you log, in each food's units ("4 oz", "1 cup"), with their photos. One idea can be a new combination of your foods. Adjust any food, then add the whole meal in one tap (`js/meals.js`). Nothing is suggested until you've logged your own meals, and Fuel's built-in food list never shows in search.
+- Meal ideas: Add food shows whole meals for that time of day, put together only from your own foods (chicken + rice + soy sauce), in each food's units ("4 oz", "1 cup"), with their photos. Meals you repeat come at exactly the amounts you log; your goal (Bulk, Lean bulk or Maintain) re-ranks them, and the first card is your goal plan's meal for that slot. Adjust any food, then add the whole meal in one tap (`js/meals.js`).
+- Day plan: the Foods page builds the rest of today from the foods you've added, aimed at your goal. Bulk leans on your most calorie-dense foods, Lean bulk on protein per calorie, Maintain on your macro split. Portions are sized to your calories and protein left, and each meal adds in one tap.
+- Goal sorts: Foods page and Add food sort by Bulk (calorie-dense, easy to eat a surplus), Lean (most protein per calorie) or Balanced (closest to your macro split), with the reason under each food.
 - Food photos: a photo you add while logging a food (tap its picture on the food screen) stays with that food everywhere.
 - Nutrition Analysis: calories by meal, macro rings, your calorie split against your goal's, and today's biggest contributors.
 

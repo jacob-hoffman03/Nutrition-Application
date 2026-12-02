@@ -111,7 +111,7 @@ async function main() {
   /* ---- 10. recentFoods ignores empty browsing shells ---- */
   {
     const w = boot({ "fuel.flags.v1": JSON.stringify({ zeroReset: 1, calcNet: 1 }) }); await tick();
-    w.eval(`const old = addDays(todayStr(), -20); const d = S.days[old] || (S.days[old] = emptyDay()); d.meals.breakfast.push({n:"Chobani Plain Non- Fat Greek Yogurt", cal:100, p:17, c:6, f:0});
+    w.eval(`S.customFoods.push({n:"Chobani Plain Non- Fat Greek Yogurt", s:"1 container (150 g)", cal:100, p:17, c:6, f:0, nutrs:[]}); const old = addDays(todayStr(), -20); const d = S.days[old] || (S.days[old] = emptyDay()); d.meals.breakfast.push({n:"Chobani Plain Non- Fat Greek Yogurt", cal:100, p:17, c:6, f:0});
       for(let i=0;i<14;i++){ const k = addDays(todayStr(), -i); if(!S.days[k]) S.days[k] = emptyDay(); } save();`);
     const rec = w.eval("recentFoods().map(f=>f.n)");
     ok(rec.some(n => n.indexOf("Chobani") === 0), "recentFoods: real food survives 14 empty day shells, got " + JSON.stringify(rec.slice(0, 3)));

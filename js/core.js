@@ -1,135 +1,8 @@
 "use strict";
 /* ============ DATA ============ */
-const FOODS = []; /* 2026.11.01-b: the baked-in personal food library was removed — a fresh app ships no foods; the generic VERIFIED_FOODS database below is the only built-in list. */
-/* Fuel Verified Foods v1 — Fuel's own built-in database: no barcode scan, no third-party lookup.
-   Servings are standard label servings or the item weight.
-   n=name s=serving cal/p/c/f b=brand nutrs=[Fiber g, Sodium mg] */
-const VERIFIED_FOODS = [{n:"McDonald's, Big Mac", s:"1 item 7.6 oz (219 g)", cal:563, p:25.8, c:44.0, f:32.9, nutrs:[{n:"Fiber",amt:3.5,u:"g"},{n:"Sodium",amt:1007.4,u:"mg"}]},
-  {n:"McDonald's, Big Mac (Without Big Mac Sauce)", s:"1 item (200 g)", cal:468, p:25.6, c:42.0, f:23.2, nutrs:[{n:"Fiber",amt:3.4,u:"g"},{n:"Sodium",amt:908.0,u:"mg"}]},
-  {n:"McDonald's, Big Breakfast", s:"1 item 9.5 oz (269 g)", cal:767, p:27.4, c:47.1, f:52.2, nutrs:[{n:"Fiber",amt:3.0,u:"g"},{n:"Sodium",amt:1476.8,u:"mg"}]},
-  {n:"McDonald's, Cheeseburger", s:"1 item 4 oz (119 g)", cal:313, p:15.5, c:33.1, f:14.0, nutrs:[{n:"Fiber",amt:1.3,u:"g"},{n:"Sodium",amt:744.9,u:"mg"}]},
-  {n:"Burger King, Whopper, No Cheese", s:"1 item (291 g)", cal:678, p:31.1, c:54.1, f:37.2, nutrs:[{n:"Fiber",amt:5.2,u:"g"},{n:"Sodium",amt:910.8,u:"mg"}]},
-  {n:"Burger King, Whopper, With Cheese", s:"1 item (316 g)", cal:790, p:35.4, c:52.8, f:48.3, nutrs:[{n:"Fiber",amt:3.2,u:"g"},{n:"Sodium",amt:1431.5,u:"mg"}]},
-  {n:"Burger King, Double Whopper, No Cheese", s:"1 item (374 g)", cal:942, p:52.0, c:51.2, f:58.7, nutrs:[{n:"Fiber",amt:5.2,u:"g"},{n:"Sodium",amt:1080.9,u:"mg"}]},
-  {n:"Chick-fil-A, Chicken Sandwich", s:"1 sandwich (187 g)", cal:466, p:30.5, c:39.1, f:20.9, nutrs:[{n:"Fiber",amt:2.6,u:"g"},{n:"Sodium",amt:1408.1,u:"mg"}]},
-  {n:"Chick-fil-A, Chick-N-Strips", s:"1 serving 4 pieces (201 g)", cal:458, p:43.0, c:20.9, f:22.5, nutrs:[{n:"Fiber",amt:1.8,u:"g"},{n:"Sodium",amt:1159.8,u:"mg"}]},
-  {n:"Chick-fil-A, Hash Browns", s:"1 serving (77 g)", cal:232, p:2.3, c:23.5, f:14.2, nutrs:[{n:"Fiber",amt:2.5,u:"g"},{n:"Sodium",amt:349.6,u:"mg"}]},
-  {n:"Wendy's, Crispy Chicken Sandwich", s:"1 sandwich (126 g)", cal:350, p:14.7, c:33.3, f:17.5, nutrs:[{n:"Sodium",amt:713.2,u:"mg"}]},
-  {n:"Taco Bell, Taco Salad", s:"1 item (533 g)", cal:906, p:35.7, c:80.5, f:48.9, nutrs:[{n:"Fiber",amt:16.0,u:"g"},{n:"Sodium",amt:1934.8,u:"mg"}]},
-  {n:"Taco Bell, Nachos", s:"1 serving (80 g)", cal:280, p:3.5, c:27.9, f:17.2, nutrs:[{n:"Fiber",amt:2.6,u:"g"},{n:"Sodium",amt:250.4,u:"mg"}]},
-  {n:"Taco Bell, Soft Taco With Steak", s:"1 item (127 g)", cal:286, p:15.0, c:21.8, f:15.4, nutrs:[{n:"Fiber",amt:2.0,u:"g"},{n:"Sodium",amt:699.8,u:"mg"}]},
-  {n:"Taco Bell, Bean Burrito", s:"1 each burrito (185 g)", cal:387, p:13.6, c:57.7, f:11.2, nutrs:[{n:"Fiber",amt:7.8,u:"g"},{n:"Sodium",amt:1041.5,u:"mg"}]},
-  {n:"Taco Bell, Nachos Supreme", s:"1 serving (222 g)", cal:495, p:13.8, c:47.5, f:27.8, nutrs:[{n:"Fiber",amt:8.2,u:"g"},{n:"Sodium",amt:772.6,u:"mg"}]},
-  {n:"Taco Bell, Original Taco With Beef, Cheese And Lettuce", s:"1 each taco (69 g)", cal:158, p:6.1, c:13.7, f:8.8, nutrs:[{n:"Fiber",amt:2.7,u:"g"},{n:"Sodium",amt:273.9,u:"mg"}]},
-  {n:"Taco Bell, Soft Taco With Beef, Cheese And Lettuce", s:"1 each taco (102 g)", cal:210, p:9.4, c:20.6, f:9.9, nutrs:[{n:"Fiber",amt:3.0,u:"g"},{n:"Sodium",amt:571.2,u:"mg"}]},
-  {n:"Taco Bell, Soft Taco With Chicken, Cheese And Lettuce", s:"1 each taco (98 g)", cal:185, p:13.0, c:19.3, f:6.2, nutrs:[{n:"Fiber",amt:1.2,u:"g"},{n:"Sodium",amt:600.7,u:"mg"}]},
-  {n:"Taco Bell, Burrito Supreme With Beef", s:"1 burrito (241 g)", cal:441, p:16.9, c:56.4, f:16.4, nutrs:[{n:"Fiber",amt:8.9,u:"g"},{n:"Sodium",amt:1086.9,u:"mg"}]},
-  {n:"Taco Bell, Burrito Supreme With Chicken", s:"1 item (248 g)", cal:444, p:24.4, c:50.8, f:15.9, nutrs:[{n:"Fiber",amt:6.0,u:"g"},{n:"Sodium",amt:1398.7,u:"mg"}]},
-  {n:"Taco Bell, Burrito Supreme With Steak", s:"1 item (248 g)", cal:454, p:22.6, c:50.3, f:18.0, nutrs:[{n:"Fiber",amt:6.0,u:"g"},{n:"Sodium",amt:1324.3,u:"mg"}]},
-  {n:"Taco Shells, Baked", s:"1 shell (12.9 g)", cal:61, p:0.8, c:8.2, f:2.8, nutrs:[{n:"Fiber",amt:0.9,u:"g"},{n:"Sodium",amt:41.8,u:"mg"}]},
-  {n:"Seasoning Mix, Dry, Taco, Original", s:"1 tsp (5.7 g)", cal:18, p:0.3, c:3.3, f:0.0, nutrs:[{n:"Fiber",amt:0.8,u:"g"},{n:"Sodium",amt:410.4,u:"mg"}]},
-  {n:"Snacks, Tortilla Chips, Taco-Flavor", s:"1 bag (8 oz) (227 g)", cal:1090, p:17.9, c:143.2, f:54.9, nutrs:[{n:"Fiber",amt:12.0,u:"g"},{n:"Sodium",amt:1786.5,u:"mg"}]},
-  {n:"Taco Shells, Baked, Without Added Salt", s:"1 oz (28.35 g)", cal:133, p:2.0, c:17.7, f:6.4, nutrs:[{n:"Fiber",amt:2.1,u:"g"},{n:"Sodium",amt:4.3,u:"mg"}]},
-  {n:"Fast Foods, Taco With Beef, Cheese And Lettuce, Soft", s:"1 each taco (102 g)", cal:210, p:9.4, c:20.6, f:9.9, nutrs:[{n:"Fiber",amt:3.0,u:"g"},{n:"Sodium",amt:571.2,u:"mg"}]},
-  {n:"Fast Foods, Taco With Chicken, Lettuce And Cheese, Soft", s:"1 each taco (98 g)", cal:185, p:13.0, c:19.3, f:6.2, nutrs:[{n:"Fiber",amt:1.2,u:"g"},{n:"Sodium",amt:600.7,u:"mg"}]},
-  {n:"On The Border, Soft Taco With Ground Beef, Cheese And Lettuce", s:"1 serving varied from 2-3 taco", cal:742, p:42.8, c:62.5, f:35.6, nutrs:[{n:"Fiber",amt:5.8,u:"g"},{n:"Sodium",amt:2093.0,u:"mg"}]},
-  {n:"Fast Foods, Taco With Beef, Cheese And Lettuce, Hard Shell", s:"1 each taco (69 g)", cal:156, p:6.1, c:13.7, f:8.8, nutrs:[{n:"Fiber",amt:2.7,u:"g"},{n:"Sodium",amt:273.9,u:"mg"}]},
-  {n:"Restaurant, Mexican, Soft Taco With Ground Beef, Cheese And Lettuce", s:"1 serving varied from 1 to 3 t", cal:615, p:35.4, c:50.3, f:30.3, nutrs:[{n:"Fiber",amt:4.2,u:"g"},{n:"Sodium",amt:1430.3,u:"mg"}]},
-  {n:"Mission Foods, Mission Flour Tortillas, Soft Taco, 8 Inch", s:"1 serving (51 g)", cal:146, p:4.4, c:25.3, f:3.1, nutrs:[{n:"Sodium",amt:458.0,u:"mg"}]},
-  {n:"Wendy's, Dave's Hot 'N Juicy 1/4 Lb, Single", s:"1 sandwich (215 g)", cal:576, p:29.5, c:38.1, f:34.0, nutrs:[{n:"Fiber",amt:2.4,u:"g"},{n:"Sodium",amt:1016.9,u:"mg"}]},
-  {n:"Wendy's, Classic Single Hamburger, No Cheese", s:"1 item (218 g)", cal:464, p:27.5, c:36.6, f:23.1, nutrs:[{n:"Fiber",amt:2.8,u:"g"},{n:"Sodium",amt:861.1,u:"mg"}]},
-  {n:"Wendy's, Classic Single Hamburger, With Cheese", s:"1 item (236 g)", cal:522, p:35.2, c:33.5, f:27.4, nutrs:[{n:"Fiber",amt:3.3,u:"g"},{n:"Sodium",amt:1123.4,u:"mg"}]},
-  {n:"Kfc, Fried Chicken, Extra Crispy, Breast, Meat And Skin", s:"1 breast, bone and skin remove", cal:324, p:25.7, c:10.2, f:20.1, nutrs:[{n:"Sodium",amt:734.5,u:"mg"}]},
-  {n:"Kfc, Fried Chicken, Original Recipe, Breast, Meat And Skin", s:"1 breast, without skin (152 g)", cal:351, p:33.3, c:9.5, f:19.9, nutrs:[{n:"Sodium",amt:921.1,u:"mg"}]},
-  {n:"Kfc, Fried Chicken, Extra Crispy, Skin And Breading", s:"100 g", cal:464, p:11.0, c:22.5, f:36.6, nutrs:[{n:"Fiber",amt:1.5,u:"g"},{n:"Sodium",amt:828.0,u:"mg"}]},
-  {n:"Kfc, Fried Chicken, Original Recipe, Skin And Breading", s:"100 g", cal:384, p:14.2, c:18.8, f:28.0, nutrs:[{n:"Sodium",amt:1040.0,u:"mg"}]},
-  {n:"Pizza Hut 12\" Pepperoni Pizza, Pan Crust", s:"1 slice (96 g)", cal:286, p:11.5, c:29.3, f:13.6, nutrs:[{n:"Fiber",amt:1.7,u:"g"},{n:"Sodium",amt:664.3,u:"mg"}]},
-  {n:"Pizza Hut 14\" Pepperoni Pizza, Pan Crust", s:"1 slice (113 g)", cal:329, p:13.0, c:35.9, f:14.8, nutrs:[{n:"Fiber",amt:2.3,u:"g"},{n:"Sodium",amt:763.9,u:"mg"}]},
-  {n:"Pizza Hut 12\" Pepperoni Pizza, Hand-Tossed Crust", s:"1 pizza (744 g)", cal:2083, p:96.0, c:235.1, f:84.8, nutrs:[{n:"Fiber",amt:12.6,u:"g"},{n:"Sodium",amt:5959.4,u:"mg"}]},
-  {n:"Domino'S 14\" Pepperoni Pizza, Crunchy Thin Crust", s:"1 slice (79 g)", cal:259, p:11.0, c:20.1, f:15.0, nutrs:[{n:"Fiber",amt:2.1,u:"g"},{n:"Sodium",amt:618.6,u:"mg"}]},
-  {n:"Domino'S 14\" Pepperoni Pizza, Classic Hand-Tossed Crust", s:"1 slice (113 g)", cal:308, p:12.7, c:36.0, f:12.7, nutrs:[{n:"Fiber",amt:2.4,u:"g"},{n:"Sodium",amt:690.4,u:"mg"}]},
-  {n:"Domino'S 14\" Pepperoni Pizza, Ultimate Deep Dish Crust", s:"1 pizza (984 g)", cal:2785, p:113.2, c:313.9, f:119.1, nutrs:[{n:"Fiber",amt:23.6,u:"g"},{n:"Sodium",amt:6819.1,u:"mg"}]},
-  {n:"Chili With Beans, Microwavable Bowls", s:"1 container (422 g)", cal:422, p:24.7, c:46.0, f:15.5, nutrs:[{n:"Fiber",amt:12.2,u:"g"},{n:"Sodium",amt:1624.7,u:"mg"}]},
-  {n:"Rice Bowl With Chicken, Frozen Entree", s:"1 bowl (340 g)", cal:428, p:19.2, c:76.5, f:5.3, nutrs:[{n:"Fiber",amt:2.4,u:"g"},{n:"Sodium",amt:1132.2,u:"mg"}]},
-  {n:"Chicken Spread", s:"1 serving (1 serving) (56 g)", cal:88, p:10.1, c:2.3, f:9.9, nutrs:[{n:"Fiber",amt:0.2,u:"g"},{n:"Sodium",amt:404.3,u:"mg"}]},
-  {n:"Chicken, Meatless", s:"1 cup (168 g)", cal:376, p:39.6, c:6.1, f:21.3, nutrs:[{n:"Fiber",amt:6.0,u:"g"},{n:"Sodium",amt:1191.1,u:"mg"}]},
-  {n:"Popeyes, Biscuit", s:"1 biscuit (60 g)", cal:241, p:3.6, c:24.6, f:14.2, nutrs:[{n:"Fiber",amt:2.3,u:"g"},{n:"Sodium",amt:447.0,u:"mg"}]},
-  {n:"Popeyes, Coleslaw", s:"1 cup (190 g)", cal:306, p:1.9, c:26.8, f:21.3, nutrs:[{n:"Fiber",amt:3.2,u:"g"},{n:"Sodium",amt:414.2,u:"mg"}]},
-  {n:"Popeyes, Fried Chicken, Mild, Skin And Breading", s:"100 g", cal:433, p:14.0, c:21.5, f:32.3, nutrs:[{n:"Fiber",amt:1.0,u:"g"},{n:"Sodium",amt:769.0,u:"mg"}]},
-  {n:"Restaurant, Chinese, Orange Chicken", s:"1 pieces (63 g)", cal:165, p:9.1, c:14.2, f:8.0, nutrs:[{n:"Fiber",amt:0.5,u:"g"},{n:"Sodium",amt:348.4,u:"mg"}]},
-  {n:"Nuts, Coconut Cream, Raw (Liquid Expressed From Grated Meat)", s:"1 tbsp (15 g)", cal:50, p:0.5, c:1.0, f:5.2, nutrs:[{n:"Fiber",amt:0.3,u:"g"},{n:"Sodium",amt:0.6,u:"mg"}]},
-  {n:"Nuts, Coconut Milk, Canned", s:"1 cup (226 g)", cal:445, p:4.6, c:6.4, f:48.1, nutrs:[{n:"Sodium",amt:29.4,u:"mg"}]},
-  {n:"Subway, Turkey Breast Sub", s:"1 inch sub (367 g)", cal:539, p:33.5, c:82.2, f:8.5, nutrs:[{n:"Fiber",amt:4.8,u:"g"},{n:"Sodium",amt:1163.4,u:"mg"}]},
-  {n:"Subway, Subway Club Sub", s:"1 inch sub (413 g)", cal:603, p:44.2, c:84.3, f:10.0, nutrs:[{n:"Fiber",amt:5.8,u:"g"},{n:"Sodium",amt:1437.2,u:"mg"}]},
-  {n:"Subway, Meatball Marinara Sub", s:"1 inch sub (209 g)", cal:458, p:20.4, c:54.3, f:17.7, nutrs:[{n:"Fiber",amt:4.4,u:"g"},{n:"Sodium",amt:913.3,u:"mg"}]},
-  {n:"Subway, Tuna Sub", s:"1 inch sub (237 g)", cal:524, p:29.2, c:37.9, f:28.4, nutrs:[{n:"Fiber",amt:1.7,u:"g"},{n:"Sodium",amt:779.7,u:"mg"}]},
-  {n:"Burger King, Cheeseburger", s:"1 item (133 g)", cal:380, p:19.4, c:31.5, f:19.7, nutrs:[{n:"Fiber",amt:1.3,u:"g"},{n:"Sodium",amt:800.7,u:"mg"}]},
-  {n:"McDonald's, Double Cheeseburger", s:"1 sandwich (155 g)", cal:437, p:24.0, c:29.1, f:25.0, nutrs:[{n:"Fiber",amt:1.2,u:"g"},{n:"Sodium",amt:1035.4,u:"mg"}]},
-  {n:"Applebee'S, Double Crunch Shrimp", s:"1 serving (206 g)", cal:665, p:25.3, c:53.6, f:38.9, nutrs:[{n:"Fiber",amt:5.4,u:"g"},{n:"Sodium",amt:1726.3,u:"mg"}]},
-  {n:"Burger King, Original Chicken Sandwich", s:"1 sandwich (199 g)", cal:569, p:24.1, c:52.1, f:29.3, nutrs:[{n:"Fiber",amt:4.8,u:"g"},{n:"Sodium",amt:1269.6,u:"mg"}]},
-  {n:"Burger King, Vanilla Shake", s:"1 small 12 fl oz (298 g)", cal:501, p:9.5, c:56.6, f:26.0, nutrs:[{n:"Sodium",amt:298.0,u:"mg"}]},
-  {n:"Milk Shakes, Thick Chocolate", s:"1 container (10.6 oz) (300 g)", cal:357, p:9.1, c:63.6, f:8.1, nutrs:[{n:"Fiber",amt:0.9,u:"g"},{n:"Sodium",amt:333.0,u:"mg"}]},
-  {n:"Falafel, Home-Prepared", s:"1 patty (approx 2-1/4\" dia) (1", cal:57, p:2.3, c:5.4, f:3.0, nutrs:[{n:"Sodium",amt:50.0,u:"mg"}]},
-  {n:"Hummus, Commercial", s:"1 tbsp (15 g)", cal:36, p:1.2, c:2.2, f:2.7, nutrs:[{n:"Fiber",amt:0.8,u:"g"},{n:"Sodium",amt:63.9,u:"mg"}]},
-  {n:"Hummus, Home Prepared", s:"1 cup (246 g)", cal:435, p:12.0, c:49.4, f:21.1, nutrs:[{n:"Fiber",amt:9.8,u:"g"},{n:"Sodium",amt:595.3,u:"mg"}]},
-  {n:"McDonald's, Sausage Burrito", s:"1 burrito (109 g)", cal:302, p:12.1, c:25.1, f:17.0, nutrs:[{n:"Fiber",amt:1.3,u:"g"},{n:"Sodium",amt:811.0,u:"mg"}]},
-  {n:"Burrito, Bean And Cheese, Frozen", s:"1 burrito (129 g)", cal:285, p:9.1, c:43.9, f:8.1, nutrs:[{n:"Fiber",amt:4.4,u:"g"},{n:"Sodium",amt:452.8,u:"mg"}]},
-  {n:"Burrito, Beef And Bean, Frozen", s:"1 oz (28.35 g)", cal:68, p:2.1, c:8.7, f:2.7, nutrs:[{n:"Fiber",amt:1.2,u:"g"},{n:"Sodium",amt:166.4,u:"mg"}]},
-  {n:"Quest, Protein Chips, Salt & Vinegar, Salt & Vinegar", s:"1.125 ONZ", cal:120, p:21.0, c:5.0, f:2.0, nutrs:[{n:"Sodium",amt:289.9,u:"mg"}], b:"QUEST"},
-  {n:"Clif Bar, Fruit + Nut Bar, Cashew", s:"100 g", cal:370, p:6.5, c:58.7, f:17.4, nutrs:[{n:"Fiber",amt:6.5,u:"g"},{n:"Sodium",amt:185.0,u:"mg"}], b:"CLIF BAR"},
-  {n:"Clif Bar, Fruit + Nut Bar, Peanut Butter", s:"1 bar", cal:200, p:6.0, c:25.0, f:11.0, nutrs:[{n:"Fiber",amt:4.0,u:"g"},{n:"Sodium",amt:85.0,u:"mg"}], b:"CLIF BAR"},
-  {n:"Clif Bar, Fruit + Nut Bar, Chocolate Almond", s:"1 BAR", cal:190, p:4.0, c:25.0, f:12.0, nutrs:[{n:"Fiber",amt:5.0,u:"g"},{n:"Sodium",amt:105.1,u:"mg"}], b:"CLIF BAR"},
-  {n:"Clif Bar, Fruit + Seed Bar, Cherry + Pumpkin", s:"1 BAR", cal:170, p:4.0, c:32.0, f:4.0, nutrs:[{n:"Fiber",amt:4.0,u:"g"},{n:"Sodium",amt:70.1,u:"mg"}], b:"CLIF BAR"},
-  {n:"Kind, Fruit & Nut Bar", s:"1 BAR", cal:210, p:6.0, c:14.0, f:16.0, nutrs:[{n:"Fiber",amt:3.0,u:"g"},{n:"Sodium",amt:10.0,u:"mg"}], b:"KIND"},
-  {n:"Kind, Fruit & Nut Bar In Yogurt", s:"1 BAR", cal:200, p:5.0, c:19.0, f:13.0, nutrs:[{n:"Fiber",amt:2.5,u:"g"},{n:"Sodium",amt:15.2,u:"mg"}], b:"KIND"},
-  {n:"Kind, Fruit & Nut Delight Bar", s:"1 BAR", cal:200, p:6.0, c:17.0, f:13.0, nutrs:[{n:"Fiber",amt:3.0,u:"g"},{n:"Sodium",amt:10.0,u:"mg"}], b:"KIND"},
-  {n:"Protein Shake", s:"100 g", cal:56, p:5.6, c:3.1, f:2.2, nutrs:[{n:"Fiber",amt:0.3,u:"g"},{n:"Sodium",amt:73.0,u:"mg"}], b:"Ripple Foods"},
-  {n:"Protein Shakes", s:"100 g", cal:64, p:5.1, c:8.1, f:1.7, nutrs:[{n:"Fiber",amt:1.7,u:"g"},{n:"Sodium",amt:78.0,u:"mg"}], b:"KELLOGG'S"},
-  {n:"Fairlife Milk, Ultra- Filtered", s:"240 g", cal:100, p:13.0, c:6.0, f:2.5, nutrs:[{n:"Sodium",amt:120.0,u:"mg"}], b:"fairlife"},
-  {n:"Premier White Morsels", s:"1 Tbsp", cal:80, p:1.0, c:9.0, f:4.0, nutrs:[{n:"Sodium",amt:9.9,u:"mg"}], b:"TOLL HOUSE"},
-  {n:"Whey Protein Nutritional Supplement, Strawberry", s:"1 SCOOP", cal:123, p:23.0, c:5.0, f:1.0, nutrs:[{n:"Sodium",amt:67.9,u:"mg"}], b:"NEW SOLUTIONS NUTRITION"},
-  {n:"Reserveage Nutrition, Grass-Fed Whey Protein", s:"1 SCOOP", cal:110, p:21.0, c:2.0, f:1.5, nutrs:[{n:"Sodium",amt:45.0,u:"mg"}], b:"RESERVEAGE NUTRITION"},
-  {n:"Nature'S Path, Optimum Slim Cereal, Vanilla", s:"1 cup", cal:200, p:9.0, c:40.0, f:2.0, nutrs:[{n:"Fiber",amt:9.0,u:"g"},{n:"Sodium",amt:289.9,u:"mg"}], b:"NATURE'S PATH"},
-  {n:"Chobani Yogurt, Greek, Blended, Coffee", s:"150 g", cal:140, p:11.0, c:18.0, f:2.5, nutrs:[{n:"Sodium",amt:64.9,u:"mg"}], b:"Chobani"},
-  {n:"Chobani Plain Non- Fat Greek Yogurt", s:"180 g", cal:90, p:16.0, c:6.0, f:0.0, nutrs:[{n:"Sodium",amt:65.0,u:"mg"}], b:"Chobani"},
-  {n:"Simply Jif Creamy Peanut Butter", s:"2 Tbsp", cal:200, p:7.0, c:7.0, f:17.0, nutrs:[{n:"Fiber",amt:3.0,u:"g"},{n:"Sodium",amt:65.0,u:"mg"}], b:"Jif"},
-  {n:"Jif To Go Creamy Peanut Butter", s:"1 unit", cal:180, p:7.0, c:8.0, f:15.0, nutrs:[{n:"Fiber",amt:2.0,u:"g"},{n:"Sodium",amt:130.1,u:"mg"}], b:"Jif"},
-  {n:"Nutella With Breadsticks", s:"1 CONTAINER", cal:270, p:4.0, c:34.0, f:14.0, nutrs:[{n:"Fiber",amt:2.0,u:"g"},{n:"Sodium",amt:130.0,u:"mg"}], b:"NUTELLA FERRERO"},
-  {n:"Nutella Crispy Wafer", s:"1 bar (22g)", cal:110, p:2.0, c:14.0, f:6.0, nutrs:[{n:"Fiber",amt:1.0,u:"g"},{n:"Sodium",amt:49.9,u:"mg"}], b:"NUTELLA"},
-  {n:"Quaker Oat Flour", s:"1/4 cup (30g)", cal:110, p:4.0, c:20.0, f:2.0, nutrs:[{n:"Fiber",amt:3.0,u:"g"}], b:"QUAKER"},
-  {n:"Quaker Oats Old Fashioned 42 Oz", s:"1/2 cup dry (40 g)", cal:150, p:5.0, c:27.0, f:3.0, nutrs:[{n:"Fiber",amt:4.0,u:"g"}], b:"Quaker"},
-  {n:"Quaker Old Fashioned Oats 42 Oz", s:"1/2 cup dry (40 g)", cal:150, p:5.0, c:27.0, f:3.0, nutrs:[{n:"Fiber",amt:4.0,u:"g"}], b:"Quaker"},
-  {n:"Cheerios Cereal", s:"3/4 cup (20g) (age 1-3 years)", cal:23, p:1.1, c:4.3, f:0.4, nutrs:[{n:"Fiber",amt:0.5,u:"g"},{n:"Sodium",amt:30.8,u:"mg"}], b:"Cheerios"},
-  {n:"Gruma, Mission, Fajita Flour Tortillas", s:"1 TORTILLA", cal:110, p:3.0, c:18.0, f:2.5, nutrs:[{n:"Fiber",amt:1.0,u:"g"},{n:"Sodium",amt:310.0,u:"mg"}], b:"GRUMA"},
-  {n:"Flour Tortilla, Flour", s:"1 Tortilla", cal:330, p:7.0, c:50.0, f:12.0, nutrs:[{n:"Fiber",amt:2.0,u:"g"},{n:"Sodium",amt:260.0,u:"mg"}], b:"NORTHGATE MARKET"},
-  {n:"Flour Tortillas, Flour", s:"1 tortilla", cal:120, p:4.0, c:21.0, f:2.5, nutrs:[{n:"Fiber",amt:2.0,u:"g"},{n:"Sodium",amt:369.8,u:"mg"}], b:"FIRST STREET"},
-  {n:"Dave'S Killer Bread, White Bread", s:"1 SLICE", cal:110, p:3.0, c:21.0, f:2.0, nutrs:[{n:"Fiber",amt:2.0,u:"g"},{n:"Sodium",amt:190.0,u:"mg"}], b:"DAVE'S KILLER BREAD"},
-  {n:"Dave'S Killer Bread, Organic Spelt Bread", s:"1 SLICE", cal:130, p:4.0, c:24.0, f:2.0, nutrs:[{n:"Fiber",amt:2.0,u:"g"},{n:"Sodium",amt:189.9,u:"mg"}], b:"DAVE'S KILLER BREAD"},
-  {n:"Kraft Mozzarella String Cheese, 12 Ct", s:"28 g", cal:80, p:7.0, c:1.0, f:5.0, nutrs:[{n:"Sodium",amt:180.0,u:"mg"}], b:"Kraft"},
-  {n:"Kraft Mozzarella String Cheese Sticks", s:"28 g", cal:80, p:7.0, c:1.0, f:5.0, nutrs:[{n:"Sodium",amt:180.0,u:"mg"}], b:"Kraft"},
-  {n:"Daisy Cottage Cheese, 2% Milkfat, Low Fat", s:"120 g", cal:90, p:13.0, c:5.0, f:2.0, nutrs:[{n:"Sodium",amt:360.0,u:"mg"}], b:"Daisy"},
-  {n:"Bananas, Raw", s:"1 NLEA serving (126 g)", cal:112, p:1.4, c:28.7, f:0.4, nutrs:[{n:"Fiber",amt:3.3,u:"g"},{n:"Sodium",amt:1.3,u:"mg"}]},
-  {n:"Pepper, Banana, Raw", s:"1 cup (124 g)", cal:33, p:2.1, c:6.6, f:0.6, nutrs:[{n:"Fiber",amt:4.2,u:"g"},{n:"Sodium",amt:16.1,u:"mg"}]},
-  {n:"Chicken Breast, Skinless, Boneless", s:"1 oz (85 g)", cal:128, p:25.9, c:0.0, f:2.7, nutrs:[{n:"Sodium",amt:44.2,u:"mg"}]},
-  {n:"Wendy's, Ultimate Chicken Grill Sandwich", s:"1 item (225 g)", cal:403, p:33.1, c:42.5, f:11.2, nutrs:[{n:"Fiber",amt:2.5,u:"g"},{n:"Sodium",amt:960.8,u:"mg"}]},
-  {n:"Rice, White, Glutinous, Unenriched, Cooked", s:"1 cup (174 g)", cal:169, p:3.5, c:36.7, f:0.3, nutrs:[{n:"Fiber",amt:1.7,u:"g"},{n:"Sodium",amt:8.7,u:"mg"}]},
-  {n:"Rice, White, Medium-Grain, Cooked, Unenriched", s:"1 cup (186 g)", cal:242, p:4.4, c:53.2, f:0.4},
-  {n:"Rice, Brown, Parboiled, Cooked, Uncle Bens", s:"1 cup (155 g)", cal:228, p:4.8, c:48.5, f:1.3, nutrs:[{n:"Fiber",amt:2.6,u:"g"},{n:"Sodium",amt:6.2,u:"mg"}]},
-  {n:"Pork Sausage Rice Links, Brown And Serve, Cooked", s:"1 links 1 NLEA serving (60 g)", cal:244, p:8.2, c:1.4, f:22.6, nutrs:[{n:"Sodium",amt:413.4,u:"mg"}]},
-  {n:"Pasta, Cooked, Enriched, With Added Salt", s:"1 cup rotini (107 g)", cal:168, p:6.2, c:32.7, f:1.0, nutrs:[{n:"Fiber",amt:1.9,u:"g"},{n:"Sodium",amt:140.2,u:"mg"}]},
-  {n:"Pasta, Cooked, Unenriched, With Added Salt", s:"1 cup spaghetti packed (151 g)", cal:237, p:8.8, c:46.2, f:1.4, nutrs:[{n:"Fiber",amt:2.7,u:"g"},{n:"Sodium",amt:197.8,u:"mg"}]},
-  {n:"Sweet Potato, Frozen, Cooked, Baked, With Salt", s:"1 cup, cubes (176 g)", cal:176, p:3.0, c:41.2, f:0.2, nutrs:[{n:"Fiber",amt:3.2,u:"g"},{n:"Sodium",amt:429.4,u:"mg"}]},
-  {n:"Sweet Potato, Cooked, Baked In Skin, Flesh, With Salt", s:"1 cup, mashed (100 g)", cal:90, p:2.0, c:20.7, f:0.1, nutrs:[{n:"Fiber",amt:3.3,u:"g"},{n:"Sodium",amt:246.0,u:"mg"}]},
-  {n:"Avocados, Raw, California", s:"1 fruit, without skin and seed", cal:227, p:2.7, c:11.8, f:20.9, nutrs:[{n:"Fiber",amt:9.2,u:"g"},{n:"Sodium",amt:10.9,u:"mg"}]},
-  {n:"Avocados, Raw, Florida", s:"1 fruit without skin and seeds", cal:365, p:6.8, c:23.8, f:30.7, nutrs:[{n:"Fiber",amt:17.0,u:"g"},{n:"Sodium",amt:6.1,u:"mg"}]},
-  {n:"Egg, Whole, Dried", s:"1 cup, sifted (85 g)", cal:503, p:40.8, c:1.0, f:37.3, nutrs:[{n:"Sodium",amt:404.6,u:"mg"}]},
-  {n:"Egg, Whole, Cooked, Fried", s:"1 large (46 g)", cal:90, p:6.3, c:0.4, f:6.8, nutrs:[{n:"Sodium",amt:95.2,u:"mg"}]},
-  {n:"Fish Oil, Salmon", s:"1 tsp (4.5 g)", cal:41, p:0.0, c:0.0, f:4.5},
-  {n:"Fish, Salmon, Chinook, Raw", s:"1 fillet (198 g)", cal:354, p:39.4, c:0.0, f:20.6, nutrs:[{n:"Sodium",amt:93.1,u:"mg"}]},
-  {n:"Beef, Ground, 80% Lean Meat / 20% Fat, Raw", s:"1 oz (113 g)", cal:287, p:19.4, c:0.0, f:22.6, nutrs:[{n:"Sodium",amt:74.6,u:"mg"}]},
-  {n:"Beef, Ground, 80% Lean Meat / 20% Fat, Loaf, Cooked, Baked", s:"1 oz (85 g)", cal:216, p:21.4, c:0.0, f:13.8, nutrs:[{n:"Sodium",amt:56.9,u:"mg"}]},
-  {n:"Pork, Cured, Bacon, Unprepared", s:"1 package (442 g)", cal:1737, p:60.6, c:0.0, f:164.0, nutrs:[{n:"Sodium",amt:3319.4,u:"mg"}]},
-  {n:"Pork, Cured, Bacon, Cooked, Baked", s:"1 slice cooked (8.1 g)", cal:44, p:2.9, c:0.1, f:3.5, nutrs:[{n:"Sodium",amt:177.4,u:"mg"}]}];
+const FOODS = []; /* 2026.11.01-b: the baked-in personal food library was removed — a fresh app ships no foods. */
+/* 2026.12.01-b: the built-in "Verified" food database is gone too. Every food in Fuel is one you
+   added yourself; logged entries carry their own numbers, so old days keep their totals. */
 
 const MEALS = ["breakfast","lunch","dinner","snacks","supplements"];
 /* Fresh-app defaults (2026.11.01-a): no personal data ships in the code — no name,
@@ -275,7 +148,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.01-a";
+const APP_VERSION = "2026.12.01-b";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -635,9 +508,7 @@ function allFoods(){
   const seen = new Set(defs.map(f => f.n));
   return defs.concat((S.customFoods || []).filter(f => !seen.has(f.n)));
 }
-/* Verified foods: Fuel's own built-in database (served from inside the app —
-   no barcode scan, no third-party lookup). His own custom foods always win on name matches. */
-function findFood(name){ return allFoods().find(f=>f.n===name) || ((S.deletedFoods||[]).includes(name) ? null : VERIFIED_FOODS.find(f=>f.n===name)); }
+function findFood(name){ return allFoods().find(f=>f.n===name) || null; }
 /* Location tag (2026.10.13-a): a food's restaurant/store, shown bold in front of its name.
    Stored as f.loc on the food; entries snapshot it, old entries resolve it by name. */
 function locPrefixHTML(loc){ return loc ? `<span class="locpfx">${esc(loc)}</span> ` : ""; }
@@ -652,7 +523,6 @@ function myFoods(){
   more.forEach(n=>{ if(seen.has(n) || gone.has(n)) return; seen.add(n); const f = findFood(n); if(f) out.push(f); });
   return out;
 }
-function isVerifiedFood(name){ return !isCustom(name) && VERIFIED_FOODS.some(f=>f.n===name); }
 /* Entry photos: logged meals don't carry a second copy of the library photo —
    the food library is the source of truth; display resolves it by entry name. */
 function entryImg(e){ if(e&&e.img) return e.img; return foodPhoto(e&&e.n); }
@@ -735,6 +605,66 @@ function foodBadgeHTML(f){
     +'<i class="fb'+(b.lean?' b-lean':'')+'" title="Lean protein"></i>'
     +'<i class="fb'+(b.fiber?' b-fiber':'')+'" title="High fiber"></i></span>';
 }
+/* ============ GOAL-FIT FOOD SCORES (2026.12.01-b) ============
+   One place that says how well one serving of a food suits a goal. The Foods page
+   sort (Bulk / Lean / Balanced), the add-sheet sort, meal ideas and the day plan all
+   read it, so they agree with each other.
+   - Bulk: you gain when you eat more calories than you burn, so the score is the
+     calories a serving gives you, favoring foods that are easy to eat a lot of.
+     Energy-dense foods (more kcal per gram) lead people to eat more (Rolls, energy
+     density research); protein and fiber are the most filling per calorie (Holt 1995
+     satiety index), so protein-heavy and high-fiber foods count a little less here.
+   - Lean: the most protein per calorie with fat under ~35% of calories (fiber a plus),
+     so a high protein target (1.6-2.2 g/kg, Morton 2018) fits inside a small surplus.
+   - Balanced: how close the food's protein/carb/fat split is to your goal's split
+     (25/45/30 until you set one, inside the IOM ranges). */
+const GOAL_SORTS = {bulk:"Bulk", lean:"Lean", bal:"Balanced"};
+function foodFiber(f){ let g = 0; (f && f.nutrs || []).forEach(x=>{ if(/fiber/i.test(x.n||"")) g += +x.amt||0; }); return g; }
+function foodSplit(f){
+  const pk = (+f.p||0)*4, ck = (+f.c||0)*4, fk = (+f.f||0)*9, sum = pk+ck+fk;
+  return sum>0 ? {p:pk/sum, c:ck/sum, f:fk/sum} : null;
+}
+function foodKcalPerGram(f){
+  const g = typeof servingGrams==="function" ? servingGrams(f && f.s) : null;
+  return g>0 && f.cal>0 ? f.cal/g : null;
+}
+/* your goal's macro split, as shares of calories */
+function goalSplit(){
+  const g = S.goals||{}, pk = (+g.protein||0)*4, ck = (+g.carbs||0)*4, fk = (+g.fat||0)*9, sum = pk+ck+fk;
+  return sum>0 ? {p:pk/sum, c:ck/sum, f:fk/sum} : {p:0.25, c:0.45, f:0.30};
+}
+function goalFoodScore(f, mode){
+  if(!f || f.kind==="supp" || !(+f.cal>0)) return -Infinity;
+  const cal = +f.cal, sp = foodSplit(f) || {p:0, c:0, f:0}, fib = foodFiber(f);
+  if(mode==="bulk"){
+    const ed = foodKcalPerGram(f);
+    return cal*(1 - 0.4*sp.p)*(1 - Math.min(0.3, 0.03*fib)) + (ed!=null ? 25*Math.min(ed, 9) : 0);
+  }
+  if(mode==="lean"){
+    if(!(+f.p>0)) return -1000 - cal/100;
+    return 100*f.p/cal - 20*Math.max(0, sp.f - 0.35) + 0.3*Math.min(fib, 5);
+  }
+  const t = goalSplit();
+  return -100*(Math.abs(sp.p-t.p) + Math.abs(sp.c-t.c) + Math.abs(sp.f-t.f));
+}
+/* the one-line reason shown under a food when the list is sorted for a goal */
+function goalFoodReason(f, mode){
+  if(!f || f.kind==="supp" || !(+f.cal>0)) return "";
+  const sp = foodSplit(f) || {p:0, c:0, f:0}, pc = v => Math.round(v*100);
+  if(mode==="bulk"){ const ed = foodKcalPerGram(f); return (ed!=null ? ed.toFixed(1)+" kcal/g · " : "")+pc(sp.c+sp.f)+"% carbs + fat"; }
+  if(mode==="lean") return (100*(+f.p||0)/f.cal).toFixed(1)+" g protein per 100 kcal";
+  return "P "+pc(sp.p)+"% · C "+pc(sp.c)+"% · F "+pc(sp.f)+"%";
+}
+function sortByGoal(list, mode){ return list.slice().sort((a,b)=>{ const x = goalFoodScore(b, mode), y = goalFoodScore(a, mode); return x===y ? 0 : (x>y ? 1 : -1); }); }
+/* what the profile goal is aiming for: "bulk", "lean" (lean bulk) or "maintain" */
+function goalPhase(){
+  const g = S.goals||{};
+  if(g.mode==="bulk" || g.mode==="lean" || g.mode==="maintain") return g.mode;
+  const s = +g.surplus||0;
+  return s>=350 ? "bulk" : s>0 ? "lean" : "maintain";
+}
+const PHASE_LABEL = {bulk:"Bulk", lean:"Lean bulk", maintain:"Maintain"};
+const PHASE_SORT = {bulk:"bulk", lean:"lean", maintain:"bal"};
 /* ============ FOOD COST (2026.09.22-o) ============
    Foods can carry a store price: pr = whole-package price in $, ps = servings
    per package. Cost per serving = pr/ps, so a $1 jar with 4 servings = $0.25

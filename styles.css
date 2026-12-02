@@ -1678,6 +1678,18 @@ body.ai-open #view-diary{padding-top:calc(env(safe-area-inset-top, 24px) + 34px 
 .mc-ph{font-size:14px; font-weight:800; color:var(--acc); background:var(--acc-soft);}
 .mc-tag{flex:none; font-size:11px; font-weight:800; letter-spacing:.3px; text-transform:uppercase; color:#fff; background:var(--green); border-radius:8px; padding:3px 7px;}
 .mealidea.isnew{border-color:rgba(47,191,113,.45);}
+/* ============ DAY PLAN + GOAL SORTS (2026.12.01-b) ============ */
+.mc-tag.plan{background:var(--acc);}
+.dplan{margin-bottom:12px;}
+.dp-head{display:flex; align-items:center; gap:10px;}
+.dp-hd{flex:1; min-width:0;}
+.dp-title{font-size:16px; font-weight:800;}
+.dp-sub{font-size:12.5px; color:var(--muted); margin-top:2px; line-height:1.4;}
+#dpToggle.sel{background:var(--acc); border-color:var(--acc); color:#fff;}
+.dp-why{font-size:12.5px; color:var(--muted); margin:10px 0 4px; line-height:1.45;}
+.dp-slot{font-size:13px; font-weight:700; color:var(--muted); margin:12px 2px 6px;}
+.dp-meals .mealidea{flex:none; width:100%;}
+.chip.goalsort{font-weight:700;}
 .mc-q{gap:8px;}
 /* Add food detail: the picture is a button that adds or changes the food's photo */
 button.dthumb{border:0; padding:0; position:relative; cursor:pointer; overflow:visible;}

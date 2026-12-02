@@ -55,7 +55,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ok(!on("dGrocTgl") && ev(`isGrocery("Chicken breast")`) === false, "flipping it there saves it on the food");
   $("dGrocRow").click();
   ok(ev(`isGrocery("Chicken breast")`) === true, "and back");
-  ev(`openDetail(VERIFIED_FOODS.find(f=>/Taco Bell, Bean Burrito/.test(f.n)))`);
+  ev(`S.customFoods.push({n:"Taco Bell, Bean Burrito", s:"1 burrito (198 g)", cal:350, p:13, c:55, f:9, nutrs:[]}); openDetail(findFood("Taco Bell, Bean Burrito"))`);
   ok(!on("dGrocTgl"), "a fast-food chain item you log starts off");
   ev(`closeSheet()`);
 

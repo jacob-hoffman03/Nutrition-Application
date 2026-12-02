@@ -34,7 +34,6 @@ function foodThumb(f){ const im = f.img || foodPhoto(f.n); return im ? '<img src
 function sheetRowHtml(f, subExtra){
   const thumb = foodThumb(f);
   const diy = isCustom(f.n) ? '<span class="diy">DIY</span>' : "";
-  const ver = isVerifiedFood(f.n) ? '<span class="verfd">Verified</span>' : "";
   /* remembered serving: "last: 2 scoops · 240 kcal" beats the generic per-serving line */
   const ls = S.lastServ && S.lastServ[f.n];
   let sub = Math.round(f.cal)+' kcal · '+esc(f.s);
@@ -44,7 +43,7 @@ function sheetRowHtml(f, subExtra){
   }
   if(subExtra) sub += ' · '+subExtra; /* Smart Go-tos reason (2026.10.18-b) — same sub-line, same style */
   return '<div class="arow2" data-n="'+esc(f.n)+'"><span class="athumb">'+thumb+'</span>'+
-    '<div class="anm"><b>'+diy+ver+locPrefixHTML(f.loc)+esc(f.n)+'</b><span>'+sub+'</span></div>'+
+    '<div class="anm"><b>'+diy+locPrefixHTML(f.loc)+esc(f.n)+'</b><span>'+sub+'</span></div>'+
     '<button class="aplus" data-n="'+esc(f.n)+'">+</button></div>';
 }
 /* ============ LOGGING WAVE (2026.09.24-u): go-tos + fill-the-gap ============ */
@@ -153,6 +152,13 @@ function paintSheetSmart(q){
   /* 2026.11.30-g: whole meals built from foods you eat together (js/meals.js) replace
      the single-food "Fill the gap" rows; they're sized to what's left for this meal */
   sheetMealIdeas = typeof mealIdeas==="function" && sheetMeal!=="supplements" ? mealIdeas(sheetMeal, viewDate(), 3) : [];
+  /* 2026.12.01-b: the meal your goal plan puts here (js/meals.js dayPlan) leads the list —
+     built from your saved foods and sized to your Bulk / Lean bulk / Maintain goal */
+  if(typeof dayPlan==="function" && sheetMeal!=="supplements"){
+    const dp = dayPlan(viewDate()), pm = dp.meals && dp.meals.find(m=>m.slot===sheetMeal);
+    if(pm && !sheetMealIdeas.some(m=>m.key.split("\u0001").sort().join("\u0001")===pm.key.slice(5))) sheetMealIdeas.unshift(pm);
+    sheetMealIdeas = sheetMealIdeas.slice(0, 3);
+  }
   if(sheetMealIdeas.length)
     h += '<div class="flabel" style="margin:6px 0 6px">Meals for '+esc((MEAL_LABEL[sheetMeal]||"").toLowerCase())+'</div><div class="mealrow">' + sheetMealIdeas.map((m,i)=>mealCardHtml(m, i)).join("") + '</div>';
   const gotos = gotoFoods(sheetMeal).slice(0, 3);
@@ -167,24 +173,28 @@ let sheetMealIdeas = [];
 /* wires each meal card's ± and Add (again after a card re-paints itself) */
 function bindMealCards(){
   const box = document.getElementById("sheetSmart"); if(!box) return;
+  bindIdeaCards(box, sheetMealIdeas, m=>{
+    const meal = sheetMeal, rec = logItems(m.items, meal, viewDate());
+    const kc = m.items.reduce((a,it)=>a+it.f.cal*it.serv, 0);
+    closeSheet(); haptic();
+    showToast("Logged "+(MEAL_LABEL[meal]||"meal").toLowerCase()+" · "+Math.round(kc).toLocaleString()+" kcal", "Undo", ()=>unlogItems(rec));
+  });
+}
+/* shared by the add sheet's meal ideas and the Foods page day plan (2026.12.01-b) */
+function bindIdeaCards(box, arr, onAdd){
   box.querySelectorAll(".mealidea").forEach(card=>{
     if(card.dataset.bound) return; card.dataset.bound = "1";
-    const m = sheetMealIdeas[+card.dataset.mi]; if(!m) return;
+    const m = arr[+card.dataset.mi]; if(!m) return;
     card.querySelectorAll("[data-ms]").forEach(b=>b.onclick=()=>{
       const it = m.items[+b.dataset.i]; if(!it) return;
       const up = b.dataset.ms==="+", st = typeof mbStep==="function" && mbStep(it.f, it.serv)===1 ? 1 : (it.serv<1 || (!up && it.serv<=1) ? 0.25 : 0.5);
       const min = st===1 ? 1 : 0.25;
       if(!up && it.serv<=min && m.items.length>1) m.items.splice(+b.dataset.i, 1); /* − at the smallest amount takes the food out */
       else it.serv = Math.max(min, Math.min(50, round2(it.serv + (up ? st : -st))));
-      card.outerHTML = mealCardHtml(m, +card.dataset.mi); bindMealCards();
+      card.outerHTML = mealCardHtml(m, +card.dataset.mi); bindIdeaCards(box, arr, onAdd);
     });
     const add = card.querySelector(".mc-add");
-    if(add) add.onclick = ()=>{
-      const meal = sheetMeal, rec = logItems(m.items, meal, viewDate());
-      const kc = m.items.reduce((a,it)=>a+it.f.cal*it.serv, 0);
-      closeSheet(); haptic();
-      showToast("Logged "+(MEAL_LABEL[meal]||"meal").toLowerCase()+" · "+Math.round(kc).toLocaleString()+" kcal", "Undo", ()=>unlogItems(rec));
-    };
+    if(add) add.onclick = ()=>onAdd(m);
   });
 }
 /* one suggested meal: each food with its photo and your logged amount (in its units), ± per food,
@@ -192,7 +202,7 @@ function bindMealCards(){
 function mealCardHtml(m, i){
   const kc = m.items.reduce((a,it)=>a+it.f.cal*it.serv, 0), p = m.items.reduce((a,it)=>a+(it.f.p||0)*it.serv, 0);
   return '<div class="mealidea'+(m.isNew ? ' isnew' : '')+'" data-mi="'+i+'">'+
-    '<div class="mc-top"><span class="mc-kc"><b>'+Math.round(kc).toLocaleString()+'</b> kcal · <b>'+Math.round(p)+'</b> g protein</span>'+(m.isNew ? '<span class="mc-tag">New</span>' : '')+'</div>'+
+    '<div class="mc-top"><span class="mc-kc"><b>'+Math.round(kc).toLocaleString()+'</b> kcal · <b>'+Math.round(p)+'</b> g protein</span>'+(m.isNew ? '<span class="mc-tag">New</span>' : '')+(m.isPlan ? '<span class="mc-tag plan">'+esc(m.tag||"Plan")+' plan</span>' : '')+'</div>'+
     m.items.map((it,j)=>{ const im = foodPhoto(it.f.n);
       return '<div class="mc-it">'+(im ? '<span class="mc-th"><img src="'+im+'" alt=""></span>' : '<span class="mc-th mc-ph" aria-hidden="true">'+esc((it.f.n||"?").charAt(0).toUpperCase())+'</span>')+
       '<span class="mc-n">'+locPrefixHTML(it.f.loc)+esc(it.f.n)+'<small>'+esc(fmtAmount(it.f, it.serv))+' · '+Math.round(it.f.cal*it.serv)+' kcal</small></span>'+
@@ -213,10 +223,11 @@ function renderSheetResults(q0){
   if(!q && sheetTab==="recent" && !list.length) list = allFoods();
   if(sheetSort==="name") list = list.slice().sort((a,b)=>a.n.localeCompare(b.n));
   else if(["p","c","f","cal"].includes(sheetSort)) list = list.slice().sort((a,b)=>(b[sheetSort]||0)-(a[sheetSort]||0)); /* macro sorts, same keys as the Foods page */
+  else if(GOAL_SORTS[sheetSort]) list = sortByGoal(list, sheetSort); /* Bulk / Lean / Balanced, same scores as the Foods page */
   /* 2026.11.30-h: blank slate. Fuel's built-in list never surfaces here: search and All
      cover only your foods, saved or logged (built-ins still resolve old entries by name). */
   const verHtml = "";
-  box.innerHTML = verHtml + list.slice(0, 40).map(f=>sheetRowHtml(f)).join("") ||
+  box.innerHTML = verHtml + list.slice(0, 40).map(f=>sheetRowHtml(f, GOAL_SORTS[sheetSort] && f.kind!=="supp" ? esc(goalFoodReason(f, sheetSort)) : "")).join("") ||
     '<div class="empty">No matches for &ldquo;'+esc(rawQ)+'&rdquo;.<br><button class="ghostbtn" id="emptyCreate" style="margin-top:10px">Create &ldquo;'+esc(rawQ)+'&rdquo; as new food</button></div>';
   const ec = document.getElementById("emptyCreate");
   if(ec) ec.onclick = ()=>openCustomFromSheet(rawQ);
@@ -582,12 +593,13 @@ function sortFoodList(list){
     case "f": return by(f => f.f || 0);
     case "cal": return by(f => f.cal || 0);
     case "dens": return by(f => f.cal > 0 ? (f.p || 0) / f.cal : 0);
+    case "bulk": case "lean": case "bal": return sortByGoal(list, foodSort); /* 2026.12.01-b: goal sorts (core.js goalFoodScore) */
     default: return list;
   }
 }
 function foodRowHtml(f){
   return `<div class="arow2" data-n="${esc(f.n)}"><span class="athumb">${foodThumb(f)}</span>
-     <div class="anm"><b>${locPrefixHTML(f.loc)}${esc(f.n)}</b><span>${Math.round(f.cal)} kcal · ${esc(f.s)}</span></div>
+     <div class="anm"><b>${locPrefixHTML(f.loc)}${esc(f.n)}</b><span>${Math.round(f.cal)} kcal · ${esc(f.s)}${GOAL_SORTS[foodSort] && f.kind!=="supp" ? " · "+esc(goalFoodReason(f, foodSort)) : ""}</span></div>
      <button class="favstar" data-n="${esc(f.n)}" aria-label="${isFav(f.n)?"Remove from favorites":"Add to favorites"}">${isFav(f.n)?STAR_ON:STAR_OFF}</button>
      <button class="nedit" data-n="${esc(f.n)}" aria-label="Edit food"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button></div>`;
   /* 2026.11.25-a: the row's own + and × are gone — tapping the row already
@@ -630,13 +642,37 @@ function renderFoods(){
   box.innerHTML = foods.slice(0, 80).map(foodRowHtml).join("") || `<div class="empty">No custom foods yet — tap + Add custom food to create your first one.</div>`;
   wireFoodRows(box);
   const fr = document.getElementById("foodsRestore");
-  if(fr){
-    const nDel = (S.deletedFoods || []).length;
-    fr.innerHTML = nDel ? `<div class="card" style="display:flex;align-items:center;gap:10px"><span style="flex:1;font-size:13px;color:var(--muted)">${nDel} built-in food${nDel > 1 ? "s" : ""} hidden</span><button class="chip" id="foodsRestoreBtn">Restore</button></div>` : "";
-    const rb = document.getElementById("foodsRestoreBtn");
-    if(rb) rb.onclick = ()=>{ S.deletedFoods = []; save(); renderFoods(); };
-  }
+  if(fr) fr.innerHTML = ""; /* 2026.12.01-b: no built-in foods left to hide or restore */
+  renderDayPlan();
 }
+/* ---- Day plan card (2026.12.01-b): the rest of today from your own foods, aimed at
+   your goal. Each meal can be adjusted with ± and added in one tap. ---- */
+let dpOpen = false, dpMeals = [];
+function renderDayPlan(){
+  const card = document.getElementById("dayPlanCard"); if(!card || typeof dayPlan!=="function") return;
+  const T = todayStr(), dp = dayPlan(T), title = document.getElementById("dpTitle"), sub = document.getElementById("dpSub");
+  const tg = document.getElementById("dpToggle"), body = document.getElementById("dpBody");
+  title.textContent = "Today's "+dp.label.toLowerCase()+" plan";
+  dpMeals = dp.meals || [];
+  if(dp.need==="goal"){ sub.textContent = "Set your goal on the Goals page and Fuel builds your day around it."; tg.style.display = "none"; body.style.display = "none"; return; }
+  if(dp.need==="foods"){ sub.textContent = "Add at least 3 foods and Fuel builds your day from them."; tg.style.display = "none"; body.style.display = "none"; return; }
+  if(dp.done || !dpMeals.length){ sub.textContent = "Today's calories are covered."; tg.style.display = "none"; body.style.display = "none"; return; }
+  tg.style.display = "";
+  const short = dp.K - dp.total.kcal;
+  sub.textContent = "Plans "+Math.round(dp.total.kcal).toLocaleString()+" kcal for the "+dp.K.toLocaleString()+" you have left · "+Math.round(dp.total.p)+" g protein"+(dp.P>0 ? " ("+dp.P+" g to go)" : "")+
+    (short>200 ? " · "+Math.round(short).toLocaleString()+" kcal short with your foods" : "");
+  tg.textContent = dpOpen ? "Hide" : "Build my day"; tg.classList.toggle("sel", dpOpen);
+  body.style.display = dpOpen ? "" : "none";
+  if(!dpOpen){ body.innerHTML = ""; return; }
+  body.innerHTML = '<div class="dp-why">'+esc(dp.why)+(dp.logged.length ? " Already logged: "+dp.logged.map(m=>(MEAL_LABEL[m]||m).toLowerCase()).join(", ")+"." : "")+'</div><div class="dp-meals">'+
+    dpMeals.map((m,i)=>'<div class="dp-slot">'+esc(MEAL_LABEL[m.slot]||m.slot)+'</div>'+mealCardHtml(m, i)).join("")+'</div>';
+  bindIdeaCards(body, dpMeals, m=>{
+    const rec = logItems(m.items, m.slot, T), kc = m.items.reduce((a,it)=>a+it.f.cal*it.serv, 0);
+    haptic(); renderDayPlan();
+    showToast("Logged "+(MEAL_LABEL[m.slot]||"meal").toLowerCase()+" · "+Math.round(kc).toLocaleString()+" kcal", "Undo", ()=>{ unlogItems(rec); renderDayPlan(); });
+  });
+}
+document.getElementById("dpToggle").onclick = ()=>{ dpOpen = !dpOpen; renderDayPlan(); };
 document.querySelectorAll("#foodSortChips .chip").forEach(ch => ch.onclick = () => {
   if(ch.dataset.fav) foodFavOnly = !foodFavOnly;
   else foodSort = ch.dataset.s;

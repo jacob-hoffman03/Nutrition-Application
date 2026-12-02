@@ -135,13 +135,14 @@ function mbShares(){
 /* calories and protein this meal should cover; null target = use your usual portions */
 function mbBudget(M, ds, st){
   const goal = goalTotal(), g = S.goals, t = totals(ds), ms = (S.days[ds]||{}).meals || {};
+  const phase = typeof goalPhase==="function" ? goalPhase() : "maintain";
   const typical = ()=>{
     const v = st.baskets.filter(b=>b.meal===M).map(b=>b.names.reduce((a,n)=>a+(st.food[n].f ? st.food[n].f.cal*b.q[n] : 0),0)).sort((a,b)=>a-b);
     return v.length ? v[Math.floor(v.length/2)] : 0;
   };
-  if(!(goal>0)) return {K:0, P:0, typical:typical(), left:null};
+  if(!(goal>0)) return {K:0, P:0, typical:typical(), left:null, phase};
   const left = goal - t.cal;
-  if(left<150) return {K:0, P:0, typical:typical(), left, full:true};
+  if(left<150) return {K:0, P:0, typical:typical(), left, full:true, phase};
   const order = ["breakfast","lunch","dinner"], sh = mbShares();
   /* this meal + the main meals still to come today + snacks if you usually have them and haven't yet */
   const rest = MB_SLOTS.filter(m=>{
@@ -165,16 +166,29 @@ function mbBudget(M, ds, st){
     if(kg>0) P = Math.min(P, (M==="snacks" ? 0.35 : 0.6)*kg, pLeft);
     if(M!=="snacks" && kg>0) P = Math.max(P, Math.min(pLeft, 0.3*kg));
   }
-  return {K:Math.round(K), P:Math.round(P), typical:ty, left, snack:M==="snacks"};
+  return {K:Math.round(K), P:Math.round(P), typical:ty, left, snack:M==="snacks", phase};
 }
-/* how a meal at your logged amounts sits against this meal's share of what's left (ranking only) */
+/* how a meal at your logged amounts sits against this meal's share of what's left (ranking only).
+   2026.12.01-b: weighted by your goal. On a bulk, falling short costs more than going over
+   (the surplus is the point); on a lean bulk, going over costs more and protein counts double;
+   on maintain, both sides count about the same. */
+const MB_PHASE_W = {bulk:{over:0.35, under:1.0, prot:0.4}, lean:{over:1.2, under:0.6, prot:0.8}, maintain:{over:1.0, under:0.6, prot:0.4}};
 function mbFit(items, B){
   let kc = 0, p = 0;
   items.forEach(it=>{ kc += it.f.cal*it.usual; p += (it.f.p||0)*it.usual; });
+  const w = MB_PHASE_W[B.phase] || MB_PHASE_W.maintain;
   let err = 0;
-  if(B.K>0) err += (kc>B.K ? 1 : 0.6)*Math.abs(kc - B.K)/B.K;
-  if(B.P>0) err += 0.4*Math.max(0, B.P - p)/B.P;
+  if(B.K>0) err += (kc>B.K ? w.over : w.under)*Math.abs(kc - B.K)/B.K;
+  if(B.P>0) err += w.prot*Math.max(0, B.P - p)/B.P;
   return {kc, p, err};
+}
+/* goal lean of a whole meal (ranking only): a bulk favors the bigger, denser plate;
+   a lean bulk favors the plate with the most protein per calorie */
+function mbPhaseBonus(phase, tot, ref){
+  if(!(tot.kcal>0)) return 0;
+  if(phase==="bulk") return 0.8*Math.min(1.5, tot.kcal/Math.max(400, ref||600));
+  if(phase==="lean") return 2.5*Math.min(0.5, tot.p*4/tot.kcal);
+  return 0;
 }
 /* grow a meal from a protein: add the food you most often pair with it for each spot on the plate */
 function mbGrow(st, anchor, M, pool){
@@ -272,6 +286,7 @@ function mealIdeas(M, ds, n){
     const tot = {kcal:0, p:0, c:0, f:0};
     const its = items.map(it=>{ const s = it.usual; tot.kcal += it.f.cal*s; tot.p += (it.f.p||0)*s; tot.c += (it.f.c||0)*s; tot.f += (it.f.f||0)*s;
       return {f:it.f, serv:s, role:it.role, amt:typeof fmtAmount==="function" ? fmtAmount(it.f, s) : s+" × "+it.f.s, img:typeof foodPhoto==="function" ? foodPhoto(it.f.n) : null}; });
+    sc += mbPhaseBonus(B.phase, tot, B.K>0 ? B.K : B.typical); /* 2026.12.01-b: your goal re-ranks the plates */
     /* protein, carb, veg, sauce, then the rest: reads like a plate */
     const ord = ["meal","protein","carb","veg","side","fat","drink","sauce","other"];
     its.sort((a,b)=>ord.indexOf(a.role)-ord.indexOf(b.role));
@@ -299,6 +314,173 @@ function mealIdeas(M, ds, n){
 /* how many meals have been logged at M (for "more data needed") */
 function mealIdeasData(M){
   return mbBaskets().filter(b=>M==="lunch"||M==="dinner" ? (b.meal==="lunch"||b.meal==="dinner") : b.meal===M).length;
+}
+/* ============ DAY PLAN (2026.12.01-b) ============
+   Builds the rest of a day out of the foods you've added, aimed at your profile goal
+   (Bulk, Lean bulk or Maintain on the Goals page). Unlike meal ideas it works from
+   your saved foods even before you've logged meals, and it sizes portions to hit
+   the day: the calories and protein left are split across the meals still to come
+   (your own meal split once you have one, else breakfast smallest, dinner largest).
+   - Each main meal is a plate: a protein, a carb, a vegetable or fruit, and on a bulk
+     a calorie-dense add-on (oil, nut butter, cheese) when you have one.
+   - Which food fills each spot comes from your goal (core.js goalFoodScore: bulk =
+     calorie-dense, lean = most protein per calorie, maintain = closest to your macro
+     split) plus your habits (foods you log at that meal), with one protein per meal.
+   - Protein is sized to the meal's protein share; carbs and fats fill the calories;
+     vegetables and sauces stay at your usual amount. Portions stay between half and
+     3x your usual amount, in whole units for foods you eat by the piece.
+   - Last, the day is balanced: short of the goal, the best food for the goal gets one
+     step more; over it, the least useful food gets one step less. */
+const MB_BREAKFAST = /\begg|oat|cereal|granola|yogurt|pancake|waffle|bagel|toast|muffin|bacon|sausage|hash brown|grits|\bmilk|coffee|banana|berr|smoothie|whey|protein (shake|powder)|bread|peanut butter|almond butter|honey|syrup|jam\b|cream cheese/i;
+const MB_SNACKY = /\bbars?\b|chip|\bnuts?\b|almond|cashew|peanut|pistachio|trail mix|jerky|yogurt|cheese|popcorn|pretzel|cracker|cookie|fruit|apple|banana|berr|grape|shake|smoothie|rice cake|hummus|granola|protein/i;
+const MB_NOT_LUNCH = /cereal|\boats?\b|oatmeal|pancake|waffle|granola|syrup|\bjam\b|jelly|coffee creamer/i;
+function mbRoundServ(f, v){
+  const st = mbStep(f, v);
+  const min = st===1 ? 1 : 0.25;
+  return Math.max(min, Math.round(v/st)*st);
+}
+function dayPlan(ds){
+  ds = ds || todayStr();
+  const phase = typeof goalPhase==="function" ? goalPhase() : "maintain";
+  const mode = (typeof PHASE_SORT!=="undefined" && PHASE_SORT[phase]) || "bal";
+  const label = (typeof PHASE_LABEL!=="undefined" && PHASE_LABEL[phase]) || "Maintain";
+  const goal = goalTotal();
+  if(!(goal>0)) return {need:"goal", phase, label};
+  const foods = myFoods().filter(f=>f && f.kind!=="supp" && +f.cal>0);
+  if(foods.length<3) return {need:"foods", phase, label};
+  const t = totals(ds), ms = (S.days[ds]||{}).meals || {};
+  const K = goal - t.cal, P = Math.max(0, (+S.goals.protein||0) - t.p);
+  const slots = MB_SLOTS.filter(m=>!(ms[m]||[]).length);
+  if(K<150 || !slots.length) return {done:true, phase, label, K:Math.round(K)};
+  const st = mbStats(mbBaskets()), sh = mbShares();
+  const shTot = slots.reduce((a,m)=>a+sh[m],0) || 1;
+  const usualOf = (f, M)=>{
+    const r = st.food[f.n];
+    if(r) return mbUsual(r, M);
+    const ls = S.lastServ && S.lastServ[f.n];
+    const v = ls && typeof lastServServings==="function" ? lastServServings(f, ls) : 1;
+    return v>0 && v<20 ? v : 1;
+  };
+  /* a fatty protein (80/20 beef, salmon, thighs) is still the protein on the plate */
+  const roleOf = f=>{
+    const r = st.food[f.n], role = r ? r.role : mbRole(f, usualOf(f, "lunch"));
+    return (role==="fat" || role==="side") && +f.p>=15 && f.p*4/f.cal>=0.2 ? "protein" : role;
+  };
+  /* does this food belong at meal M? your log decides once a food has some history */
+  const fits = (f, M)=>{
+    const r = st.food[f.n];
+    if(r && r.tot>=2){
+      if(M==="lunch" || M==="dinner") return (r.slot.lunch||0) + (r.slot.dinner||0) > 0;
+      return mbAt(r, M)/r.tot >= 0.2;
+    }
+    if(M==="breakfast") return MB_BREAKFAST.test(f.n);
+    if(M==="snacks") return MB_SNACKY.test(f.n) || (+f.cal<=400 && ["side","drink","fat"].indexOf(roleOf(f))>=0);
+    return !MB_NOT_LUNCH.test(f.n);
+  };
+  /* goal rank (0..1, 1 = best for the goal) within a set of candidates, plus habit */
+  const pickBest = (cands, M, used)=>{
+    if(!cands.length) return null;
+    const sorted = sortByGoal(cands, mode);
+    let best = null;
+    sorted.forEach((f, i)=>{
+      const gr = sorted.length>1 ? 1 - i/(sorted.length-1) : 1;
+      const r = st.food[f.n];
+      const habit = r ? Math.min(1, mbAt(r, M)/Math.max(1, r.tot))*Math.min(1, r.tot/5) : 0;
+      const sc = 1.2*gr + habit - (used.has(f.n) ? 1.5 : 0);
+      if(!best || sc>best.sc) best = {f, sc};
+    });
+    return best.f;
+  };
+  const used = new Set(), meals = [];
+  slots.forEach(M=>{
+    const Km = M==="snacks" ? Math.min(K*sh[M]/shTot, K) : K*sh[M]/shTot;
+    const Pm = P*sh[M]/shTot;
+    const pool = foods.filter(f=>fits(f, M));
+    const byRole = role=>pool.filter(f=>roleOf(f)===role);
+    const items = [];
+    const add = (f, role)=>{ if(f && !items.some(x=>x.f.n===f.n)){ const u = usualOf(f, M); items.push({f, role, u, serv:u}); used.add(f.n); } };
+    if(M==="snacks"){
+      const sn = pool.filter(f=>["protein","carb","side","drink","fat","veg"].indexOf(roleOf(f))>=0);
+      add(pickBest(sn, M, used), "snack");
+    } else {
+      const main = pickBest(byRole("protein").concat(byRole("meal")), M, used);
+      add(main, main ? roleOf(main) : null);
+      if(!main || roleOf(main)!=="meal") add(pickBest(byRole("carb"), M, used), "carb");
+      add(pickBest(byRole("veg"), M, used), "veg");
+      if(phase==="bulk") add(pickBest(byRole("fat"), M, used), "fat");
+      if(M==="breakfast" && items.length<2) add(pickBest(byRole("drink").concat(byRole("side")), M, used), "side");
+      if(!items.length) add(pickBest(pool, M, used), "side");
+    }
+    if(!items.length) return;
+    /* portions: protein to the meal's protein share, carbs/fats/snacks fill the calories */
+    const lo = it=>Math.max(it.u*0.5, Math.min(it.u, 1)), hi = it=>it.u*3; /* never under one serving unless you usually have less */
+    const clampServ = (it, v)=>mbRoundServ(it.f, Math.max(lo(it), Math.min(hi(it), v)));
+    const pr = items.find(it=>it.role==="protein");
+    if(pr && Pm>0 && pr.f.p>0){
+      const pOther = items.reduce((a,it)=>a+(it===pr ? 0 : (it.f.p||0)*it.u),0);
+      pr.serv = clampServ(pr, (Pm - pOther)/pr.f.p);
+    }
+    const fill = items.filter(it=>["carb","fat","snack","meal","side"].indexOf(it.role)>=0);
+    const fixedKc = items.reduce((a,it)=>a+(fill.indexOf(it)>=0 ? 0 : it.f.cal*it.serv),0);
+    const rem = Km - fixedKc;
+    if(fill.length && rem>0){
+      const wts = fill.map(it=>it.role==="fat" ? (phase==="bulk" ? 0.25 : 0.15) : 1), wsum = wts.reduce((a,b)=>a+b,0);
+      fill.forEach((it,i)=>{ it.serv = clampServ(it, rem*wts[i]/wsum/it.f.cal); });
+    } else fill.forEach(it=>{ it.serv = mbRoundServ(it.f, it.u); });
+    meals.push({slot:M, items, Km, Pm});
+  });
+  /* balance the whole day toward the goal */
+  const all = [].concat.apply([], meals.map(m=>m.items));
+  const sum = k=>all.reduce((a,it)=>a+(k==="kcal" ? it.f.cal : (it.f[k]||0))*it.serv,0);
+  const stepOf = it=>mbStep(it.f, it.serv);
+  const hiOf = it=>it.u*3, loOf = it=>Math.max(it.u*0.5, Math.min(it.u, 1), stepOf(it)===1 ? 1 : 0.25);
+  const prots = all.filter(it=>it.role==="protein" && it.f.p>0);
+  for(let n=0; n<30 && P>0 && sum("p")<P*0.92; n++){
+    const c = prots.filter(it=>it.serv+stepOf(it)<=hiOf(it)+1e-9).sort((a,b)=>b.f.p/b.f.cal - a.f.p/a.f.cal)[0];
+    if(!c || sum("kcal")+c.f.cal*stepOf(c) > K*1.06) break;
+    c.serv = round2(c.serv + stepOf(c));
+  }
+  const loK = phase==="bulk" ? 0.98 : 0.95, hiK = phase==="bulk" ? 1.05 : phase==="lean" ? 1.02 : 1.04;
+  const adj = all.filter(it=>it.role!=="veg" && it.role!=="sauce");
+  const grow = ()=>{
+    for(let n=0; n<60 && sum("kcal")<K*loK; n++){
+      const c = sortByGoal(adj.filter(it=>it.serv+stepOf(it)<=hiOf(it)+1e-9).map(it=>it.f), mode)[0];
+      if(!c) break;
+      const it = adj.find(x=>x.f===c); it.serv = round2(it.serv + stepOf(it));
+    }
+  };
+  grow();
+  /* every portion maxed and still short: add your next-best food for the goal as a snack */
+  for(let n=0; n<4 && sum("kcal")<K*loK; n++){
+    const inPlan = new Set(all.map(it=>it.f.n));
+    const f = sortByGoal(foods.filter(x=>!inPlan.has(x.n) && fits(x, "snacks")), mode)[0] || sortByGoal(foods.filter(x=>!inPlan.has(x.n)), mode)[0];
+    if(!f) break;
+    let sm = meals.find(m=>m.slot==="snacks");
+    if(!sm){ if(slots.indexOf("snacks")<0 && !meals.length) break; sm = meals[meals.length-1]; }
+    const u = usualOf(f, sm.slot), it = {f, role:"snack", u, serv:mbRoundServ(f, u)};
+    sm.items.push(it); all.push(it); adj.push(it);
+    grow();
+  }
+  for(let n=0; n<60 && sum("kcal")>K*hiK; n++){
+    const cands = adj.filter(it=>it.serv-stepOf(it)>=loOf(it)-1e-9 && !(it.role==="protein" && sum("p")<=P));
+    const c = sortByGoal(cands.map(it=>it.f), mode).pop();
+    if(!c) break;
+    const it = cands.find(x=>x.f===c); it.serv = round2(it.serv - stepOf(it));
+  }
+  /* plates in reading order, with totals */
+  const ord = ["meal","protein","carb","snack","veg","side","fat","drink","sauce","other"];
+  const out = meals.map(m=>{
+    const its = m.items.map(it=>({f:it.f, serv:round2(it.serv), role:it.role, amt:fmtAmount(it.f, it.serv)})).sort((a,b)=>ord.indexOf(a.role)-ord.indexOf(b.role));
+    const tot = its.reduce((a,it)=>({kcal:a.kcal+it.f.cal*it.serv, p:a.p+(it.f.p||0)*it.serv, c:a.c+(it.f.c||0)*it.serv, f:a.f+(it.f.f||0)*it.serv}), {kcal:0,p:0,c:0,f:0});
+    return {slot:m.slot, items:its, kcal:tot.kcal, p:tot.p, c:tot.c, f:tot.f, isPlan:true, tag:label,
+      why:"Your "+label.toLowerCase()+" plan", fit:"about "+Math.round(m.Km).toLocaleString()+" kcal planned for "+(m.slot==="snacks" ? "snacks" : m.slot),
+      title:mbTitle(its.map(x=>x.f.n)), key:"plan\u0001"+its.map(x=>x.f.n).sort().join("\u0001"), anchor:its[0].f.n};
+  });
+  const total = out.reduce((a,m)=>({kcal:a.kcal+m.kcal, p:a.p+m.p, c:a.c+m.c, f:a.f+m.f}), {kcal:0,p:0,c:0,f:0});
+  const why = phase==="bulk" ? "Bulk: the biggest portions go to your most calorie-dense foods so the surplus is easy to eat."
+    : phase==="lean" ? "Lean bulk: protein first, from your leanest foods, inside a small surplus."
+    : "Maintain: plates close to your macro split, sized to your calories.";
+  return {phase, label, K:Math.round(K), P:Math.round(P), meals:out, total, why, logged:MB_SLOTS.filter(m=>(ms[m]||[]).length)};
 }
 /* log a list of {f, serv} to one meal; returns an undo record. Shared by the add sheet and the helper. */
 function logItems(items, meal, ds, photo){
