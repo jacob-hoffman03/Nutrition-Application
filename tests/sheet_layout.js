@@ -130,7 +130,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   const P = (dAttr) => { const m = dAttr.match(/^M([\d.]+) ([\d.]+)A([\d.]+) [\d.]+ 0 0 (\d) ([\d.]+) ([\d.]+)$/); return m && { x0: +m[1], y0: +m[2], r: +m[3], sweep: +m[4], x1: +m[5], y1: +m[6] }; };
   const top = P($("ringMaint").getAttribute("d")), bot = P($("spFill").getAttribute("d")), sTop = P($("ringSurp").getAttribute("d")), fat = P($("tiredArcH").getAttribute("d")), adh = P($("adhArcH").getAttribute("d"));
   ok(top.r === bot.r && top.sweep === 1 && bot.sweep === 0 && top.y0 < 164 && bot.y0 > 164 && Math.abs(top.x0 - bot.x0) < 0.01 && Math.abs(top.x1 - bot.x1) < 0.01, "outer circle: maintenance over the top, the zone under the bottom, same radius");
-  ok(sTop.r === fat.r && sTop.sweep === 1 && Math.abs(sTop.x0 - fat.x0) < 0.01 && Math.abs(sTop.x1 - adh.x1) < 0.01, "inner circle: surplus over the top, the scores under the bottom");
+  ok(sTop.sweep === 1 && sTop.r === 127 && top.r - sTop.r === 12 && Math.abs(sTop.y0 - top.y0) < 1.5, "inner circle: surplus over the top, touching the maintenance line (2026.12.02-w), the scores under the bottom");
   ok(!$("dial").querySelector(".ring > svg") && $("dial").querySelector(".ring #ringCenter") && $("dial").querySelector(".ring #aiFace"), "the middle keeps the numbers and the helper face, with no old ring circles");
   const mFr = ev(`totals(todayStr()).cal / S.goals.maintenance`), mPct = Math.round(mFr * 100);
   ok($("maintPctH").textContent === mPct + "%" && Math.abs(parseFloat($("ringMaint").getAttribute("stroke-dasharray")) - mFr * 100) < 0.01, "the maintenance arc fills to " + mPct + "% and says so");

@@ -30,7 +30,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ok(box() && box().dataset.dir === "none" && /Set your maintenance/.test(box().textContent) && val() === "Set up", "asks for maintenance first");
   const order = [...$("view-diary").children].map(e => e.id || e.className);
   const pair = $("diaryPair");
-  ok(order.indexOf("diaryPair") > order.indexOf("pstrip") && order.indexOf("diaryPair") < order.indexOf("card progcard"), "sits under your profile/medals: " + order.slice(0, 5).join(" | "));
+  ok(order.indexOf("diaryPair") > order.indexOf("card progcard") && order.indexOf("diaryPair") < order.indexOf("dayCost"), "sits under the intake card, above the day's food: " + order.slice(0, 6).join(" | "));
   ok(pair && pair.classList.contains("dpair") && pair.children[0] === box() && pair.children[1] === $("energyCard"), "side by side with Energy today, in one pair");
   ok(box().querySelector(".dh-l") && box().querySelector(".dh-r") && $("energyCard").querySelector(".dh-l") && $("energyCard").querySelector(".dh-r"), "both headers split the same way, so the tiles match");
   ok(box().classList.contains("dcard") && !!box().querySelector(".dhead .dchev") && !box().classList.contains("open"), "a drop-down card like Energy today, closed to start");
