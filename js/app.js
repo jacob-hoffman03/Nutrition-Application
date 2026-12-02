@@ -5069,6 +5069,7 @@ function paintSigned(root){
       var tag = p.tagName;
       if(tag==="INPUT"||tag==="TEXTAREA"||tag==="SELECT") return NodeFilter.FILTER_REJECT;
       if(p.classList && p.classList.contains("neg")) return NodeFilter.FILTER_REJECT;
+      if(p.closest(".nosign")) return NodeFilter.FILTER_REJECT; /* a block that colors its own numbers (2026.12.02-c) */
       return NodeFilter.FILTER_ACCEPT;
     }
   });

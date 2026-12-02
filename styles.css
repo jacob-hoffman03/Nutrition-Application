@@ -1944,3 +1944,23 @@ button.dthumb > img{width:100%; height:100%; object-fit:cover;}
 .dp-meals .mealrow{margin:0 -16px; padding:2px 16px 6px; scroll-padding:0 16px;}
 .dp-meals .mealrow .mealidea{flex:0 0 86%; width:auto;}
 .dp-meals .mealrow .mealidea:only-child{flex-basis:100%;}
+/* ============ WEIGHT OUTLOOK (2026.12.02-c) ============ */
+.wout{padding:12px 14px; margin:4px 0 12px; border-left:4px solid var(--wo, var(--muted));}
+.wout[data-dir="gain"]{--wo:#2f7de1;}
+.wout[data-dir="lose"]{--wo:#e8772e;}
+.wout[data-dir="even"]{--wo:#1fa463;}
+.wo-top{display:flex; align-items:center; gap:10px;}
+.wo-ic{flex:none; width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:14px; color:#fff; background:var(--wo, var(--muted));}
+.wout[data-dir="none"] .wo-ic{background:var(--fill, #eef0f5);}
+.wo-h{flex:1; min-width:0; display:flex; flex-direction:column; line-height:1.2;}
+.wo-h b{font-size:16px; font-weight:800;}
+.wo-h > span{font-size:12px; color:var(--muted); font-weight:600;}
+.wo-v{flex:none; display:flex; flex-direction:column; align-items:flex-end; line-height:1.15;}
+.wo-v b{font-size:22px; font-weight:800; color:var(--wo); font-variant-numeric:tabular-nums;}
+.wo-v > span{font-size:12px; color:var(--muted); font-weight:700; font-variant-numeric:tabular-nums;}
+.wo-sub{font-size:12.5px; color:var(--muted); margin-top:8px; line-height:1.35;}
+.wo-rows{margin-top:8px; border-top:1px solid var(--line);}
+.wo-row{display:flex; justify-content:space-between; gap:10px; font-size:12.5px; padding:6px 0 0; color:var(--muted); font-weight:600;}
+.wo-row b{color:var(--text, inherit); font-variant-numeric:tabular-nums; white-space:nowrap;}
+.wo-note{font-size:11px; color:var(--muted); margin-top:7px; opacity:.85;}
+.wo-warn{font-size:12px; line-height:1.35; color:#9a5b00; background:#fff6e5; border-radius:8px; padding:6px 8px; margin-top:8px;}

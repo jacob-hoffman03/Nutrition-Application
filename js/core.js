@@ -173,7 +173,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.02-b";
+const APP_VERSION = "2026.12.02-c";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -1334,12 +1334,99 @@ function fmtClock(mins){
   h = h%12; if(h===0) h=12;
   return h+":"+String(m).padStart(2,"0")+" "+ap;
 }
+/* ============ WEIGHT OUTLOOK (2026.12.02-c) ============
+   The block at the top of the diary: from what you've eaten against what you burn
+   (your maintenance on the Goals page, which the Calorie Check keeps honest against
+   your weigh-ins), are you on track to gain or lose, and how much.
+   Energy math: about 3,500 kcal per lb of body tissue (7,700 per kg). It's the standard
+   rule of thumb; real change runs slower over months as your body adapts (Hall 2011),
+   and the scale also swings with water and food, so it's an estimate of tissue, not
+   of tomorrow's weigh-in.
+   - Today: eaten so far − maintenance. Until the day is finished that reads "if you
+     stop eating now", plus how much more holds you even.
+   - Pace: average balance over your last 7 finished, logged days, per week and month.
+   - Scale: your weigh-in trend, when there's enough of it, to check the math. */
+const KCAL_PER_LB = 3500;
+const OUTLOOK_EVEN = 100; /* within ±100 kcal reads as "holding steady" */
+function weightOutlook(ds){
+  ds = ds || todayStr();
+  const g = S.goals || {}, maint = +g.maintenance || 0;
+  if(!(maint>0)) return {need:"maint"};
+  const eaten = totals(ds).cal, done = dayDone(ds), bal = eaten - maint;
+  const dir = bal > OUTLOOK_EVEN ? "gain" : bal < -OUTLOOK_EVEN ? "lose" : "even";
+  /* pace: your last 7 fully logged days (up to 14 back). A day with only breakfast logged
+     would read as a huge deficit, so the Calorie Check's rule applies: at least 800 kcal,
+     half your maintenance and 60% of your typical day; locked days are left out. */
+  const raw = [];
+  for(let i = 1; i <= 14; i++){
+    const k = (function(){ const d = new Date(ds+"T12:00:00"); d.setDate(d.getDate()-i); return dstr(d); })();
+    if(!dayDone(k) || (typeof isLocked==="function" && isLocked(k))) continue;
+    const c = totals(k).cal; if(c > 0) raw.push(c);
+  }
+  const srt = raw.slice().sort((a,b)=>a-b), med = srt.length ? srt[Math.floor(srt.length/2)] : 0;
+  const days = []; let skipped = 0;
+  for(const c of raw){
+    if(days.length >= 7) break;
+    if(c>=800 && c>=0.5*maint && c>=0.6*med) days.push(c - maint); else skipped++;
+  }
+  const pace = days.length >= 3 ? days.reduce((a,v)=>a+v,0)/days.length : null;
+  const plan = (+g.surplus>0 ? +g.surplus : 0);
+  let scale = null;
+  try { const tr = typeof weightTrend==="function" ? weightTrend() : null; if(tr && tr.rateWk!=null && tr.n>=4 && tr.spanD>=14) scale = tr.rateWk; } catch(e){}
+  return {ds, maint, eaten, done, bal, dir, lb: bal/KCAL_PER_LB, toEven: done ? 0 : Math.max(0, -bal),
+    pace, paceDays: days.length, paceSkipped: skipped, paceLbWk: pace==null ? null : pace*7/KCAL_PER_LB,
+    plan, planLbWk: plan*7/KCAL_PER_LB, scaleLbWk: scale};
+}
+function paintOutlook(){
+  const box = $("wOutlook"); if(!box) return;
+  const o = weightOutlook(viewDate());
+  const unit = typeof wUnit==="function" ? wUnit() : "lb";
+  /* lb in, your unit out, with a sign; today's number gets 2 decimals (0.05 lb is real at noon) */
+  const W = (lb, dp) => { const v = Math.abs(unit==="kg" ? lb*KG_PER_LB : lb); return (lb>=0 ? "+" : "−") + v.toFixed(dp==null ? 1 : dp) + " " + unit; };
+  const K = v => (v>=0 ? "+" : "−") + Math.abs(Math.round(v)).toLocaleString();
+  if(o.need==="maint"){
+    box.dataset.dir = "none";
+    box.innerHTML = '<div class="wo-top"><span class="wo-ic">⚖️</span><span class="wo-h"><b>Gain or lose?</b><span>Set your maintenance calories on the Goals page and this shows what today’s food does to your weight.</span></span></div>';
+    return;
+  }
+  const isT = o.ds === todayStr();
+  const toPlan = Math.max(0, o.maint + o.plan - o.eaten);
+  if(!o.done && !(o.eaten>0)){ /* nothing logged yet: "losing 0.7 lb" at breakfast would be noise */
+    box.dataset.dir = "none";
+    box.innerHTML = '<div class="wo-top"><span class="wo-ic" aria-hidden="true">⚖️</span><span class="wo-h"><b>Nothing logged yet</b><span>'+(isT ? "today" : "this day")+'</span></span></div>'+
+      '<div class="wo-sub">You burn about '+Math.round(o.maint).toLocaleString()+' kcal a day. Eat that to hold steady'+(o.plan>0 ? ', or '+Math.round(o.maint+o.plan).toLocaleString()+' for your plan ('+W(o.planLbWk)+'/wk)' : '')+'. This updates as you log.</div>';
+    return;
+  }
+  const head = o.dir==="even" ? (o.done ? "Held steady" : "Holding steady")
+    : o.done ? (o.dir==="gain" ? "Gained" : "Lost")
+    : (o.dir==="gain" ? "Gaining" : "Losing");
+  const when = o.done ? (isT ? "today" : "this day") : "if you stop eating now";
+  const arrow = o.dir==="gain" ? "▲" : o.dir==="lose" ? "▼" : "●";
+  let sub = Math.round(o.eaten).toLocaleString()+" eaten − "+Math.round(o.maint).toLocaleString()+" burned = "+K(o.bal)+" kcal";
+  if(!o.done && o.toEven > 0) sub += " · eat "+Math.round(o.toEven).toLocaleString()+" more to break even";
+  if(!o.done && o.plan > 0 && toPlan > 0) sub += ", "+Math.round(toPlan).toLocaleString()+" for your plan";
+  const rows = [];
+  if(o.paceLbWk!=null) rows.push('<div class="wo-row"><span>Your pace · last '+o.paceDays+' full days'+(o.paceSkipped ? ' ('+o.paceSkipped+' partly logged left out)' : '')+'</span><b>'+W(o.paceLbWk)+'/wk · '+W(o.paceLbWk*30/7)+'/mo</b></div>');
+  rows.push('<div class="wo-row"><span>Your plan · '+K(o.plan)+' kcal/day</span><b>'+W(o.planLbWk)+'/wk</b></div>');
+  if(o.scaleLbWk!=null) rows.push('<div class="wo-row"><span>Your scale trend</span><b>'+W(o.scaleLbWk)+'/wk</b></div>');
+  /* the food math and the scale should roughly agree; when they don't, maintenance is the usual suspect */
+  const off = o.paceLbWk!=null && o.scaleLbWk!=null && Math.abs(o.paceLbWk - o.scaleLbWk) > 0.5;
+  if(off) rows.push('<div class="wo-warn">Your log and your scale disagree by '+W(Math.abs(o.paceLbWk - o.scaleLbWk)).slice(1)+'/wk. Your maintenance may be off: the Calorie Check on Progress can correct it from your weigh-ins.</div>');
+  box.dataset.dir = o.dir;
+  box.innerHTML = '<div class="wo-top"><span class="wo-ic" aria-hidden="true">'+arrow+'</span>'+
+    '<span class="wo-h"><b>'+head+'</b><span>'+esc(when)+'</span></span>'+
+    '<span class="wo-v"><b>'+W(o.lb, 2)+'</b><span>'+K(o.bal)+' kcal</span></span></div>'+
+    '<div class="wo-sub">'+esc(sub)+'</div>'+
+    (rows.length ? '<div class="wo-rows">'+rows.join("")+'</div>' : '')+
+    '<div class="wo-note">Estimate of body tissue at ~3,500 kcal per lb; the scale also moves with water day to day.</div>';
+}
 function renderDiary(){
   const k = viewDate(), d = day(), g = S.goals, t = totals(k);
   renderProfileStrip();
   const dt = new Date(k+"T12:00:00");
   const isToday = k === todayStr();
   renderNudge(isToday); /* 2026.09.27-d: quiet overdue-meal banner, today only */
+  paintOutlook(); /* 2026.12.02-c: gain or lose, live from what you've eaten */
   if(typeof paintAutoZone==="function") paintAutoZone(); /* 2026.09.30-b: autopilot feed + proposals */
   $("dayTitle").textContent = isToday ? "Today" : (dt.getMonth()+1)+"/"+dt.getDate()+"/"+String(dt.getFullYear()).slice(2);
   $("daySub").textContent = dt.toLocaleDateString(undefined,{weekday:"long", month:"short", day:"numeric"});
