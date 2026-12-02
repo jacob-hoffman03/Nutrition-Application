@@ -148,3 +148,9 @@ document.addEventListener("focusout", function(){
     if(window.scrollY || window.scrollX) window.scrollTo(0, 0);
   }, 120);
 });
+
+/* 2026.12.02-g: a sheet's sticky header gets a divider once content scrolls under it */
+document.addEventListener("scroll", e=>{
+  const b = e.target; if(!b || !b.classList || !b.classList.contains("body")) return;
+  const h = b.querySelector(".shead"); if(h) h.classList.toggle("stuck", b.scrollTop>4);
+}, true);

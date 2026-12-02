@@ -173,7 +173,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.02-g";
+const APP_VERSION = "2026.12.02-h";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -1252,7 +1252,7 @@ function dayHasXW(ds){
    No newer AI supersedes these. The "8 glasses" rule has no scientific origin.
    Creatine: ISSN Kreider 2017 — does NOT cause dehydration; no extra water needed
    (the old "+2 glasses on creatine" bump is retired). */
-/* ============ HYDRATION FROM WHAT YOU ATE AND TOOK (2026.12.02-g) ============
+/* ============ HYDRATION FROM WHAT YOU ATE AND TOOK (2026.12.02-h) ============
    Two halves, both read from the day's log:
    1. What counts toward your water. Bottles, plus drinks you log as food: milk, coffee,
       tea, juice, shakes, soup, sports drinks. Coffee counts like water at normal intakes
@@ -1639,7 +1639,7 @@ function renderDiary(){
   });
 
   const wtOz = waterTarget(viewDate())*8; /* target in oz; 0 = unset, logging still works */
-  const oz = fluidOz(viewDate()); /* bottles + drinks from the food log (2026.12.02-g) */
+  const oz = fluidOz(viewDate()); /* bottles + drinks from the food log (2026.12.02-h) */
   paintWaterBreak();
   $("waterLabel").textContent = wtOz>0 ? waterNum(oz).toLocaleString()+" / "+waterFmt(wtOz) : waterFmt(oz); /* mL for metric (2026.12.01-l) */
   $("waterFill").style.width = (wtOz>0 ? Math.min(oz/wtOz,1)*100 : 0)+"%";
@@ -2116,7 +2116,7 @@ function adherenceStats(){
   const hit = food.filter(x=>x.hit).length;
   /* no goals set yet -> no basis for a percentage; the wheel shows "–" */
   const noGoal = !(goal>0 && pt>0);
-  /* 2026.12.02-g: why the misses missed, each against that day's own goals, and the run
+  /* 2026.12.02-h: why the misses missed, each against that day's own goals, and the run
      of hits you're on (logged days; a day you didn't log doesn't break it) */
   let under = 0, over = 0, pShort = 0, run = 0;
   food.forEach(x=>{
@@ -2224,7 +2224,7 @@ function mealMacros(ds){
      dose-dependently (Ebrahim et al. 2013; Penning et al. 2012). Running far
      under the calorie goal into the afternoon counts as its own signal.
    - What does NOT move it: total carbs, nicotine, bloat. */
-/* ============ SCALED TO YOU (2026.12.02-g) ============
+/* ============ SCALED TO YOU (2026.12.02-h) ============
    The fatigue and bloat scores used one-size numbers. Two now follow your profile:
    - Alcohol: the same drink raises blood alcohol more in a lighter body, and more in
      women (Widmark's body-water ratio r ≈ 0.68 men, 0.55 women; Widmark 1932, Watson
@@ -2264,7 +2264,7 @@ const fmtHr = ms => { const d = new Date(ms); return fmtClock(d.getHours()*60+d.
    consumed): alcohol, meal size and composition, sugar, caffeine, water, total calories.
    Time-of-day only gates signals that need the day to unfold (hydration,
    under-fueling); it never adds points on its own.
-   2026.12.02-g: reads the day you're looking at (a past day is read as of 9 pm), counts
+   2026.12.02-h: reads the day you're looking at (a past day is read as of 9 pm), counts
    drinks from your food log as water, scales alcohol and meal size to you, adds caffeine
    (a lift for a few hours: McLellan 2016 review; late caffeine costs sleep: Drake 2013)
    and a run of under-fueled days (low energy availability: IOC RED-S, Mountjoy 2018),
@@ -2378,7 +2378,7 @@ function tiredLevel(ds){
      but dose-dependent next-day fatigue after evening drinking is well
      established (Ebrahim et al. 2013 meta-analysis; Roehrs & Roth 2001;
      Penning et al. 2012) — 3 std drinks now move it ~15 pts instead of 9.
-     2026.12.02-g: scaled to your body (Widmark). */
+     2026.12.02-h: scaled to your body (Widmark). */
   const af = alcBodyFactor(), sized = af>=1.1 ? " (hits harder at your size)" : "";
   const yd = addDays(ds,-1);
   const yStd = isLocked(yd) ? 0 : alcData(S.days[yd]||{}).std, tStd = alcData(d).std; /* 2026.10.09-h: locked days are neutral — skip their alcohol */
@@ -2401,7 +2401,7 @@ function tiredLevel(ds){
      running on fumes into the afternoon is tiring on its own (Jay's own
      observation: eating after an 889-kcal day pulled his energy back up).
      Only fires on days with food actually logged — a blank log is missing
-     data, never evidence. 2026.12.02-g: against that day's own goal. */
+     data, never evidence. 2026.12.02-h: against that day's own goal. */
   const goal = dayGoal(ds);
   if(hr>=15){
     const ateToday = FOOD_MEALS.some(m=>((d.meals||{})[m]||[]).length>0);
@@ -2430,7 +2430,7 @@ function tiredLevel(ds){
   const level = score<=19?1:score<=39?2:score<=59?3:score<=79?4:5;
   return {score, level, label:["","Fresh","Steady","Fading","Heavy","Drained"][level], why, ahead, live};
 }
-/* BLOAT 0-100. 2026.12.02-g: reads the day you're looking at (its own 7-day fiber
+/* BLOAT 0-100. 2026.12.02-h: reads the day you're looking at (its own 7-day fiber
    baseline), counts drinks from your log as water, adds carbonation, sugar alcohols,
    a fiber supplement without its water and a creatine loading dose, scales "big meal"
    to you, and looks ahead to tomorrow's scale. */
@@ -2500,7 +2500,7 @@ function bloatScore(ds){
   const score = Math.max(0, Math.min(100, Math.round(pts)));
   return {score, why, ahead, label: score<=25?"Comfortable":score<=50?"Full":score<=75?"Bloated":"Very bloated"};
 }
-/* ============ SCORE SHEETS (2026.12.02-g): each wheel opens its own sheet ============ */
+/* ============ SCORE SHEETS (2026.12.02-h): each wheel opens its own sheet ============ */
 const scoreRows = a => a.map(w=>`<div class="irow">• ${esc(w)}</div>`).join("");
 const scoreAhead = a => a.length ? `<div class="irow sc-sub"><b>Coming up</b></div>`+a.map(w=>`<div class="irow sc-ahead">→ ${esc(w)}</div>`).join("") : "";
 function scoreDayLbl(ds){ return ds===todayStr() ? "today" : ds===addDays(todayStr(),-1) ? "yesterday" : new Date(ds+"T12:00:00").toLocaleDateString(undefined,{weekday:"short", month:"short", day:"numeric"}); }
@@ -2566,7 +2566,7 @@ function paintWheel(arcId, numId, frac, color, label){
   document.getElementById(numId).textContent = label;
 }
 function paintScoreWheel(){
-  const ds = viewDate(), a = adherenceStats(), t = tiredLevel(ds), b = bloatScore(ds); /* wheels follow the day you're viewing (2026.12.02-g) */
+  const ds = viewDate(), a = adherenceStats(), t = tiredLevel(ds), b = bloatScore(ds); /* wheels follow the day you're viewing (2026.12.02-h) */
   const aFrac = a.pct===null ? null : Math.min(a.pct,100)/100;
   const aTxt = a.pct===null ? "–" : a.pct+"%";
   const aColH = "#ffffff"; /* white fill (2026.10.14-i, Jay) */
