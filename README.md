@@ -5,7 +5,12 @@ A private, phone-first nutrition tracker in the style of the RENPHO Health app, 
 - Calorie ring + protein/carbs/fat macro bars with daily targets
 - Meal sections (breakfast, lunch, dinner, snacks) with per-meal totals
 - Food search over your own foods: the ones you create, star or have logged. Fuel ships no built-in foods.
-- Serving-size picker when logging
+- Serving-size picker when logging, in servings, grams or ounces
+- Grams per serving: required on every food you add, so weights, per-100 g comparisons, the Bulk score and the day plan all work from one exact number. Foods missing it, or with numbers that don't add up, are flagged on the Foods page.
+- Raw or cooked: meat, fish, rice, pasta and dried beans can be marked raw/dry or cooked, with a cooking yield filled in from USDA cooking-yield tables (editable). Log the weight you actually have ("150 g cooked") and Fuel converts it.
+- Snapshot entries: every logged entry keeps its own numbers, grams, raw/cooked state, price and the amount you typed, so editing or deleting a food never changes a past day.
+- Goal checks: the Goals page flags a plan that disagrees with itself: macros that don't add up to the calorie goal, protein under 1.6 g/kg on a bulk, fat under 20%, a bulk with no surplus, or a target weight the plan moves away from.
+- Per 100 g: the Foods page can show and sort every food per 100 g instead of per serving.
 - Water tracker, body-weight log with trend chart
 - 7-day calorie chart, weekly averages, logging streak
 - Day-by-day history navigation, JSON data export

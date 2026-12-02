@@ -489,9 +489,7 @@ function logItems(items, meal, ds, photo){
   const ids = [], used = {};
   items.forEach((it, i)=>{
     const m = it.f.kind==="supp" ? "supplements" : meal, serv = round2(it.serv);
-    const e = {id:uid(), n:it.f.n, s:it.f.s, qty:serv, img:null, loc:it.f.loc||null,
-      cal:(+it.f.cal||0)*serv, p:(+it.f.p||0)*serv, c:(+it.f.c||0)*serv, f:(+it.f.f||0)*serv, kind:it.f.kind||"food",
-      nutrs:(it.f.nutrs||[]).map(x=>({n:x.n, amt:x.amt*serv, u:x.u})), xw:!!it.f.xw};
+    const e = snapEntry(it.f, serv); /* full snapshot (2026.12.01-c) */
     if(ds===todayStr()) e.t = Date.now();
     /* a photo with one food becomes that food's photo everywhere; with several it's the meal's photo on the first */
     if(photo && i===0){ if(items.length===1 && typeof setFoodPhoto==="function") setFoodPhoto(it.f.n, photo); else e.img = photo; }

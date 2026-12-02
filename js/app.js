@@ -33,13 +33,13 @@ document.getElementById("infoX").onclick = closeInfoSheet;
 function foodThumb(f){ const im = f.img || foodPhoto(f.n); return im ? '<img src="'+im+'" alt="">' : (f.kind==="supp"?MEAL_ICON.supplements:FOOD_ICON); }
 function sheetRowHtml(f, subExtra){
   const thumb = foodThumb(f);
-  const diy = isCustom(f.n) ? '<span class="diy">DIY</span>' : "";
+  const diy = ""; /* 2026.12.01-c: every food is one you added now, so the DIY badge said nothing */
   /* remembered serving: "last: 2 scoops · 240 kcal" beats the generic per-serving line */
   const ls = S.lastServ && S.lastServ[f.n];
   let sub = Math.round(f.cal)+' kcal · '+esc(f.s);
   if(ls && ls.q>0){
     const serv = lastServServings(f, ls);
-    sub = 'last: '+trimNum(ls.q)+' '+esc(ls.u==="serv"?servUnitLabel(f):ls.u)+' · '+Math.round(f.cal*serv)+' kcal';
+    sub = 'last: '+trimNum(ls.q)+' '+esc(ls.u==="serv"?servUnitLabel(f):unitLabel(f, ls.u))+' · '+Math.round(f.cal*serv)+' kcal';
   }
   if(subExtra) sub += ' · '+subExtra; /* Smart Go-tos reason (2026.10.18-b) — same sub-line, same style */
   return '<div class="arow2" data-n="'+esc(f.n)+'"><span class="athumb">'+thumb+'</span>'+
@@ -236,10 +236,8 @@ function renderSheetResults(q0){
 }
 /* ============ ADD FOOD SHEET ============ */
 /* one logged entry from a food + serving count; photo resolves by name at display time */
-function buildEntry(f, qty){
-  const e = {id:uid(), n:f.n, s:f.s, qty, img:null, /* photo lives on the library food; entryImg() resolves it by name */
-    loc:f.loc||null, cal:f.cal*qty, p:f.p*qty, c:f.c*qty, f:f.f*qty,
-    kind:f.kind||"food", nutrs:(f.nutrs||[]).map(x=>({n:x.n, amt:x.amt*qty, u:x.u})), xw:!!f.xw};
+function buildEntry(f, qty, eq){
+  const e = snapEntry(f, qty, eq); /* 2026.12.01-c: full snapshot (core.js); the photo still lives on the food */
   if(dayOffset===0) e.t = Date.now(); /* log-time stamp drives tired-model recency; backfills stay untimed */
   return e;
 }
@@ -247,7 +245,8 @@ function buildEntry(f, qty){
 function quickLog(f){
   const meal = f.kind==="supp" ? "supplements" : sheetMeal;
   const d = day();
-  const e = buildEntry(f, round2(lastServServings(f, S.lastServ && S.lastServ[f.n])));
+  const ls0 = S.lastServ && S.lastServ[f.n];
+  const e = buildEntry(f, round2(lastServServings(f, ls0)), ls0 && ls0.u!=="serv" ? {q:ls0.q, u:ls0.u} : null);
   if(!d.meals[meal]) d.meals[meal] = [];
   d.meals[meal].push(e);
   const mtObs = dayOffset===0 ? recordMealTime(meal) : null; /* one timing observation per logging action */
@@ -288,11 +287,11 @@ document.getElementById("qAddBtn").onclick = ()=>{
     if(i>=0){ arr.splice(i,1); unrecordMealTime(meal, mtObsQ); save(); renderDiary(); }
   });
 };
-function addToTray(f, qty, meal){
+function addToTray(f, qty, meal, eq){
   const m = meal || (f.kind==="supp" ? "supplements" : sheetMeal);
   const ex = tray.find(t=>t.n===f.n && t.meal===m);
-  if(ex) ex.qty = Math.round((ex.qty+qty)*100)/100;
-  else tray.push({n:f.n, qty, meal:m});
+  if(ex){ ex.qty = Math.round((ex.qty+qty)*10000)/10000; ex.eq = ex.eq && eq && ex.eq.u===eq.u ? {q:round2(ex.eq.q+eq.q), u:eq.u} : null; }
+  else tray.push({n:f.n, qty, meal:m, eq:eq||null});
   paintTray();
 }
 function paintTray(){
@@ -309,7 +308,7 @@ document.getElementById("trayAdd").onclick = ()=>{
   const seenMeals = {};
   tray.forEach(t=>{
     const f = findFood(t.n); if(!f) return;
-    const e = buildEntry(f, t.qty);
+    const e = buildEntry(f, t.qty, t.eq);
     if(!d.meals[t.meal]) d.meals[t.meal] = [];
     d.meals[t.meal].push(e);
     seenMeals[t.meal] = 1; /* one timing observation per meal per logging action (2026.09.23-j) */
@@ -341,14 +340,14 @@ let dQty = 1, dUnit = "serv", dMeal = "breakfast", dGramPer = 0;
 let dMode = "serv"; /* 2026.09.24-u: reverse-portion — "serv" | "kcal" | "prot": type the target, we compute servings */
 const round2 = x => Math.round(x*100)/100;
 const trimNum = v => String(Math.round(v*100)/100); /* "2" not "2.00", "0.5" stays */
-function gramPerFood(f){ return parseFloat((String(f.s).match(/[\d.]+(?=\s*g\b)/i)||[])[0])||0; }
+function gramPerFood(f){ return foodGrams(f); } /* grams per serving (2026.12.01-c) */
 /* servings represented by a remembered {q,u} (servings / grams / oz) */
 function lastServServings(f, ls){
   if(!ls || !(ls.q>0)) return 1;
   if(ls.u==="serv") return ls.q;
-  const gp = gramPerFood(f);
-  if(!gp) return 1;
-  return ls.u==="g" ? ls.q/gp : ls.q*gp/28.3495;
+  if(!(foodGrams(f)>0)) return 1;
+  if((ls.u==="gx"||ls.u==="ozx") && !(+f.yld>0)) return 1;
+  return unitToServ(f, ls.q, ls.u);
 }
 function haptic(){ try{ if(navigator.vibrate) navigator.vibrate(10); }catch(e){} }
 /* ---- toast with one action (Undo) ---- */
@@ -362,13 +361,12 @@ function showToast(msg, btn, fn){
   clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 5000);
 }
 function hideToast(){ document.getElementById("toast").style.display = "none"; clearTimeout(toastTimer); }
-function parseGrams(s){ const m = String(s||"").match(/(\d+(?:\.\d+)?)\s*g\b/i); return m ? parseFloat(m[1]) : 0; }
+function parseGrams(s){ return massGrams(s) || 0; } /* text-only fallback; foods use foodGrams(f) */
 function servUnitLabel(f){ return (f.kind==="supp" && (f.cUnit||f.unit)) ? (f.cUnit||f.unit) : "serving"; }
 function dServings(){
   if(dMode==="kcal" && sheetFood && sheetFood.cal>0) return Math.max(0, dQty)/sheetFood.cal;
   if(dMode==="prot" && sheetFood && sheetFood.p>0) return Math.max(0, dQty)/sheetFood.p;
-  if(dUnit==="g") return dQty/dGramPer;
-  if(dUnit==="oz") return dQty*28.3495/dGramPer;
+  if(dUnit!=="serv" && dGramPer>0) return unitToServ(sheetFood, dQty, dUnit); /* g, oz, and cooked/raw weight (gx/ozx) */
   return dQty;
 }
 /* ---- reverse-portion mode switch (2026.09.24-u) ---- */
@@ -393,9 +391,13 @@ function setDMode(m){
 function openDetail(f){
   if(!f) return;
   sheetFood = f; dMeal = f.kind==="supp" ? "supplements" : sheetMeal;
-  dGramPer = parseGrams(f.s); dUnit = "serv"; dQty = 1; dMode = "serv";
+  dGramPer = foodGrams(f); dUnit = "serv"; dQty = 1; dMode = "serv";
   var ls = (S.lastServ||{})[f.n];
-  if(ls && ls.q>0 && ls.q<100000){ dQty = ls.q; if((ls.u==="g"||ls.u==="oz") && dGramPer>0) dUnit = ls.u; }
+  if(ls && ls.q>0 && ls.q<100000){
+    if(ls.u==="serv") dQty = ls.q;
+    else if(dGramPer>0 && (ls.u==="g"||ls.u==="oz"||(+f.yld>0 && (ls.u==="gx"||ls.u==="ozx")))){ dQty = ls.q; dUnit = ls.u; }
+    else dQty = round2(lastServServings(f, ls)); /* the food's grams changed or went away: keep the amount, in servings */
+  }
   document.getElementById("sheetSearch").blur();
   sheetReturnTop = sheetBody().scrollTop; sheetBody().scrollTop = 0;
   document.getElementById("trayBar").style.display = "none";
@@ -403,7 +405,8 @@ function openDetail(f){
   document.getElementById("sheetDetail").style.display = "";
   document.getElementById("sheetTitle").textContent = "Log food";
   document.getElementById("dName").innerHTML = locPrefixHTML(f.loc) + esc(f.n);
-  document.getElementById("dSub").textContent = Math.round(f.cal)+" kcal · "+f.s;
+  const gTxt = dGramPer>0 && !/\(\s*[\d.]+\s*g\s*\)/.test(f.s||"") && !/\bg\b/.test(f.s||"") ? " ("+trimNum(dGramPer)+" g)" : "";
+  document.getElementById("dSub").textContent = Math.round(f.cal)+" kcal · "+f.s+gTxt+(f.wt && +f.yld>0 ? " · label is "+(f.wt==="raw" ? "raw" : "cooked")+" weight" : "");
   paintDThumb(f);
   const dm = document.getElementById("dMeals"); dm.innerHTML = "";
   MEALS.forEach(m=>{
@@ -438,7 +441,9 @@ document.getElementById("dPhotoFile").onchange = function(){
 function paintDUnits(){
   const f = sheetFood, box = document.getElementById("dUnits"); box.innerHTML = "";
   const units = [{id:"serv", label:servUnitLabel(f)}];
-  if(dGramPer>0) units.push({id:"g", label:"g"}, {id:"oz", label:"oz"});
+  if(dGramPer>0) units.push({id:"g", label:f.wt && +f.yld>0 ? "g "+f.wt : "g"}, {id:"oz", label:f.wt && +f.yld>0 ? "oz "+f.wt : "oz"});
+  /* raw vs cooked (2026.12.01-c): weigh it the way you have it; the yield converts */
+  if(dGramPer>0 && f.wt && +f.yld>0) units.push({id:"gx", label:unitLabel(f, "gx")}, {id:"ozx", label:unitLabel(f, "ozx")});
   units.forEach(u=>{
     const b = document.createElement("button");
     b.className = "chip"+(u.id===dUnit?" sel":"");
@@ -446,7 +451,7 @@ function paintDUnits(){
     b.onclick = ()=>{
       const serv = dServings();
       dUnit = u.id;
-      dQty = dUnit==="serv" ? round2(serv) : dUnit==="g" ? round2(serv*dGramPer) : round2(serv*dGramPer/28.3495);
+      dQty = dUnit==="serv" ? round2(serv) : (dUnit==="g"||dUnit==="gx") ? Math.round(servToUnit(f, serv, dUnit)) : round2(servToUnit(f, serv, dUnit));
       paintDUnits(); updateDetail();
     };
     box.appendChild(b);
@@ -454,7 +459,7 @@ function paintDUnits(){
 }
 /* ---- serving stepper: 1 tap for the common ±1 adjust (vs 4 taps to retype) ---- */
 function stepQty(dir){
-  const step = dMode==="kcal" ? 10 : dMode==="prot" ? 1 : dUnit==="g" ? 10 : dUnit==="oz" ? 0.5 : 1;
+  const step = dMode==="kcal" ? 10 : dMode==="prot" ? 1 : (dUnit==="g"||dUnit==="gx") ? 10 : (dUnit==="oz"||dUnit==="ozx") ? 0.5 : 1;
   let v = round2((dQty||0) + dir*step);
   if(v < step) v = step;
   if(v > 99999) v = 99999;
@@ -489,7 +494,9 @@ function paintDPresets(){
   ps.forEach(p=>{
     const b = document.createElement("button");
     b.className = "chip";
-    b.textContent = trimNum(p.q)+" "+(p.u==="serv" ? servUnitLabel(f) : p.u);
+    const okU = p.u==="serv" || (dGramPer>0 && (p.u==="g"||p.u==="oz"||(+f.yld>0 && (p.u==="gx"||p.u==="ozx"))));
+    if(!okU) return; /* a preset in a unit this food can't use any more */
+    b.textContent = trimNum(p.q)+" "+(p.u==="serv" ? servUnitLabel(f) : unitLabel(f, p.u));
     b.onclick = ()=>{ dQty = p.q; dUnit = p.u; paintDUnits(); updateDetail(); };
     box.appendChild(b);
   });
@@ -497,7 +504,7 @@ function paintDPresets(){
 function updateDetail(){
   const f = sheetFood, serv = dServings(), qi = document.getElementById("dQty");
   if(document.activeElement!==qi) qi.value = dQty;
-  document.getElementById("dUnit").textContent = dMode!=="serv" ? "≈ "+trimNum(serv)+" servings" : (dUnit==="serv" ? servUnitLabel(f) : dUnit);
+  document.getElementById("dUnit").textContent = dMode!=="serv" ? "≈ "+trimNum(serv)+" servings" : (dUnit==="serv" ? servUnitLabel(f) : unitLabel(f, dUnit));
   document.getElementById("dKcal").textContent = Math.round(f.cal*serv).toLocaleString()+" kcal";
   const dmEl = document.getElementById("dMacros");
   const mp = f.p*serv, mc = f.c*serv, mf = f.f*serv;
@@ -515,7 +522,9 @@ document.getElementById("dQty").addEventListener("input", e=>{
 document.getElementById("sheetSearch").addEventListener("input", e=>renderSheetResults(e.target.value));
 document.getElementById("confirmAdd").onclick = ()=>{
   if(!sheetFood) return; /* guard: detail opened without a food (2026.09.21-k) */
-  addToTray(sheetFood, round2(dServings()), dMeal);
+  /* weight entries keep 4 decimals of servings: 150 g cooked must log the 212 kcal the screen showed, not 211 */
+  const dS = dMode==="serv" && dUnit!=="serv" ? Math.round(dServings()*10000)/10000 : round2(dServings());
+  addToTray(sheetFood, dS, dMeal, dMode==="serv" && dUnit!=="serv" ? {q:dQty, u:dUnit} : null);
   /* remember last serving + up to 3 recent (qty,unit) presets per food */
   const ls = (S.lastServ = S.lastServ||{});
   const rec = ls[sheetFood.n] || (ls[sheetFood.n] = {});
@@ -575,9 +584,12 @@ function delCustomFood(name){
    Protein/Carbs/Fat/Calories, and protein density. The star chip filters to
    favorites. Sort choice persists. Search matches location too (parity with
    the add sheet). */
-let foodSort = "recent", foodFavOnly = false;
-try { const fp = JSON.parse(localStorage.getItem("fuel.foodSort.v1") || "null"); if(fp){ foodSort = fp.s || "recent"; foodFavOnly = !!fp.fav; } } catch(e) {}
-function saveFoodSortPref(){ try { localStorage.setItem("fuel.foodSort.v1", JSON.stringify({s: foodSort, fav: foodFavOnly})); } catch(e) {} }
+let foodSort = "recent", foodFavOnly = false, foodPer100 = false, foodFixOnly = false;
+try { const fp = JSON.parse(localStorage.getItem("fuel.foodSort.v1") || "null"); if(fp){ foodSort = fp.s || "recent"; foodFavOnly = !!fp.fav; foodPer100 = !!fp.per; } } catch(e) {}
+function saveFoodSortPref(){ try { localStorage.setItem("fuel.foodSort.v1", JSON.stringify({s: foodSort, fav: foodFavOnly, per: foodPer100})); } catch(e) {} }
+/* per-100 g (2026.12.01-c): the same macro sorts, compared by weight instead of by serving;
+   foods without grams per serving sort last */
+function per100(f, k){ const g = foodGrams(f); return g>0 ? (+f[k]||0)/g*100 : -1; }
 function logCounts(){
   const counts = {};
   Object.values(S.days || {}).forEach(d => Object.values(d.meals || {}).forEach(arr => (arr || []).forEach(e => { if(e && e.n) counts[e.n] = (counts[e.n] || 0) + 1; })));
@@ -588,10 +600,7 @@ function sortFoodList(list){
   switch(foodSort){
     case "name": return list.slice().sort((a, b) => a.n.localeCompare(b.n));
     case "freq": { const c = logCounts(); return by(f => c[f.n] || 0); }
-    case "p": return by(f => f.p || 0);
-    case "c": return by(f => f.c || 0);
-    case "f": return by(f => f.f || 0);
-    case "cal": return by(f => f.cal || 0);
+    case "p": case "c": case "f": case "cal": return foodPer100 ? by(f => per100(f, foodSort)) : by(f => f[foodSort] || 0);
     case "dens": return by(f => f.cal > 0 ? (f.p || 0) / f.cal : 0);
     case "bulk": case "lean": case "bal": return sortByGoal(list, foodSort); /* 2026.12.01-b: goal sorts (core.js goalFoodScore) */
     default: return list;
@@ -599,12 +608,23 @@ function sortFoodList(list){
 }
 function foodRowHtml(f){
   return `<div class="arow2" data-n="${esc(f.n)}"><span class="athumb">${foodThumb(f)}</span>
-     <div class="anm"><b>${locPrefixHTML(f.loc)}${esc(f.n)}</b><span>${Math.round(f.cal)} kcal · ${esc(f.s)}${GOAL_SORTS[foodSort] && f.kind!=="supp" ? " · "+esc(goalFoodReason(f, foodSort)) : ""}</span></div>
+     <div class="anm"><b>${locPrefixHTML(f.loc)}${esc(f.n)}</b><span>${foodRowSub(f)}</span></div>
      <button class="favstar" data-n="${esc(f.n)}" aria-label="${isFav(f.n)?"Remove from favorites":"Add to favorites"}">${isFav(f.n)?STAR_ON:STAR_OFF}</button>
      <button class="nedit" data-n="${esc(f.n)}" aria-label="Edit food"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button></div>`;
   /* 2026.11.25-a: the row's own + and × are gone — tapping the row already
      opens the log sheet (same as +), and that sheet has Edit and Remove.
      Every food on this page is yours, so the DIY badge was noise here. */
+}
+function foodRowSub(f){
+  let sub = Math.round(f.cal)+" kcal · "+esc(f.s);
+  if(foodPer100 && f.kind!=="supp"){
+    const g = foodGrams(f);
+    sub = g>0 ? Math.round(f.cal/g*100)+" kcal · P "+r1(f.p/g*100)+" · C "+r1(f.c/g*100)+" · F "+r1(f.f/g*100)+" per 100 g"
+      : "Add grams per serving to compare per 100 g";
+  }
+  if(GOAL_SORTS[foodSort] && f.kind!=="supp") sub += " · "+esc(goalFoodReason(f, foodSort));
+  if(foodFixOnly){ const is = foodIssues(f); if(is.length) sub += ' · <span class="fixtag">'+esc(is.join(", "))+'</span>'; }
+  return sub;
 }
 function wireFoodRows(box){
   box.querySelectorAll(".favstar").forEach(b=>b.onclick=e=>{ e.stopPropagation(); toggleFav(b.dataset.n); renderFoods(); });
@@ -617,6 +637,7 @@ function paintFoodSortChips(){
   document.querySelectorAll("#foodSortChips .chip").forEach(ch => {
     if(ch.dataset.s) ch.classList.toggle("sel", ch.dataset.s === foodSort);
     if(ch.dataset.fav) ch.classList.toggle("sel", foodFavOnly);
+    if(ch.dataset.per) ch.classList.toggle("sel", foodPer100);
   });
 }
 function renderFoods(){
@@ -625,6 +646,9 @@ function renderFoods(){
   let list = S.customFoods.slice().reverse();
   if(q) list = list.filter(f => f.n.toLowerCase().includes(q) || (f.loc || "").toLowerCase().includes(q));
   if(foodFavOnly) list = list.filter(f => isFav(f.n));
+  const needFix = S.customFoods.filter(f => foodIssues(f).length);
+  if(foodFixOnly && !needFix.length) foodFixOnly = false;
+  if(foodFixOnly) list = list.filter(f => foodIssues(f).length);
   const supps = sortFoodList(list.filter(f => f.kind === "supp"));
   const foods = sortFoodList(list.filter(f => f.kind !== "supp"));
   const total = supps.length + foods.length;
@@ -641,8 +665,15 @@ function renderFoods(){
   const box = document.getElementById("foodResults");
   box.innerHTML = foods.slice(0, 80).map(foodRowHtml).join("") || `<div class="empty">No custom foods yet — tap + Add custom food to create your first one.</div>`;
   wireFoodRows(box);
+  /* data check (2026.12.01-c): foods missing grams per serving or with numbers that don't add up */
   const fr = document.getElementById("foodsRestore");
-  if(fr) fr.innerHTML = ""; /* 2026.12.01-b: no built-in foods left to hide or restore */
+  if(fr){
+    fr.innerHTML = needFix.length ? '<div class="fixbar"><span><b>'+needFix.length+' food'+(needFix.length>1 ? "s need" : " needs")+' a fix</b> — '+
+      (needFix.every(f=>foodIssues(f).length===1 && !(+f.g>0)) ? "add grams per serving so weights, per-100 g and your plan are exact." : "missing grams per serving or numbers that don't add up.")+
+      '</span><button class="chip'+(foodFixOnly ? " sel" : "")+'" id="foodsFixBtn">'+(foodFixOnly ? "Show all" : "Show")+'</button></div>' : "";
+    const fb = document.getElementById("foodsFixBtn");
+    if(fb) fb.onclick = ()=>{ foodFixOnly = !foodFixOnly; renderFoods(); };
+  }
   renderDayPlan();
 }
 /* ---- Day plan card (2026.12.01-b): the rest of today from your own foods, aimed at
@@ -664,7 +695,9 @@ function renderDayPlan(){
   tg.textContent = dpOpen ? "Hide" : "Build my day"; tg.classList.toggle("sel", dpOpen);
   body.style.display = dpOpen ? "" : "none";
   if(!dpOpen){ body.innerHTML = ""; return; }
-  body.innerHTML = '<div class="dp-why">'+esc(dp.why)+(dp.logged.length ? " Already logged: "+dp.logged.map(m=>(MEAL_LABEL[m]||m).toLowerCase()).join(", ")+"." : "")+'</div><div class="dp-meals">'+
+  const gw = goalChecks().filter(x=>x.lvl==="warn")[0]; /* the plan is only as good as the goal it aims at */
+  body.innerHTML = (gw ? '<div class="goalwarn"><div class="warn"><b>Check your goal:</b> '+esc(gw.t)+'</div></div>' : '')+
+    '<div class="dp-why">'+esc(dp.why)+(dp.logged.length ? " Already logged: "+dp.logged.map(m=>(MEAL_LABEL[m]||m).toLowerCase()).join(", ")+"." : "")+'</div><div class="dp-meals">'+
     dpMeals.map((m,i)=>'<div class="dp-slot">'+esc(MEAL_LABEL[m.slot]||m.slot)+'</div>'+mealCardHtml(m, i)).join("")+'</div>';
   bindIdeaCards(body, dpMeals, m=>{
     const rec = logItems(m.items, m.slot, T), kc = m.items.reduce((a,it)=>a+it.f.cal*it.serv, 0);
@@ -675,6 +708,7 @@ function renderDayPlan(){
 document.getElementById("dpToggle").onclick = ()=>{ dpOpen = !dpOpen; renderDayPlan(); };
 document.querySelectorAll("#foodSortChips .chip").forEach(ch => ch.onclick = () => {
   if(ch.dataset.fav) foodFavOnly = !foodFavOnly;
+  else if(ch.dataset.per) foodPer100 = !foodPer100;
   else foodSort = ch.dataset.s;
   saveFoodSortPref(); renderFoods();
 });
@@ -725,6 +759,7 @@ function editCustomFood(name){
   document.querySelectorAll("#cKindChips .chip").forEach(x=>x.classList.toggle("sel", x.dataset.kind===cKind));
   document.getElementById("cSuppSec").style.display = isSupp ? "" : "none";
   document.getElementById("cFoodServSec").style.display = isSupp ? "none" : "";
+  document.getElementById("cCookSec").style.display = isSupp ? "none" : "";
   document.getElementById("cFoodNutrSec").style.display = isSupp ? "none" : "";
   document.getElementById("cSuppNutrSec").style.display = isSupp ? "" : "none";
   document.getElementById("cCal").placeholder = isSupp ? "0" : "Required";
@@ -736,6 +771,11 @@ function editCustomFood(name){
   const sv = document.getElementById("cServ");
   sv.value = f.s || ""; sv.dataset.dirty = "1";
   document.getElementById("cCal").value = f.cal || "";
+  const gEl = document.getElementById("cGrams"), g0 = foodGrams(f);
+  gEl.value = g0>0 ? g0 : ""; gEl.dataset.dirty = g0>0 ? "1" : "";
+  cWt = (f.wt==="raw" || f.wt==="cooked") ? f.wt : ""; cWtTouched = true;
+  document.getElementById("cYld").value = +f.yld>0 ? Math.round(f.yld*1000)/10 : ""; cYldTouched = +f.yld>0;
+  paintCWt();
   document.getElementById("cPrice").value = f.pr || "";
   document.getElementById("cPServ").value = f.ps || "";
   document.getElementById("cLoc").value = f.loc || "";
@@ -774,7 +814,9 @@ function resetCustomForm(){
   cForkOf = null;
   document.querySelector("#csheet h2").textContent = "Create Custom Food";
   document.getElementById("cSave").textContent = "Save";
-  ["cName","cServ","cCal","cPrice","cPServ","cLoc","cP","cC","cF"].forEach(id=>document.getElementById(id).value="");
+  ["cName","cServ","cCal","cPrice","cPServ","cLoc","cP","cC","cF","cGrams","cYld"].forEach(id=>document.getElementById(id).value="");
+  document.getElementById("cGrams").dataset.dirty = "";
+  cWt = ""; cWtTouched = false; cYldTouched = false;
   paintLocChips();
   FOOD_ALL_ROWS.forEach(([id])=>{document.getElementById(id).value="";});
   document.querySelectorAll("#csheet details.cmore").forEach(d=>d.open=false);
@@ -787,6 +829,7 @@ function resetCustomForm(){
   document.querySelectorAll("#cKindChips .chip").forEach(x=>x.classList.toggle("sel", x.dataset.kind==="food"));
   document.getElementById("cSuppSec").style.display = "none";
   document.getElementById("cFoodServSec").style.display = "";
+  document.getElementById("cCookSec").style.display = "";
   document.getElementById("cFoodNutrSec").style.display = "";
   document.getElementById("cSuppNutrSec").style.display = "none";
   document.querySelectorAll("#cFoodUnitChips .chip").forEach(x=>x.classList.toggle("sel", x.dataset.u==="g"));
@@ -796,6 +839,7 @@ function resetCustomForm(){
   cGroc = true; cGrocTouched = false; paintCGroc();
   const sv = document.getElementById("cServ"); sv.dataset.dirty = "";
   document.getElementById("cCal").placeholder = "Required";
+  paintCGrams(); paintCWt();
 }
 document.getElementById("newCustomBtn").onclick = ()=>{ resetCustomForm(); customFromSheet = false; csheet.classList.add("open"); };
 document.getElementById("cScrim").onclick = closeCustom;
@@ -841,6 +885,16 @@ document.getElementById("cSave").onclick = ()=>{
   /* a food needs a real serving size: an amount, then a unit ("1 cup", "1/2 cup", "100 g", "1 serving") */
   if(!isSupp && !parseServQty(sTxt)){ alert("Enter the serving size with an amount, like 1 serving, 1/2 cup or 100 g."); return; }
   if(!cEditing && S.customFoods.some(x=>x.n===n)){ alert("You already have a food called \""+n+"\". Give this one a different name."); return; }
+  /* grams per serving (2026.12.01-c): required for food, optional for supplements */
+  const gIn = parseFloat(document.getElementById("cGrams").value) || 0;
+  if(!isSupp && !(gIn>0)){ alert("Enter grams per serving: the weight of one serving in grams, from the label (for example 40 for \"1/2 cup (40 g)\")."); document.getElementById("cGrams").focus(); return; }
+  if(gIn>0 && gIn>5000){ alert("Grams per serving looks too big ("+gIn+" g). Enter the weight of one serving in grams."); return; }
+  /* raw or cooked: the yield is grams cooked from 100 g raw */
+  let yld = 0;
+  if(!isSupp && cWt){
+    yld = (parseFloat(document.getElementById("cYld").value) || 0)/100;
+    if(!(yld>=0.1 && yld<=6)){ alert("Enter how many grams cooked you get from 100 g raw (for example 75 for chicken, 300 for rice), or choose \"As sold\"."); return; }
+  }
   let p, c, f, nutrs;
   if(isSupp){
     p = num("cP"); c = num("cC"); f = num("cF");
@@ -861,8 +915,10 @@ document.getElementById("cSave").onclick = ()=>{
   }
   /* Serving-size plausibility: if the calories/macros can't physically fit the
      serving, the serving size is probably too small (Atwater: 4/4/9 kcal/g, fat max ~9). */
-  const servG = servingGrams(sTxt), issues = [];
+  const servG = gIn>0 ? gIn : servingGrams(sTxt), issues = [];
   const mp = p, mc = c, mf = f;
+  const labelG = massGrams(sTxt);
+  if(gIn>0 && labelG>0 && Math.abs(gIn-labelG) > Math.max(1, labelG*0.1)) issues.push(`Your serving says ${r1(labelG)} g but grams per serving is ${r1(gIn)} g — one of them is off.`);
   if(servG){
     const macroG = mp+mc+mf;
     if(macroG > servG*1.05) issues.push(`Protein + carbs + fat add up to ${r1(macroG)} g, but the serving is only ${r1(servG)} g — the serving size has to be bigger (or the macros smaller).`);
@@ -881,6 +937,8 @@ document.getElementById("cSave").onclick = ()=>{
     cal, p, c, f, img:cPhotoData, pr:cPr, ps:cPs,
     kind:isSupp?"supp":"food", unit:isSupp?cUnit:null, nutrs, xw:isSupp && document.getElementById("cXW").checked,
     createdAt: Date.now()}; /* Recent tab shows fresh creations immediately (2026.09.24-x) */
+  if(gIn>0) rec.g = Math.round(gIn*10)/10;
+  if(!isSupp && cWt && yld>0){ rec.wt = cWt; rec.yld = Math.round(yld*1000)/1000; }
   if(cLocTxt) rec.loc = cLocTxt; /* restaurant or store; absent = homemade (2026.10.13-a) */
   rec.groc = !!cGroc; /* grocery item or not (2026.11.30-j) */
   if(cEditing){
@@ -890,6 +948,9 @@ document.getElementById("cSave").onclick = ()=>{
     if(rec.n!==cEditing){
       Object.values(S.days||{}).forEach(d=>MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{ if(e.n===cEditing) e.n = rec.n; })));
       const fi = S.favorites.indexOf(cEditing); if(fi>=0) S.favorites[fi] = rec.n;
+      /* keep the serving memory and grocery flag with the renamed food (2026.12.01-c) */
+      if(S.lastServ && S.lastServ[cEditing]){ S.lastServ[rec.n] = S.lastServ[cEditing]; delete S.lastServ[cEditing]; }
+      if(S.grocFlags && typeof S.grocFlags[cEditing]==="boolean"){ S.grocFlags[rec.n] = S.grocFlags[cEditing]; delete S.grocFlags[cEditing]; }
     }
   } else {
     S.customFoods.push(rec);
@@ -911,6 +972,7 @@ cFoodUnitBox.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{
   cFoodUnitBox.querySelectorAll(".chip").forEach(x=>x.classList.toggle("sel", x===c));
   const sv = document.getElementById("cServ");
   if(!sv.dataset.dirty) sv.value = (cFoodUnit==="g" ? "100 " : "1 ")+cFoodUnit;
+  paintCGrams(); paintCWt();
 });
 /* Food uses a real Nutrition Facts layout: fixed rows with FDA-fixed units,
    just fill in amounts. The free-form name/unit builder is supplement-only now. */
@@ -977,7 +1039,39 @@ cUnitBox.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{
   const sv = document.getElementById("cServ");
   if(!sv.dataset.dirty) sv.value = "1 "+cUnit;
 });
-document.getElementById("cServ").addEventListener("input", e=>{ e.target.dataset.dirty = e.target.value.trim() ? "1" : ""; });
+document.getElementById("cServ").addEventListener("input", e=>{ e.target.dataset.dirty = e.target.value.trim() ? "1" : ""; paintCGrams(); paintCWt(); });
+/* ---- grams per serving (2026.12.01-c): filled in for you when the serving already says
+   its weight ("100 g", "4 oz", "1/2 cup (40 g)"); for cups and spoons you type it from the
+   label, since a cup of oats and a cup of milk weigh different amounts ---- */
+function paintCGrams(){
+  const gEl = document.getElementById("cGrams"), hint = document.getElementById("cGHint");
+  gEl.placeholder = cKind==="supp" ? "Optional" : "Required";
+  const sTxt = document.getElementById("cServ").value, mg = massGrams(sTxt);
+  if(!gEl.dataset.dirty) gEl.value = mg>0 ? mg : "";
+  const p = parseServQty(sTxt), w = p ? (p.rest.replace(/\(.*$/,"").trim().toLowerCase().split(/\s+/)[0]||"") : "";
+  hint.textContent = mg>0 ? "From your serving size: "+r1(mg)+" g"
+    : /^(cups?|tbsp|tbs|tablespoons?|tsp|teaspoons?|fl|ml|l|liters?)$/.test(w) ? "Check the label: a cup of oats and a cup of milk weigh different amounts"
+    : "The weight of one serving, from the label";
+}
+document.getElementById("cGrams").addEventListener("input", e=>{ e.target.dataset.dirty = e.target.value.trim() ? "1" : ""; });
+/* ---- raw or cooked (2026.12.01-c) ---- */
+let cWt = "", cWtTouched = false, cYldTouched = false;
+function paintCWt(){
+  const name = document.getElementById("cName").value, sTxt = document.getElementById("cServ").value;
+  const sug = cookYield(name, sTxt), yEl = document.getElementById("cYld");
+  if(!cWtTouched) cWt = sug ? sug.state : "";
+  if(!cYldTouched) yEl.value = sug ? Math.round(sug.y*100) : "";
+  document.querySelectorAll("#cWtChips .chip").forEach(x=>x.classList.toggle("sel", x.dataset.wt===cWt));
+  document.getElementById("cYldRow").style.display = cWt ? "" : "none";
+  const y = (parseFloat(yEl.value)||0)/100, note = document.getElementById("cWtNote");
+  if(!cWt) note.textContent = sug ? sug.label+" changes weight when cooked. Pick Raw / dry or Cooked to log the weight you actually have."
+    : "For meat, fish, rice, pasta and beans, pick which weight the label is for. Then you can log raw or cooked weight.";
+  else note.innerHTML = (sug && !cYldTouched ? "<b>"+esc(sug.label)+":</b> about "+Math.round(sug.y*100)+" g cooked from 100 g raw (USDA cooking yields; edit it if you've weighed yours). " : "")+
+    (y>0 ? "The label's numbers are for the <b>"+cWt+"</b> weight. When you log, you can enter grams "+(cWt==="raw" ? "cooked" : "raw")+" and Fuel converts." : "");
+}
+document.querySelectorAll("#cWtChips .chip").forEach(c=>c.onclick=()=>{ cWt = c.dataset.wt; cWtTouched = true; paintCWt(); });
+document.getElementById("cYld").addEventListener("input", e=>{ cYldTouched = !!e.target.value.trim(); paintCWt(); });
+document.getElementById("cName").addEventListener("input", ()=>paintCWt());
 /* amount chips beside Serving Size (2026.12.01): tap ½ and "1 cup" becomes "½ cup".
    The chip only replaces the amount; the unit words stay as they are. */
 const SERV_QTY_CHIPS = ["¼","⅓","½","⅔","¾","1","1½","2","3"];
@@ -988,12 +1082,14 @@ cQtyBox.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{
   const p = parseServQty(sv.value);
   const unitTxt = p ? p.rest : sv.value.trim();
   sv.value = c.dataset.q+" "+(unitTxt || (cKind==="supp" ? cUnit : cFoodUnit));
+  paintCGrams();
 });
 document.querySelectorAll("#cKindChips .chip").forEach(c=>c.onclick=()=>{
   cKind = c.dataset.kind;
   document.querySelectorAll("#cKindChips .chip").forEach(x=>x.classList.toggle("sel", x===c));
   document.getElementById("cSuppSec").style.display = cKind==="supp" ? "" : "none";
   document.getElementById("cFoodServSec").style.display = cKind==="food" ? "" : "none";
+  document.getElementById("cCookSec").style.display = cKind==="food" ? "" : "none";
   document.getElementById("cFoodNutrSec").style.display = cKind==="food" ? "" : "none";
   document.getElementById("cSuppNutrSec").style.display = cKind==="supp" ? "" : "none";
   document.getElementById("cCal").placeholder = cKind==="supp" ? "0" : "Required";
@@ -1001,6 +1097,8 @@ document.querySelectorAll("#cKindChips .chip").forEach(c=>c.onclick=()=>{
   if(cKind==="supp" && !sv.dataset.dirty) sv.value = "1 "+cUnit;
   else if(cKind==="food" && !sv.dataset.dirty) sv.value = "100 "+cFoodUnit;
   if(cKind==="supp" && nutrRowsPristine()) seedNutrRows();
+  paintCGrams();
+  document.getElementById("cGrams").placeholder = cKind==="supp" ? "Optional" : "Required";
 });
 /* Default nutrient rows for the SUPPLEMENT builder, from FDA label research (2026-09-18):
    the most common dietary ingredients on Supplement Facts labels.
@@ -1026,29 +1124,7 @@ function seedNutrRows(){
   (NUTR_DEFAULTS.supp||[]).forEach(([n,u])=>addNutrRow(n,u));
   cNutrSeed = [...document.querySelectorAll("#cNutrRows .nutrrow")].map(r=>r.children[0].value+"|"+r.children[2].value).join(";");
 }
-/* Serving → grams, so plausibility checks run on a metric base.
-   Household → metric equivalents per FDA (1 oz = 28.3495 g, 1 cup = 236.588 mL);
-   mL≈g assumes water-like density, fine for a sanity check. */
-/* 2026.12.01: "1/2 cup" used to read as 1 g (the regex stopped at the "/"), which
-   tripped the "serving is only 1 g" warning. Fractions now parse through
-   parseServQty, and unit words take their plural and long forms. */
-const FOOD_UNIT_G = {g:1, gram:1, grams:1, kg:1000, oz:28.3495, ounce:28.3495, ounces:28.3495,
-  lb:453.592, lbs:453.592, pound:453.592, pounds:453.592,
-  ml:1, milliliter:1, milliliters:1, l:1000, liter:1000, liters:1000,
-  "fl oz":29.5735, "fl. oz":29.5735, "fluid ounce":29.5735, "fluid ounces":29.5735,
-  cup:236.588, cups:236.588, tbsp:14.7868, tbs:14.7868, tablespoon:14.7868, tablespoons:14.7868,
-  tsp:4.92892, teaspoon:4.92892, teaspoons:4.92892};
-function servingGrams(sTxt){
-  const t = String(sTxt||"").trim();
-  let m = t.match(/\(([\d.]+)\s*g\)/i);
-  if(m && parseFloat(m[1])>0) return parseFloat(m[1]);
-  const p = parseServQty(t.replace(/\([^)]*\)/g," "));
-  if(!p || !(p.q>0)) return null;
-  const words = p.rest.replace(/,.*$/,"").trim().toLowerCase().split(/\s+/).filter(Boolean);
-  if(!words.length) return p.q; /* a bare number is grams */
-  for(const k of [words.slice(0,2).join(" "), words[0]]){ const per = FOOD_UNIT_G[k]; if(per) return p.q*per; }
-  return null; /* "1 serving", "1 slice" etc.: no weight to check against */
-}
+/* servingGrams / FOOD_UNIT_G moved to core.js (2026.12.01-c) with grams per serving and cooking yields */
 document.getElementById("cNutrAdd").onclick = addNutrRow;
 
 /* ============ PROGRESS TAB ============ */
@@ -3859,6 +3935,50 @@ function updateMacroSplit(){
   const kg2 = goalWeight().lb/2.20462; /* 2026.11.30-d: the same weight the protein target is set from (7-day weigh-in average), so this reads 2.2 g/kg when it is */
   if(kg2>0 && p>0) st += " · protein " + (p/kg2).toFixed(1) + " g/kg";
   an.textContent = st;
+  paintGoalChecks();
+}
+/* ---- Goal checks (2026.12.01-c): does the plan agree with itself? ----
+   Calorie goal vs the macros it's split into, protein for your weight and goal, fat and
+   carbs inside the ranges that keep training and health on track, the goal type vs its
+   surplus, and the target weight vs the direction the plan moves you.
+   Sources: protein 1.6 g/kg is where added muscle levels off (Morton et al. 2018 meta-
+   analysis); 1.2 g/kg+ for active people keeping muscle (ISSN position stand 2017);
+   fat 20–35% of calories (IOM/NASEM AMDR); carbs 3–5 g/kg for moderate training
+   (ACSM / IOC sports nutrition consensus). */
+function goalChecks(){
+  const g = S.goals, tot = goalTotal(), out = [];
+  if(!(tot>0)) return out;
+  const ph = goalPhase(), label = PHASE_LABEL[ph], kg = goalWeight().lb/2.20462;
+  const p = +g.protein||0, c = +g.carbs||0, f = +g.fat||0, sum = p*4 + c*4 + f*9;
+  if((g.mode==="bulk" || g.mode==="lean") && !(+g.surplus>0))
+    out.push({lvl:"warn", t:"Your goal says "+label.toLowerCase()+" but there's no calorie surplus, so the plan holds your weight. Pick a gain rate on this page."});
+  if(sum>0 && Math.abs(sum - tot) > tot*0.05)
+    out.push({lvl:"warn", t:"Your macros add up to "+Math.round(sum).toLocaleString()+" kcal but your calorie goal is "+tot.toLocaleString()+" kcal. Meal plans and the day plan aim at the calorie goal, so the macro targets won't line up. Tap Calculate & Save to re-split them."});
+  if(kg>0 && p>0){
+    const gpk = p/kg, minP = ph==="maintain" ? 1.2 : 1.6;
+    if(gpk < minP - 0.05) out.push({lvl:"warn", t:"Protein is "+gpk.toFixed(1)+" g/kg. For "+label.toLowerCase()+", aim for at least "+minP+" g/kg (about "+Math.round(minP*kg)+" g): "+
+      (ph==="maintain" ? "that keeps muscle for people who train." : "muscle gain levels off around 1.6 g/kg, so less than that leaves gains on the table.")});
+    if(gpk > 3.0) out.push({lvl:"note", t:"Protein is "+gpk.toFixed(1)+" g/kg. Past about 2.2 g/kg it doesn't build more muscle; those calories could go to carbs for training."});
+  }
+  if(sum>0 && f>0){
+    const fs = f*9/tot;
+    if(fs < 0.20) out.push({lvl:"warn", t:"Fat is "+Math.round(fs*100)+"% of calories. Below 20% makes it hard to absorb vitamins A, D, E and K; 20–35% is the healthy range."});
+    else if(fs > 0.40) out.push({lvl:"note", t:"Fat is "+Math.round(fs*100)+"% of calories, above the 20–35% range. That can be fine on a bulk, but it leaves less room for carbs to fuel training."});
+  }
+  if(kg>0 && c>0 && (ph==="bulk" || ph==="lean") && c/kg < 3)
+    out.push({lvl:"note", t:"Carbs are "+(c/kg).toFixed(1)+" g/kg. For training while gaining, 3–5 g/kg keeps workouts fueled."});
+  const gw = +g.weight||0, cur = goalWeight().lb, wu = wUnit();
+  if(gw>0 && cur>0){
+    if((ph==="bulk" || ph==="lean") && gw < cur - 1) out.push({lvl:"warn", t:"Your target weight ("+wDisp(gw)+" "+wu+") is below your weight now ("+wDisp(cur)+" "+wu+"), but your plan is a "+label.toLowerCase()+". The plan moves you away from your target."});
+    if(ph==="maintain" && Math.abs(gw - cur) > 3) out.push({lvl:"note", t:"Maintain holds your weight, so it won't move you toward your target of "+wDisp(gw)+" "+wu+". Pick a gain rate to get there."});
+  }
+  return out;
+}
+function paintGoalChecks(){
+  const box = document.getElementById("goalWarn"); if(!box) return;
+  const cs = goalChecks();
+  box.innerHTML = cs.map(x=>'<div class="'+x.lvl+'">'+(x.lvl==="warn" ? "<b>Check:</b> " : "")+esc(x.t)+'</div>').join("");
+  box.style.display = cs.length ? "" : "none";
 }
 document.querySelectorAll("#pfAct .chip").forEach(c=>c.onclick=()=>{
   commitGoalsInputs();

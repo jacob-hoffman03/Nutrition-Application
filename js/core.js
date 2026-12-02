@@ -148,7 +148,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.01-b";
+const APP_VERSION = "2026.12.01-c";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -569,15 +569,170 @@ function parseServQty(t){
   if(m) return {q:+m[1], rest:m[2].trim()};
   return null;
 }
-function fmtAmount(f, serv){
+/* Serving → grams, so plausibility checks run on a metric base.
+   Household → metric equivalents per FDA (1 oz = 28.3495 g, 1 cup = 236.588 mL);
+   mL≈g assumes water-like density, fine for a sanity check. */
+/* 2026.12.01: "1/2 cup" used to read as 1 g (the regex stopped at the "/"), which
+   tripped the "serving is only 1 g" warning. Fractions now parse through
+   parseServQty, and unit words take their plural and long forms. */
+const FOOD_UNIT_G = {g:1, gram:1, grams:1, kg:1000, oz:28.3495, ounce:28.3495, ounces:28.3495,
+  lb:453.592, lbs:453.592, pound:453.592, pounds:453.592,
+  ml:1, milliliter:1, milliliters:1, l:1000, liter:1000, liters:1000,
+  "fl oz":29.5735, "fl. oz":29.5735, "fluid ounce":29.5735, "fluid ounces":29.5735,
+  cup:236.588, cups:236.588, tbsp:14.7868, tbs:14.7868, tablespoon:14.7868, tablespoons:14.7868,
+  tsp:4.92892, teaspoon:4.92892, teaspoons:4.92892};
+function servingGrams(sTxt){
+  const t = String(sTxt||"").trim();
+  let m = t.match(/\(([\d.]+)\s*g\)/i);
+  if(m && parseFloat(m[1])>0) return parseFloat(m[1]);
+  const p = parseServQty(t.replace(/\([^)]*\)/g," "));
+  if(!p || !(p.q>0)) return null;
+  const words = p.rest.replace(/,.*$/,"").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if(!words.length) return p.q; /* a bare number is grams */
+  for(const k of [words.slice(0,2).join(" "), words[0]]){ const per = FOOD_UNIT_G[k]; if(per) return p.q*per; }
+  return null; /* "1 serving", "1 slice" etc.: no weight to check against */
+}
+/* ============ GRAMS PER SERVING + RAW/COOKED (2026.12.01-c) ============
+   Every food carries g = the weight of one serving in grams (required on the form).
+   It is the one weight everything uses: logging in g/oz, the per-100 g view, the Bulk
+   score's kcal per gram, the plausibility check and the day plan. Older foods without
+   it fall back to an exact weight in their serving text ("(40 g)", "4 oz"), never a
+   guess from a cup or spoon (a cup of oats and a cup of milk weigh different amounts). */
+const MASS_UNIT_G = {g:1, gram:1, grams:1, kg:1000, oz:28.3495, ounce:28.3495, ounces:28.3495, lb:453.592, lbs:453.592, pound:453.592, pounds:453.592};
+function massGrams(sTxt){
+  const t = String(sTxt||"");
+  const m = t.match(/\(\s*([\d.]+)\s*g\s*\)/i);
+  if(m && +m[1]>0) return +m[1];
+  const p = parseServQty(t.replace(/\([^)]*\)/g," "));
+  if(!p || !(p.q>0)) return null;
+  const w = (p.rest.replace(/,.*$/,"").trim().toLowerCase().split(/\s+/)[0]) || "";
+  const per = MASS_UNIT_G[w];
+  return per ? Math.round(p.q*per*10)/10 : null;
+}
+function foodGrams(f){ if(!f) return 0; if(+f.g>0) return +f.g; return massGrams(f.s) || 0; }
+/* Cooking yields: cooked weight ÷ raw (or dry) weight. Approximate values from the USDA
+   Table of Cooking Yields for Meat and Poultry (2014) and standard grain/legume cooking
+   ratios. Meat and fish lose water (chicken breast ≈ 75% of its raw weight); rice,
+   pasta and lentils absorb it (rice ≈ 3x its dry weight). The form fills these in from
+   the name; you can type your own if you've weighed it. */
+const COOK_YIELDS = [
+  [/bacon/i, 0.30, "Bacon"],
+  [/\b(70\/30|73\/27|75\/25|80\/20)\b/i, 0.70, "80/20 ground beef"],
+  [/\b(85\/15|88\/12)\b/i, 0.72, "85/15 ground beef"],
+  [/\b(90\/10|93\/7|95\/5|96\/4)\b|extra lean ground/i, 0.76, "Lean ground beef"],
+  [/ground (beef|chuck|sirloin|round)|hamburger|beef patt|burger patt/i, 0.72, "Ground beef"],
+  [/ground (turkey|chicken|pork|lamb)/i, 0.75, "Ground turkey / chicken / pork"],
+  [/sausage|bratwurst|chorizo/i, 0.70, "Sausage"],
+  [/chicken (breast|tender)/i, 0.75, "Chicken breast"],
+  [/chicken (thigh|leg|drumstick|wing)|chicken\b/i, 0.72, "Chicken"],
+  [/turkey (breast|tenderloin|thigh)/i, 0.72, "Turkey"],
+  [/steak|sirloin|ribeye|rib eye|new york strip|filet|flank|skirt|brisket|tri.?tip|beef (chuck|round|stew|roast)|chuck roast|pot roast/i, 0.74, "Beef"],
+  [/pork (chop|loin|tenderloin|shoulder|butt|belly)|pork\b/i, 0.75, "Pork"],
+  [/lamb/i, 0.72, "Lamb"],
+  [/salmon|cod|tilapia|halibut|trout|mahi|swordfish|catfish|haddock|snapper|sea bass|fish fillet|tuna steak/i, 0.80, "Fish"],
+  [/shrimp|prawn|scallop/i, 0.80, "Shrimp"],
+  [/brown rice|wild rice/i, 2.8, "Brown rice"],
+  [/\brice\b/i, 3.0, "Rice"],
+  [/pasta|spaghetti|macaroni|penne|rotini|fettuccine|linguine|rigatoni|farfalle|orzo|noodle|ziti|elbow/i, 2.4, "Pasta"],
+  [/quinoa/i, 3.0, "Quinoa"],
+  [/couscous/i, 2.5, "Couscous"],
+  [/lentil/i, 2.5, "Lentils"],
+  [/\b(black|pinto|kidney|navy|garbanzo|cannellini|great northern|white|red) beans?\b|chickpea|split pea/i, 2.4, "Dried beans", /\b(dry|dried)\b/i]
+];
+/* already cooked or ready to eat as sold: no raw/cooked choice to make */
+const COOK_NONE = /deli|sliced|lunch ?meat|rotisserie|canned|can\b|jerky|smoked|pre-?cooked|fully cooked|ready|instant|90.?second|microwav|nugget|breaded|chips?\b|cakes?\b|crisp|cereal|bar\b|soup|sauce|frozen meal|dinner\b|shells? & cheese|mac & cheese|cup noodle|ramen/i;
+function cookYield(name, sTxt){
+  const n = String(name||""), s = String(sTxt||"");
+  if(COOK_NONE.test(n)) return null;
+  for(const [re, y, label, needs] of COOK_YIELDS){
+    if(!re.test(n)) continue;
+    if(needs && !needs.test(n+" "+s)) return null;
+    const state = /\bcooked\b/i.test(s) || /\bcooked\b/i.test(n) ? "cooked" : "raw";
+    return {y, label, state};
+  }
+  return null;
+}
+/* amounts in a food's units <-> servings. u: "serv", "g", "oz" (the weight the label is
+   for) or "gx"/"ozx" (the other state: cooked weight for a raw-labelled food, raw weight
+   for a cooked-labelled one). */
+function unitToServ(f, q, u){
+  q = +q||0;
+  if(!u || u==="serv") return q;
+  const gp = foodGrams(f);
+  if(!(gp>0)) return q;
+  let g = (u==="g"||u==="gx") ? q : (u==="oz"||u==="ozx") ? q*28.3495 : null;
+  if(g==null) return q;
+  if((u==="gx"||u==="ozx") && +f.yld>0) g = f.wt==="raw" ? g/f.yld : g*f.yld;
+  return g/gp;
+}
+function servToUnit(f, s, u){
+  s = +s||0;
+  if(!u || u==="serv") return s;
+  const gp = foodGrams(f);
+  if(!(gp>0)) return s;
+  let g = s*gp;
+  if((u==="gx"||u==="ozx") && +f.yld>0) g = f.wt==="raw" ? g*f.yld : g/f.yld;
+  return (u==="g"||u==="gx") ? g : g/28.3495;
+}
+function unitLabel(f, u){
+  const other = f && f.wt==="raw" ? "cooked" : "raw";
+  return u==="gx" ? "g "+other : u==="ozx" ? "oz "+other : u==="serv" ? "serving" : u;
+}
+/* Snapshot entry (2026.12.01-c): a logged entry keeps everything its day needs: the food's
+   numbers at that serving, its grams per serving, raw/cooked state, cost per serving,
+   grocery flag and the amount as you typed it (150 g cooked). Editing or deleting the food
+   later never changes a past day. Photos stay with the food by design. */
+function snapEntry(f, qty, eq){
+  qty = +qty||0;
+  const e = {id:uid(), n:f.n, s:f.s, qty, img:null, loc:f.loc||null,
+    cal:(+f.cal||0)*qty, p:(+f.p||0)*qty, c:(+f.c||0)*qty, f:(+f.f||0)*qty, kind:f.kind||"food",
+    nutrs:(f.nutrs||[]).map(x=>({n:x.n, amt:(+x.amt||0)*qty, u:x.u})), xw:!!f.xw};
+  const g = foodGrams(f); if(g>0) e.g = g;
+  if((f.wt==="raw" || f.wt==="cooked") && +f.yld>0){ e.wt = f.wt; e.yld = +f.yld; }
+  const uc = foodUnitCost(f); if(uc>0) e.uc = uc;
+  if(typeof isGrocery==="function") e.groc = !!isGrocery(f);
+  if(eq && eq.u && eq.u!=="serv" && +eq.q>0) e.eq = {q:+eq.q, u:eq.u};
+  return e;
+}
+/* Data check (2026.12.01-c): what's missing or doesn't add up on a food. Empty = clean. */
+function foodIssues(f){
+  if(!f || f.kind==="supp") return [];
+  const out = [], g = +f.g>0 ? +f.g : 0, cal = +f.cal||0, p = +f.p||0, c = +f.c||0, fat = +f.f||0;
+  if(!(g>0)) out.push("needs grams per serving");
+  if(!(cal>0)) out.push("no calories");
+  if(g>0 && p+c+fat > g*1.05) out.push("macros weigh more than the serving");
+  if(g>0 && cal/g > 9.5) out.push("over 9 kcal per gram");
+  const exp = 4*p+4*c+9*fat;
+  if(cal>0 && exp>0 && Math.abs(cal-exp) > Math.max(30, 0.25*Math.max(cal, exp))) out.push("calories don't match the macros");
+  if((f.wt==="raw" || f.wt==="cooked") && !(+f.yld>0)) out.push("raw/cooked without a cooking yield");
+  return out;
+}
+/* the amount a logged entry shows, from its own snapshot (never today's food settings) */
+function entryAmount(e){
+  if(!e) return "";
+  if(e.s==="manual entry") return "manual entry";
+  const q = (e.qty==null || isNaN(e.qty)) ? 1 : +e.qty;
+  const f = {n:e.n, s:e.s || "1 serving", g:e.g, wt:e.wt, yld:e.yld};
+  let out;
+  if(e.eq && e.eq.q>0 && e.eq.u!=="serv"){
+    const u = e.eq.u, v = +e.eq.q;
+    out = (u==="g"||u==="gx" ? String(Math.round(v)) : String(Math.round(v*100)/100))+" "+unitLabel(f, u);
+  } else out = fmtAmount(f, q, {noLast:true});
+  if(e.wt && !/\b(raw|cooked|dry|uncooked)\b/i.test(out) && !(e.eq && /x$/.test(e.eq.u))) out += " ("+e.wt+")";
+  return out;
+}
+function fmtAmount(f, serv, opts){
   serv = +serv || 0;
   const trim = v => String(Math.round(v*100)/100);
   const frac = v => { const w = Math.floor(v+1e-9), r = Math.round((v-w)*100)/100, g = {0.25:"¼", 0.5:"½", 0.75:"¾", 0.33:"⅓", 0.67:"⅔"}[r];
     return r===0 ? String(w) : g ? (w ? w+g : g) : trim(v); };
   const s = String((f && f.s) || "");
-  const ls = f && S.lastServ && S.lastServ[f.n];
-  const gp = (s.match(/([\d.]+)\s*g\b/i)||[])[1];
-  if(ls && (ls.u==="g" || ls.u==="oz") && +gp>0) return ls.u==="g" ? Math.round(serv*gp)+" g" : frac(Math.round(serv*gp/28.3495*4)/4)+" oz";
+  /* opts.noLast: a logged entry shows its own amount, not the unit you last used for this food */
+  const ls = !(opts && opts.noLast) && f && S.lastServ && S.lastServ[f.n];
+  if(ls && ["g","oz","gx","ozx"].indexOf(ls.u)>=0 && foodGrams(f)>0 && (ls.u.length<3 || +f.yld>0)){
+    const v = servToUnit(f, serv, ls.u);
+    return (ls.u==="g"||ls.u==="gx" ? String(Math.round(v)) : frac(Math.round(v*4)/4))+" "+unitLabel(f, ls.u);
+  }
   const p = parseServQty(s); /* fractions + mixed numbers: "1/2 cup", "1 1/2 cup" (2026.12.01) */
   const unitTxt = p ? p.rest.replace(/\(.*$/,"").replace(/,$/,"").trim() : "";
   if(!p || !(p.q>0) || !unitTxt) return frac(serv)+" × "+s;
@@ -625,7 +780,7 @@ function foodSplit(f){
   return sum>0 ? {p:pk/sum, c:ck/sum, f:fk/sum} : null;
 }
 function foodKcalPerGram(f){
-  const g = typeof servingGrams==="function" ? servingGrams(f && f.s) : null;
+  const g = foodGrams(f);
   return g>0 && f.cal>0 ? f.cal/g : null;
 }
 /* your goal's macro split, as shares of calories */
@@ -670,7 +825,7 @@ const PHASE_SORT = {bulk:"bulk", lean:"lean", maintain:"bal"};
    per package. Cost per serving = pr/ps, so a $1 jar with 4 servings = $0.25
    each. Logged entries look the food up by name, so prices apply retroactively. */
 function foodUnitCost(f){ return (f && f.pr>0 && f.ps>0) ? f.pr/f.ps : 0; }
-function entryCost(e){ const f = findFood(e.n); return f ? foodUnitCost(f)*(e.qty||1) : 0; }
+function entryCost(e){ if(e && typeof e.uc==="number") return e.uc*(e.qty||1); /* snapshot price (2026.12.01-c) */ const f = findFood(e.n); return f ? foodUnitCost(f)*(e.qty||1) : 0; }
 function mealCost(items){ return (items||[]).reduce((a,e)=>a+entryCost(e),0); }
 function dayCost(d){ return MEALS.reduce((a,m)=>a+mealCost((d.meals||{})[m]||[]),0); }
 function fmtCost(v){ return "$"+v.toFixed(2); }
@@ -930,7 +1085,7 @@ function renderDiary(){
       const eserv = e.s || "1 serving";
       /* 2026.11.30-h: the amount in the food's own units ("6 oz", "1½ cups cooked"); a
          supplement also lists what's in it; food entries no longer tack fiber/sodium on */
-      const amt = eserv==="manual entry" ? "manual entry" : fmtAmount({n:e.n, s:eserv}, eqty);
+      const amt = entryAmount(e); /* 2026.12.01-c: from the entry's own snapshot */
       const sub = (e.kind==="supp" && e.nutrs && e.nutrs.length)
         ? `${esc(amt)} · ${e.nutrs.map(x=>`${r1(x.amt)} ${esc(x.u)}`).join(" + ")}`
         : esc(amt);
@@ -2089,14 +2244,39 @@ function renderAnalysis(){
   const fib = fiberTotal(k), ft = fiberTarget();
   $("aFiber").innerHTML = '<div class="ana-frow"><span class="ana-ln">Fiber</span><div class="ana-ftrack"><i style="width:'+(ft>0 ? Math.min(100, fib/ft*100) : 0)+'%;background:'+MAC_COLOR.fi+'"></i></div>'+
     '<span class="ana-lv"><b>'+r1(fib)+'</b> / '+tgtTxt(ft)+' g</span></div>';
-  /* 3. biggest contributors */
-  const d = S.days[k] || emptyDay(), ents = [];
-  MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{ if(e && (+e.cal||0)>0) ents.push({e, m}); }));
-  ents.sort((a,b)=>(+b.e.cal||0)-(+a.e.cal||0));
+  /* 3. biggest contributors: one row per food (2026.12.01-c: the same food logged at two
+     meals used to show twice and split its share), amounts from each entry's snapshot */
+  const d = S.days[k] || emptyDay(), byFood = new Map();
+  MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{
+    if(!e || !((+e.cal||0)>0)) return;
+    const key = e.n==="Quick add" || e.n==="Photo log" ? e.n+"\u0001"+e.id : e.n;
+    const r = byFood.get(key) || {e, cal:0, p:0, ms:[], ents:[]};
+    r.cal += +e.cal||0; r.p += +e.p||0; if(r.ms.indexOf(m)<0) r.ms.push(m); r.ents.push(e);
+    byFood.set(key, r);
+  }));
+  const ents = [...byFood.values()].sort((a,b)=>b.cal-a.cal);
   $("aTop").innerHTML = ents.length ? ents.slice(0,5).map(x=>{ const e = x.e, im = entryImg(e);
+      const amt = x.ents.length===1 ? (e.s && e.s!=="manual entry" ? ' · '+esc(entryAmount(e)) : '') : ' · '+x.ents.length+' entries';
       return '<div class="ana-top">'+(im ? '<span class="ana-tth"><img src="'+im+'" alt=""></span>' : '<span class="ana-tth ana-tph" aria-hidden="true">'+esc((e.n||"?").charAt(0).toUpperCase())+'</span>')+
-        '<span class="ana-tn"><b>'+esc(e.n)+'</b><small><span class="ana-dot" style="background:'+MEAL_SEG[x.m]+'"></span>'+MEAL_LABEL[x.m]+(e.s && e.s!=="manual entry" ? ' · '+esc(fmtAmount({n:e.n, s:e.s}, e.qty||1)) : '')+'</small></span>'+
-        '<span class="ana-tv"><b>'+Math.round(e.cal).toLocaleString()+'</b> kcal<small>'+(t.cal>0 ? Math.round(e.cal/t.cal*100) : 0)+'% · '+Math.round(e.p||0)+' g protein</small></span></div>'; }).join("")
+        '<span class="ana-tn"><b>'+esc(e.n)+'</b><small>'+x.ms.map(m=>'<span class="ana-dot" style="background:'+MEAL_SEG[m]+'"></span>').join("")+(x.ms.length===1 ? MEAL_LABEL[x.ms[0]] : x.ms.length+' meals')+amt+'</small></span>'+
+        '<span class="ana-tv"><b>'+Math.round(x.cal).toLocaleString()+'</b> kcal<small>'+(t.cal>0 ? Math.round(x.cal/t.cal*100) : 0)+'% · '+Math.round(x.p)+' g protein</small></span></div>'; }).join("")
     : '<div class="ana-empty" style="padding:4px 0 2px">'+(isT ? "Log a meal and the foods that matter most show up here." : "Nothing was logged this day.")+'</div>';
   paintNutrients(k);
 }
+/* ---- data upgrade (2026.12.01-c), runs once ----
+   Foods get their grams per serving from an exact weight in their serving text where
+   there is one; logged entries get the food's grams and raw/cooked state, so every day
+   reads from its own snapshot. Prices are left off old entries on purpose: a price you
+   add later still applies to food you logged before it, as it always has. */
+function migrateSnapshots(st){
+  st = st || S;
+  (st.customFoods||[]).forEach(f=>{ if(f && !(+f.g>0)){ const g = massGrams(f.s); if(g>0) f.g = g; } });
+  const byName = new Map((st.customFoods||[]).map(f=>[f.n, f]));
+  Object.values(st.days||{}).forEach(d=>{ if(!d || !d.meals) return; MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{
+    if(!e || e.s==="manual entry") return;
+    const f = byName.get(e.n);
+    if(!(+e.g>0)){ const g = f ? foodGrams(f) : massGrams(e.s); if(g>0) e.g = g; }
+    if(f && !e.wt && (f.wt==="raw" || f.wt==="cooked") && +f.yld>0){ e.wt = f.wt; e.yld = +f.yld; }
+  })); });
+}
+if(!flagGet().snap1){ try{ migrateSnapshots(S); save(); }catch(err){} flagSet("snap1", 1); }

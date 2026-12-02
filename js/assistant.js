@@ -285,9 +285,7 @@ function aiServ(f, qy){
   return {serv:q, how:""};
 }
 function aiEntry(f, serv, ds){
-  const e = {id:uid(), n:f.n, s:f.s, qty:serv, img:null, loc:f.loc||null,
-    cal:(+f.cal||0)*serv, p:(+f.p||0)*serv, c:(+f.c||0)*serv, f:(+f.f||0)*serv, kind:f.kind||"food",
-    nutrs:(f.nutrs||[]).map(x=>({n:x.n, amt:x.amt*serv, u:x.u})), xw:!!f.xw};
+  const e = snapEntry(f, serv); /* full snapshot, same as the add sheet (2026.12.01-c) */
   if(ds===todayStr()) e.t = Date.now();
   return e;
 }

@@ -21,7 +21,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await sleep(400);
   try {
     ok(errors.length === 0, "boot with zero JS errors" + (errors.length ? " :: " + errors.slice(0, 3).join(" | ") : ""));
-    ok(ev("APP_VERSION") === "2026.12.01-b", "version 2026.12.01-b, got " + ev("APP_VERSION"));
+    ok(ev("APP_VERSION") === "2026.12.01-c", "version 2026.12.01-c, got " + ev("APP_VERSION"));
 
     /* ---- create a food WITH a location via the real form ---- */
     q("#newCustomBtn").click();
@@ -30,6 +30,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     ok(q("#cLocChips").style.display === "none", "no location chips before any food has one");
     setVal("cName", "Chinese Chicken Wrap");
     setVal("cServ", "1 wrap");
+    setVal("cGrams", "380");
     setVal("cCal", "970");
     setVal("fProt", "55"); setVal("fCarb", "105"); setVal("fFat", "37");
     setVal("cLoc", "The Stand");
