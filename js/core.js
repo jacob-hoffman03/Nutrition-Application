@@ -185,7 +185,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.02-o";
+const APP_VERSION = "2026.12.02-p";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -2525,60 +2525,115 @@ function bloatScore(ds){
   const score = Math.max(0, Math.min(100, Math.round(pts)));
   return {score, why, ahead, label: score<=25?"Comfortable":score<=50?"Full":score<=75?"Bloated":"Very bloated"};
 }
-/* ============ SCORE SHEETS (2026.12.02-h): each wheel opens its own sheet ============ */
-const scoreRows = a => a.map(w=>`<div class="irow">• ${esc(w)}</div>`).join("");
-const scoreAhead = a => a.length ? `<div class="irow sc-sub"><b>Coming up</b></div>`+a.map(w=>`<div class="irow sc-ahead">→ ${esc(w)}</div>`).join("") : "";
+/* ============ SHEET LAYOUT (2026.12.02-p) ============
+   Every sheet uses the Training sheet's layout: one line on what it means, the numbers as a
+   grid of squares (label, value, thin bar, one line why; tap a square for the whole line),
+   the reasons as short cards, and the detail folded underneath. Where a sheet covers more
+   than one thing, squares on top work as tabs. */
+const uiTone = v => v>=75 ? "hi" : v>=50 ? "mid" : "lo";
+function uiSq(label, val, pct, why, o){
+  o = o || {};
+  const tone = o.tone!=null ? o.tone : pct==null ? "" : uiTone(pct);
+  return `<div class="wosq${o.wide ? " wide" : ""}${o.none ? " wonone" : ""}"${o.title ? ` title="${esc(o.title)}"` : ""}><span>${esc(label)}</span><b class="${tone}">${val}</b>`
+    + (pct==null ? "" : `<i class="sqbar"><u class="${tone}" style="width:${Math.max(3, Math.min(100, Math.round(pct)))}%"></u></i>`)
+    + (why ? `<em>${why}</em>` : "") + `</div>`;
+}
+const uiSqs = a => `<div class="wosqs">${a.filter(Boolean).join("")}</div>`;
+function uiFold(label, meta, body, open){
+  return `<details class="wofold"${open ? " open" : ""}><summary><span>${label}</span>${meta ? `<em>${meta}</em>` : ""}</summary><div class="wofold-b">${body}</div></details>`;
+}
+const uiCap = h => `<p class="wocap">${h}</p>`;
+const uiSub = t => `<div class="wosub">${t}</div>`;
+const uiSrc = (h, label) => `<details class="isrc"><summary>${label||"Research and sources"}</summary><div class="irow">${h}</div></details>`;
+/* reasons: "what — why" becomes a card with the what in bold and the why clipped to two lines */
+function uiFacts(list, mark){
+  if(!list || !list.length) return "";
+  return `<div class="wofacts">` + list.map(s=>{
+    let head = s, rest = "";
+    const d = s.indexOf(" — "), p = s.indexOf(". ");
+    if(d>0){ head = s.slice(0, d); rest = s.slice(d+3); }
+    else if(p>0 && p<s.length-3){ head = s.slice(0, p+1); rest = s.slice(p+2); }
+    rest = rest.trim(); rest = rest.charAt(0).toUpperCase()+rest.slice(1);
+    return `<div class="wosq wofact${mark ? " "+mark : ""}"><b>${esc(head.trim())}</b>${rest.trim() ? `<em>${esc(rest.trim())}</em>` : ""}</div>`;
+  }).join("") + `</div>`;
+}
+/* tabs: [{k, label, val, sub, tone, body}], the squares on top pick the pane */
+function uiTabs(tabs, cur){
+  return `<div class="wotiles" role="group">` + tabs.map(t=>`<button type="button" class="wotile${t.k===cur ? " on" : ""}" data-wotab="${t.k}" aria-pressed="${t.k===cur}"><span>${t.label}</span><b class="${t.tone||""}">${t.val}</b><small>${t.sub||""}</small></button>`).join("") + `</div>`
+    + `<div class="wopanes" data-tab="${cur}">` + tabs.map(t=>`<section class="wopane${t.k===cur ? " on" : ""}" data-pane="${t.k}">${t.body}</section>`).join("") + `</div>`;
+}
+
+/* ============ SCORE SHEETS (2026.12.02-h): each wheel opens its own sheet ============
+   2026.12.02-p: squares and cards instead of a wall of bullet points. */
 function scoreDayLbl(ds){ return ds===todayStr() ? "today" : ds===addDays(todayStr(),-1) ? "yesterday" : new Date(ds+"T12:00:00").toLocaleDateString(undefined,{weekday:"short", month:"short", day:"numeric"}); }
 function adhSectionHTML(){
   const a = adherenceStats(), td = adherenceToday(), o = adherenceOutlook(), wu = typeof wUnit==="function" ? wUnit() : "lb";
   const pace = v => (v>=0 ? "+" : "−")+(typeof wDisp==="function" ? wDisp(Math.abs(v)) : Math.round(Math.abs(v)*10)/10).toFixed(1)+" "+wu+"/wk";
-  if(a.pct===null) return `<div class="irow"><b>Adherence:</b> no logged days in the last 2 weeks yet — log meals and this fills in.</div>`;
-  let h = `<div class="irow"><b>Adherence: ${a.pct}%</b> — ${a.hit} of ${a.n} logged days (last 14) hit calories within ±10% of that day's goal and protein at 90%+.</div>`;
-  const miss = [a.under ? a.under+" under your calories" : "", a.over ? a.over+" over" : "", a.pShort ? a.pShort+" short on protein" : ""].filter(Boolean);
-  if(miss.length) h += `<div class="irow">• Misses: ${miss.join(" · ")}.${a.under>a.over && goalPhase()!=="maintain" ? " On a "+PHASE_LABEL[goalPhase()].toLowerCase()+", coming in under is what slows the gain." : ""}</div>`;
-  if(a.run>=2) h += `<div class="irow">• ${a.run} hits in a row. 🔥</div>`;
+  const cap = uiCap(`<b>Adherence</b>: logged days that hit calories within ±10% of that day's goal and protein at 90%+.`);
+  if(a.pct===null) return cap + `<div class="woempty">No logged days in the last 2 weeks yet. Log meals and this fills in.</div>`;
+  const kc = v => Math.round(v).toLocaleString();
+  const sq = [uiSq("Last 14 days", a.pct+"%", a.pct, a.hit+" of "+a.n+" logged days hit")];
   if(td){
-    h += `<div class="irow sc-sub"><b>Today</b></div>`;
-    h += `<div class="irow">• ${td.hit ? "Today counts already ✓ — stay under "+Math.round(td.g*1.1).toLocaleString()+" kcal to keep it."
-      : td.over ? "Today is past "+Math.round(td.g*1.1).toLocaleString()+" kcal, so it won't count. Tomorrow's a fresh one."
-      : [td.calNeed>0 ? Math.round(td.calNeed).toLocaleString()+" kcal" : "", td.pNeed>0 ? Math.round(td.pNeed)+" g protein" : ""].filter(Boolean).join(" and ")+" more and today counts"+(td.room>0 ? " (stay under "+Math.round(td.g*1.1).toLocaleString()+" kcal)" : "")+"."}</div>`;
+    if(td.hit) sq.push(uiSq("Today", "Counts ✓", 100, "Today counts already ✓ — stay under "+kc(td.g*1.1)+" kcal to keep it."));
+    else if(td.over) sq.push(uiSq("Today", "Over", 0, "Today is past "+kc(td.g*1.1)+" kcal, so it won't count. Tomorrow's a fresh one."));
+    else {
+      const need = [td.calNeed>0 ? kc(td.calNeed)+" kcal" : "", td.pNeed>0 ? Math.round(td.pNeed)+" g protein" : ""].filter(Boolean);
+      const val = td.calNeed>0 ? kc(td.calNeed)+"<small> kcal</small>" : Math.round(td.pNeed)+"<small> g protein</small>";
+      sq.push(uiSq("Today needs", val, null, need.join(" and ")+" more and today counts"+(td.room>0 ? " (stay under "+kc(td.g*1.1)+" kcal)" : "")+"."));
+    }
   }
-  h += `<div class="irow sc-sub"><b>Where it's heading</b></div>`;
-  h += `<div class="irow">• Hit your next logged day and it reads <b>${a.ifHit}%</b>; miss it and it's ${a.ifMiss}%.</div>`;
+  if(a.run>=2) sq.push(uiSq("In a row", a.run+"<small> days</small>", null, a.run+" hits in a row. Keep it going."));
+  sq.push(uiSq("Next day", a.ifHit+"%<small> or "+a.ifMiss+"%</small>", null, "if your next logged day hits, or misses"));
+  if(o && o.rate!=null) sq.push(uiSq("Your pace", pace(o.rate), null, "plan "+pace(o.plan)));
+  let h = cap + uiSqs(sq);
+  const miss = [a.under ? a.under+" under your calories" : "", a.over ? a.over+" over" : "", a.pShort ? a.pShort+" short on protein" : ""].filter(Boolean);
+  if(miss.length) h += `<div class="wowhy womiss">Misses: ${miss.join(" · ")}.${a.under>a.over && goalPhase()!=="maintain" ? " On a "+PHASE_LABEL[goalPhase()].toLowerCase()+", coming in under is what slows the gain." : ""}</div>`;
+  let head = `<div class="irow">Hit your next logged day and it reads <b>${a.ifHit}%</b>; miss it and it's ${a.ifMiss}%.</div>`;
   if(o && o.rate!=null){
-    h += `<div class="irow">• Your logged days average ${o.bal>=0 ? "+" : "−"}${Math.round(Math.abs(o.bal)).toLocaleString()} kcal vs maintenance: about <b>${pace(o.rate)}</b>, vs your plan's ${pace(o.plan)}.</div>`;
-    if(o.weeks) h += `<div class="irow">• At that pace you'd reach ${typeof wDisp==="function" ? wDisp(o.goal) : o.goal} ${wu} in about ${o.weeks} week${o.weeks>1?"s":""} (around ${o.eta}). Your weigh-ins are the real check.</div>`;
-  } else if(o) h += `<div class="irow">• ${3-o.n} more fully logged day${3-o.n>1?"s":""} and this shows where your eating is taking your weight.</div>`;
-  h += `<div class="irow" style="color:var(--muted)">Sticking to the plan predicts results better than the plan itself (Burke et al. 2011).</div>`;
+    head += `<div class="irow">Your logged days average ${o.bal>=0 ? "+" : "−"}${kc(Math.abs(o.bal))} kcal vs maintenance: about <b>${pace(o.rate)}</b>, vs your plan's ${pace(o.plan)}.</div>`;
+    if(o.weeks) head += `<div class="irow">At that pace you'd reach ${typeof wDisp==="function" ? wDisp(o.goal) : o.goal} ${wu} in about ${o.weeks} week${o.weeks>1?"s":""} (around ${o.eta}). Your weigh-ins are the real check.</div>`;
+  } else if(o) head += `<div class="irow">${3-o.n} more fully logged day${3-o.n>1?"s":""} and this shows where your eating is taking your weight.</div>`;
+  h += uiFold("Where it's heading", o && o.rate!=null ? pace(o.rate) : "", head, false);
+  h += uiSrc("Sticking to the plan predicts results better than the plan itself (Burke et al. 2011).");
   return h;
 }
+const fatTone = lv => lv<=2 ? "hi" : lv===3 ? "mid" : "lo";
+const bloatTone = s => s==null ? "" : s<=25 ? "hi" : s<=50 ? "mid" : "lo";
 function fatigueSectionHTML(ds){
   ds = ds || viewDate();
   const t = tiredLevel(ds), af = alcBodyFactor(), kg = scoreBodyKg();
-  let h = `<div class="irow"><b>Fatigue ${scoreDayLbl(ds)}: ${t.level}/5 — ${t.label}.</b>${t.live ? "" : " Read as of 9 pm that day."}</div>`;
-  h += t.why.length ? scoreRows(t.why) : `<div class="irow">Nothing moving the needle right now.</div>`;
-  h += scoreAhead(t.ahead);
+  let h = uiCap(`<b>Fatigue ${scoreDayLbl(ds)}</b>: how tired what you ate and drank is likely to leave you.${t.live ? "" : " Read as of 9 pm that day."}`);
+  h += uiSqs([uiSq("Fatigue", t.level+"<small>/5</small>", t.level*20, esc(t.label)+(t.why.length ? " · "+t.why.length+" thing"+(t.why.length>1?"s":"")+" moving it" : ""), {tone:fatTone(t.level), wide:true})]);
+  h += t.why.length ? uiSub("What's moving it") + uiFacts(t.why) : `<div class="woempty">Nothing moving the needle right now.</div>`;
+  if(t.ahead.length) h += uiSub("Coming up") + uiFacts(t.ahead, "woahead");
   const you = [];
-  if(kg>0) you.push((Math.abs(af-1)<0.05 ? "drinks count at the standard rate" : "each drink counts ×"+af.toFixed(1))+" at "+(typeof wDisp==="function" ? wDisp(kg/0.45359237)+" "+wUnit() : Math.round(kg)+" kg")+(/^f/.test((S.goals.profile||{}).sex||"") ? " for a woman" : "")+" (Widmark's formula, vs an 80 kg man)");
-  if(S.goals.maintenance>0) you.push("a big meal for you is "+Math.round(bigMealKcal()).toLocaleString()+"+ kcal (35% of your maintenance)");
-  if(you.length) h += `<div class="irow sc-sub"><b>Scaled to you</b></div><div class="irow">• ${esc(you.join("; "))}.</div>`;
+  if(kg>0) you.push((Math.abs(af-1)<0.05 ? "Drinks count at the standard rate" : "Each drink counts ×"+af.toFixed(1))+" at "+(typeof wDisp==="function" ? wDisp(kg/0.45359237)+" "+wUnit() : Math.round(kg)+" kg")+(/^f/.test((S.goals.profile||{}).sex||"") ? " for a woman" : "")+" (Widmark's formula, vs an 80 kg man).");
+  if(S.goals.maintenance>0) you.push("A big meal for you is "+Math.round(bigMealKcal()).toLocaleString()+"+ kcal (35% of your maintenance).");
   const sNote = typeof hlSleepNote==="function" ? hlSleepNote() : "";
-  if(sNote) h += `<div class="irow">• ${esc(sNote)}</div>`;
-  h += `<div class="irow" style="color:var(--muted)">An estimate from what you ate and drank: last night's and today's drinks (Ebrahim 2013; Roehrs & Roth 2001), a carb-heavy or big recent meal (Burdakov 2005; Wells 1997), sugar (Mantantzis 2019), caffeine (McLellan 2016; Drake 2013), water late in the day (Ganio 2011), and running under your calories today or for days (Mountjoy 2018). Sleep, stress and illness matter too. Missing data never makes it worse.</div>`;
+  if(sNote) you.push(sNote);
+  if(you.length) h += uiFold("Scaled to you", "", you.map(x=>`<div class="irow">${esc(x)}</div>`).join(""), false);
+  h += uiSrc("An estimate from what you ate and drank: last night's and today's drinks (Ebrahim 2013; Roehrs & Roth 2001), a carb-heavy or big recent meal (Burdakov 2005; Wells 1997), sugar (Mantantzis 2019), caffeine (McLellan 2016; Drake 2013), water late in the day (Ganio 2011), and running under your calories today or for days (Mountjoy 2018). Sleep, stress and illness matter too. Missing data never makes it worse.", "How it's worked out");
   return h;
 }
 function bloatSectionHTML(ds){
   ds = ds || viewDate();
   const b = bloatScore(ds);
-  let h = `<div class="irow"><b>Bloat ${scoreDayLbl(ds)}: ${b.score===null ? "–" : b.score+"/100 — "+b.label}.</b></div>`;
-  h += b.why.length ? scoreRows(b.why) : `<div class="irow">${b.score===null ? "Log food and this predicts bloating." : "Nothing bloating you."}</div>`;
-  h += scoreAhead(b.ahead||[]);
-  h += `<div class="irow" style="color:var(--muted)">Predicted from sodium, fiber vs your usual, sugar and sugar alcohols, meal size for you, carbonation, water (drinks in your log count), fiber supplements, creatine and alcohol. In a randomized trial, high-sodium diets raised bloating risk 27% and high-fiber diets 41% (Peng et al., Am J Gastroenterol 2019).</div>`;
+  let h = uiCap(`<b>Bloat ${scoreDayLbl(ds)}</b>: how puffy or gassy today's food is likely to leave you.`);
+  h += uiSqs([uiSq("Bloat", b.score===null ? "–" : b.score+"<small>/100</small>", b.score===null ? null : b.score, b.score===null ? "Log food and this predicts bloating." : esc(b.label), {tone:bloatTone(b.score), wide:true})]);
+  if(b.why.length) h += uiSub("What's moving it") + uiFacts(b.why);
+  else if(b.score!==null) h += `<div class="woempty">Nothing bloating you.</div>`;
+  if((b.ahead||[]).length) h += uiSub("Coming up") + uiFacts(b.ahead, "woahead");
+  h += uiSrc("Predicted from sodium, fiber vs your usual, sugar and sugar alcohols, meal size for you, carbonation, water (drinks in your log count), fiber supplements, creatine and alcohol. In a randomized trial, high-sodium diets raised bloating risk 27% and high-fiber diets 41% (Peng et al., Am J Gastroenterol 2019).", "How it's worked out");
   return h;
 }
-function scoreInfoHTML(){
-  return adhSectionHTML()+fatigueSectionHTML()+bloatSectionHTML()+
-    `<div class="irow" style="color:var(--muted)">Rough predictions from your log, not medical verdicts.</div>`;
+/* the Information page's "Day scores": all three, one tab each */
+function scoreInfoHTML(tab){
+  const ds = viewDate(), a = adherenceStats(), t = tiredLevel(ds), b = bloatScore(ds);
+  return uiTabs([
+    {k:"adh", label:"Adherence", val:a.pct===null ? "–" : a.pct+"%", sub:"last 14 days", tone:a.pct===null ? "" : uiTone(a.pct), body:adhSectionHTML()},
+    {k:"fatigue", label:"Fatigue", val:t.level+"/5", sub:t.label, tone:fatTone(t.level), body:fatigueSectionHTML(ds)},
+    {k:"bloat", label:"Bloat", val:b.score===null ? "–" : b.score+"%", sub:b.score===null ? "log food" : b.label, tone:bloatTone(b.score), body:bloatSectionHTML(ds)}
+  ], tab || "adh") + `<div class="wowhy" style="margin-top:12px">Rough predictions from your log, not medical verdicts.</div>`;
 }
 
 /* ============ SCORE WHEELS (Diary hero minis) ============ */

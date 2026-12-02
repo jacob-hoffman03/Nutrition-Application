@@ -1,0 +1,120 @@
+/* Fuel 2026.12.02-p: one layout across the app (from the Training sheet).
+   1. Day scores: Adherence, Fatigue and Bloat are tabs; a tab switches in place and never
+      leaks into the Training sheet's remembered tab.
+   2. Each score sheet: a caption, squares, reasons as cards, detail folded.
+   3. Text sheets: each "Label: detail" paragraph folds under its label; the lead line and
+      safety notes stay open. The calorie goal shows its numbers as squares.
+   4. Groceries: List, Add and Running low are tabs with counts.
+   5. Medal case: rarity squares filter the collection.
+   6. Progress weekly review is a grid of squares; the custom food form folds its optional part.
+   7. Quit tracker: the nicotine card no longer shows the alcohol note. */
+const { JSDOM } = require("jsdom");
+const html = require("./_harness").appHtml();
+
+let pass = 0, fail = 0;
+const ok = (cond, name) => { if (cond) { pass++; console.log("  ✓ " + name); } else { fail++; console.log("  ✗ FAIL: " + name); } };
+const tick = ms => new Promise(r => setTimeout(r, ms || 80));
+
+(async () => {
+  const errors = [];
+  const dom = new JSDOM(html, {
+    url: "https://localhost/", runScripts: "dangerously", pretendToBeVisual: true,
+    beforeParse(w) {
+      w.addEventListener("error", e => errors.push(String(e.message)));
+      w.localStorage.setItem("fuel.flags.v1", JSON.stringify({ zeroReset: 1, calcNet: 1, snap1: 1, liq1: 1 }));
+    }
+  });
+  const w = dom.window, d = w.document;
+  await tick();
+  const ev = x => w.eval(x), $ = id => d.getElementById(id);
+  ev(`S.customFoods.push(
+    {n:"Meal", s:"1 plate", g:400, cal:900, p:50, c:100, f:30, nutrs:[{n:"Sodium", amt:2600, u:"mg"}], kind:"food"},
+    {n:"Oats", s:"1 cup", g:80, cal:300, p:10, c:54, f:5, nutrs:[], kind:"food", pr:4, ps:10});
+    S.goals.maintenance = 2600; S.goals.surplus = 250; S.goals.mode = "lean"; S.goals.protein = 150; S.goals.carbs = 330; S.goals.fat = 80;
+    S.goals.profile.activityKey = "moderate"; S.goals.profile.sex = "m"; S.goals.profile.weightLb = 180; S.weights = [];
+    S.days = {}; save();`);
+  const log = (m, n, q, ds) => ev(`(()=>{ const k=${JSON.stringify(ds)}||todayStr(); if(!S.days[k]) S.days[k]=emptyDay(); const e=snapEntry(findFood(${JSON.stringify(n)}), ${q||1}); e.t=Date.now(); S.days[k].meals.${m}.push(e); save(); })()`);
+  for (let i = 1; i <= 6; i++) log("lunch", "Meal", 4, ev(`addDays(todayStr(),-${i})`));
+  log("lunch", "Meal", 1);
+  ev(`renderDiary()`);
+  const ib = () => $("infoBody");
+
+  console.log("day scores: three tabs");
+  ev(`openInfo("scores")`);
+  ok($("infoTitle").textContent === "Day scores" && ib().querySelectorAll(".wotile").length === 3, "the sheet opens with three score squares");
+  ok(ib().querySelector('.wopane.on[data-pane="adh"]') && ib().querySelector(".wopanes").dataset.tab === "adh", "Adherence is the first tab");
+  ib().querySelector('[data-wotab="fatigue"]').click();
+  ok(ib().querySelector('.wopane.on[data-pane="fatigue"]') && !ib().querySelector('.wopane.on[data-pane="adh"]'), "tapping Fatigue shows only its pane");
+  ok(ib().querySelector('[data-wotab="fatigue"]').classList.contains("on") && ib().querySelector('[data-wotab="fatigue"]').getAttribute("aria-pressed") === "true", "…and marks its square");
+  ok(ev(`woInfoTab`) === null, "a score tab never becomes the Training sheet's tab");
+  ev(`openInfo("training")`);
+  ok(/^(growth|recovery|adherence)$/.test(ib().querySelector(".wopanes").dataset.tab), "the Training sheet still opens on one of its own tabs");
+
+  console.log("score sheets: caption, squares, cards, folds");
+  ev(`openInfo("adh")`);
+  ok(ib().querySelector(".wocap") && ib().querySelectorAll(".wosqs .wosq").length >= 3, "Adherence: a caption and its numbers as squares");
+  ok([...ib().querySelectorAll(".wofold > summary")].some(s => /Where it's heading/.test(s.textContent)), "where it's heading folds");
+  ok(/Misses: 6 over/.test(ib().textContent), "the misses line stays: " + (ib().querySelector(".womiss") || {}).textContent);
+  ev(`openInfo("bloat")`);
+  ok(ib().querySelector(".wosq.wide") && ib().querySelector(".wofacts .wofact"), "Bloat: one wide square and the reasons as cards");
+  const fact = ib().querySelector(".wofact");
+  ok(fact && fact.querySelector("b") && !/ — /.test(fact.querySelector("b").textContent), "a reason's card leads with the what; the why sits under it: " + (fact && fact.querySelector("b").textContent));
+  const em = fact && fact.querySelector("em");
+  if (em) { fact.click(); ok(fact.classList.contains("full"), "tapping a card shows its whole why"); }
+  ok(ib().querySelector("details.isrc"), "the method folds under How it's worked out");
+  ev(`openInfo("fatigue")`);
+  ok(/Fatigue today/.test(ib().textContent) && ib().querySelector(".wosq.wide"), "Fatigue: caption names the day, one wide square");
+
+  console.log("text sheets fold by topic");
+  ev(`openInfo("athlete")`);
+  const folds = [...ib().querySelectorAll(":scope > details.ifold")];
+  ok(folds.length >= 4, "How your number works: " + folds.length + " topics fold under their labels");
+  ok(ib().firstElementChild.classList.contains("irow"), "the lead line stays open");
+  ok(folds.some(f => /Macros/.test(f.querySelector("summary").textContent)) && /2\.2 g\/kg/.test(ib().textContent), "a fold keeps its text (Macros: 2.2 g/kg)");
+  ok(folds.every(f => /^[A-Z]/.test(f.querySelector(".wofold-b").textContent.trim())), "the text under each label starts with a capital");
+  ev(`openInfo("health")`);
+  ok(ib().querySelector(":scope > .ikeep") && /Not medical advice/.test(ib().querySelector(":scope > .ikeep").textContent), "the safety note stays open");
+  ev(`openInfo("water")`);
+  ok(ib().querySelectorAll(".wosqs .wosq").length === 2 && [...ib().querySelectorAll("details.ifold summary")].some(s => /What raises it/.test(s.textContent)), "Water target: squares, then topics");
+  ev(`S.goals.profile.age = 25; S.goals.profile.heightIn = 70; S.goals.profile.units = "imp"; commitGoals("t"); openInfo("goaldetail")`);
+  const gt = ev(`Math.round(goalTotal()).toLocaleString()`);
+  ok(ib().querySelectorAll(".wosqs .wosq").length === 3 && ib().querySelector(".wosq.wide").textContent.includes(gt), "calorie goal: daily goal (" + gt + "), maintenance and surplus as squares");
+
+  console.log("groceries: tabs");
+  ev(`S.groceries = []; save(); showView("groceries")`);
+  ok(d.querySelector('#grocTabs [data-vtab="add"]').classList.contains("on") && d.querySelector('.card[data-vpane="add"]').classList.contains("vshow"), "an empty list opens on Add");
+  ok(!d.querySelector('.card[data-vpane="list"]').classList.contains("vshow"), "…with the list card hidden");
+  ev(`S.groceries.push({n:"Oats", qty:2}); save(); renderGroceries()`);
+  ok($("grocTabList").textContent === "2" || $("grocTabList").textContent === "1", "the List square counts what's left: " + $("grocTabList").textContent);
+  ok($("grocTabListSub").textContent === "$8.00", "…and the predicted total: " + $("grocTabListSub").textContent);
+  d.querySelector('#grocTabs [data-vtab="list"]').click();
+  ok(d.querySelector('.card[data-vpane="list"]').classList.contains("vshow") && !d.querySelector('.card[data-vpane="add"]').classList.contains("vshow"), "tapping List shows the list");
+  ok(+$("grocTabAdd").textContent >= 2, "the Add square counts your foods: " + $("grocTabAdd").textContent);
+  ev(`showView("diary"); showView("groceries")`);
+  ok(d.querySelector('#grocTabs [data-vtab="list"]').classList.contains("on"), "coming back keeps your tab");
+
+  console.log("medal case: rarity squares");
+  ev(`showView("medals")`);
+  ok(d.querySelectorAll("#mCaseBar .rtab").length === 6 && d.querySelector('#mCaseBar [data-rtab="all"]').classList.contains("on"), "All plus five rarities, All first");
+  const allGroups = d.querySelectorAll("#mCaseGroups .casegrid").length;
+  d.querySelector('#mCaseBar [data-rtab="rare"]').click();
+  ok(allGroups === 5 && d.querySelectorAll("#mCaseGroups .casegrid").length === 1 && /Rare/.test($("mCaseGroups").textContent), "tapping Rare shows only rare medals");
+  d.querySelector('#mCaseBar [data-rtab="all"]').click();
+
+  console.log("weekly review, custom food form, quit tracker");
+  ev(`showView("progress"); paintWeeklyReview()`);
+  ok($("wkrevRows").classList.contains("wosqs") && $("wkrevRows").querySelectorAll(".wosq").length >= 4, "the weekly review is a grid of squares");
+  ev(`resetCustomForm()`);
+  ok($("cMore") && $("cMore").open === false && $("cMore").contains($("cPrice")) && $("cMore").contains($("cLoc")) && $("cMore").contains($("cGrocRow")), "a new food: price, store and groceries fold away");
+  ev(`editCustomFood("Oats")`);
+  ok($("cMore").open === true && $("cPrice").value === "4", "editing a food with a price opens the fold so you see it");
+  ev(`document.querySelectorAll(".sheet.open").forEach(s=>s.classList.remove("open"))`);
+  ev(`showView("quit")`);
+  const nic = $("qtNic"), alc = $("qtAlc");
+  ok(nic && !/social drinker/.test(nic.textContent) && /lungs/.test(nic.textContent), "the nicotine card has its own note");
+  ok(alc && /social drinker/.test(alc.textContent), "the alcohol card keeps its note");
+
+  ok(errors.length === 0, "no script errors (" + errors.join("; ") + ")");
+  console.log("\n" + pass + " passed, " + fail + " failed");
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

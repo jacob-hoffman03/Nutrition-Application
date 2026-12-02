@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2026.12.02-o">
+<link rel="stylesheet" href="styles.css?v=2026.12.02-p">
 </head>
 <body>
 <div id="app">
@@ -290,11 +290,14 @@
         <button class="chip" data-k="extra" title="Extra Active: very intense exercise daily, or physical job">Extra active</button>
       </div>
       <div id="hlActTip"></div>
-      <div style="border-top:1px solid var(--line); margin-top:14px; padding-top:12px">
-        <div class="flabel" style="margin:0 0 6px">The math — BMR × activity</div>
-        <div class="gsub" id="formulaEq" style="margin:0 0 8px"></div>
-        <div id="formulaTable"></div>
-      </div>
+      <!-- 2026.12.02-p: the math folds away, one tap to open -->
+      <details class="wofold gmath" style="margin-top:14px">
+        <summary><span>The math: BMR × activity</span><em id="formulaMeta"></em></summary>
+        <div class="wofold-b">
+          <div class="gsub" id="formulaEq" style="margin:0 0 8px"></div>
+          <div id="formulaTable"></div>
+        </div>
+      </details>
     </div>
 <div class="gsec" id="gsecWater">
       <div class="ghead"><span>Water</span><b class="gval" id="waterHeadVal"></b><span class="gchev">›</span></div>
@@ -606,13 +609,19 @@
     <div id="hmBody" style="margin-top:12px"></div>
   </section>
 
-  <section class="view" id="view-groceries">
+  <section class="view vtabbed" id="view-groceries">
     <div class="topbar">
       <button class="tbtn" id="grocBack" aria-label="Back">‹</button>
       <h1>Groceries</h1>
       <div style="width:44px"></div>
     </div>
-    <div class="card" style="margin-top:12px">
+    <!-- 2026.12.02-p: three squares on top pick the card: your list, adding foods, running low -->
+    <div class="wotiles vtabs" id="grocTabs" role="group" aria-label="Groceries">
+      <button type="button" class="wotile" data-vtab="list"><span>List</span><b id="grocTabList">0</b><small id="grocTabListSub">to buy</small></button>
+      <button type="button" class="wotile" data-vtab="add"><span>Add</span><b id="grocTabAdd">0</b><small>your foods</small></button>
+      <button type="button" class="wotile" data-vtab="low"><span>Running low</span><b id="grocTabLow">0</b><small>from your log</small></button>
+    </div>
+    <div class="card" data-vpane="list">
       <div class="flabel" style="margin:0">This week's shop</div>
       <div class="hint" id="grocSummary" style="margin-top:4px"></div>
       <div class="gprog"><div class="gprogbar" id="grocProg" style="width:0%"></div></div>
@@ -624,7 +633,7 @@
         <button class="ghostbtn" id="grocReset" style="flex:1">Uncheck all</button>
       </div>
     </div>
-    <div class="card">
+    <div class="card" data-vpane="add">
       <div class="flabel" style="margin:0 0 8px">Add to list</div>
       <input class="gsearch" id="grocSearch" placeholder="Search your foods or type an item" autocomplete="off">
       <div class="gchips" id="grocStaples"></div>
@@ -632,11 +641,12 @@
       <div class="gpickhead" id="grocPickHead"></div>
       <div class="gpickscroll" id="grocPick"></div>
     </div>
-    <div class="card" id="grocSuggCard">
+    <div class="card" id="grocSuggCard" data-vpane="low">
       <div class="flabel" style="margin:0 0 2px">Running low?</div>
-      <div class="hint" style="margin:0 0 4px">Predicted from your last 14 days of logs — how much you eat, and how often.</div>
+      <div class="hint" style="margin:0 0 4px">Predicted from your last 14 days of logs: how much you eat, and how often.</div>
       <div id="grocSugg"></div>
     </div>
+    <div class="woempty" id="grocLowEmpty" data-vpane="low">Nothing running low. Log food for a week or two and Fuel predicts what you'll need.</div>
   </section>
 
   <section class="view" id="view-medals">
@@ -651,7 +661,7 @@
       <div class="rangenote" id="mMedalHint" style="margin-top:10px"></div>
     </div>
     <div class="card">
-      <div class="flabel" style="margin:0 0 8px">Collection · grouped by rarity</div>
+      <div class="flabel" style="margin:0 0 8px">Collection by rarity</div>
       <div class="casebar" id="mCaseBar"></div>
       <div id="mCaseGroups"></div>
     </div>
@@ -1068,13 +1078,15 @@
           <div class="cnote" id="cWtNote"></div>
         </div>
       </div>
-      <div class="cfsec">Price <span style="font-weight:400">(optional)</span></div>
+      <!-- 2026.12.02-p: price, store and the grocery switch are optional: they fold away -->
+      <details class="wofold cfmore" id="cMore"><summary><span>Price, store and groceries</span><em>optional</em></summary><div class="wofold-b">
+      <div class="cfsec">Price</div>
       <div class="cfcard">
         <div class="cfrow"><span>Price <span class="chint">$ · whole package</span></span><input id="cPrice" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Optional"></div>
         <div class="cfrow"><span>Servings <span class="chint">per package</span></span><input id="cPServ" type="number" inputmode="decimal" min="0" placeholder="Optional"></div>
         <div style="padding:2px 0 12px;font-size:12px;color:var(--muted)">A $1 jar with 4 servings counts as $0.25 each — meals and days add it up automatically.</div>
       </div>
-      <div class="cfsec">Location <span style="font-weight:400">(optional)</span></div>
+      <div class="cfsec">Location</div>
       <div class="cfcard">
         <div class="cfrow"><span>From <span class="chint">restaurant or store</span></span><input id="cLoc" placeholder="e.g. The Stand, Costco"></div>
         <div class="chips" id="cLocChips" style="padding:2px 0 8px"></div>
@@ -1083,6 +1095,7 @@
       <!-- GROCERY ITEM switch (2026.11.30-j): off keeps a food (fast food, restaurant meals) out of Groceries -->
       <div class="cfsec">Groceries</div>
       <div class="cfcard"><div class="wdet grocsw" id="cGrocRow" role="switch" aria-checked="true" tabindex="0"><div><div class="wt">Grocery item</div><div class="ws" id="cGrocHint">Shows on your grocery list and its suggestions. Turn off for fast food and restaurant meals.</div></div><button class="wtgl on" id="cGrocTgl" type="button" tabindex="-1" aria-hidden="true"><span class="knob"></span></button></div></div>
+      </div></details>
       <div id="cFoodNutrSec">
         <div class="cfsec">Nutrition Facts</div>
         <div class="cfcard" id="cFoodNutrBox"></div>
@@ -1155,16 +1168,16 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.02-o"></script>
-<script src="js/app.js?v=2026.12.02-o"></script>
-<script src="js/gestures.js?v=2026.12.02-o"></script>
-<script src="js/autopilot.js?v=2026.12.02-o"></script>
-<script src="js/health.js?v=2026.12.02-o"></script>
-<script src="js/meals.js?v=2026.12.02-o"></script>
-<script src="js/supps.js?v=2026.12.02-o"></script>
-<script src="js/workouts.js?v=2026.12.02-o"></script>
-<script src="js/assistant.js?v=2026.12.02-o"></script>
-<script src="js/talk.js?v=2026.12.02-o"></script>
-<script src="js/boot.js?v=2026.12.02-o"></script>
+<script src="js/core.js?v=2026.12.02-p"></script>
+<script src="js/app.js?v=2026.12.02-p"></script>
+<script src="js/gestures.js?v=2026.12.02-p"></script>
+<script src="js/autopilot.js?v=2026.12.02-p"></script>
+<script src="js/health.js?v=2026.12.02-p"></script>
+<script src="js/meals.js?v=2026.12.02-p"></script>
+<script src="js/supps.js?v=2026.12.02-p"></script>
+<script src="js/workouts.js?v=2026.12.02-p"></script>
+<script src="js/assistant.js?v=2026.12.02-p"></script>
+<script src="js/talk.js?v=2026.12.02-p"></script>
+<script src="js/boot.js?v=2026.12.02-p"></script>
 </body>
 </html>

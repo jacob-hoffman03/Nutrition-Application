@@ -29,6 +29,12 @@ A private, phone-first nutrition tracker in the style of the RENPHO Health app, 
 - Nutrition Analysis: calories by meal, macro rings, your calorie split against your goal's, and today's biggest contributors. The full nutrient list starts folded into Vitamins, Minerals, Fats and Carbs & fiber.
 - Look: Poppins for every word and number, tight corners (10 px cards, 5–6 px controls), white cards with hairline edges on a soft grey page, small uppercase page titles and section labels, and a flat white tab bar with an accent dash over the active tab. Your theme colour fills one card per page (Diary intake, Progress weight, Profile goal, Calorie Goal), the + button and main buttons; selected chips are black.
 - Short by default: cards and sheets lead with the number and one line on what to do. The research, citations and method behind a number fold under "Research and sources", "How it's worked out" or "Where the numbers come from", one tap away.
+- One layout everywhere: every sheet works like the Training sheet. It opens with one line on what it means. The numbers show as squares (label, value, thin bar, one line why; tap for the whole line), and the reasons behind a score show as short cards. Detail folds by topic: a "Label: detail" paragraph folds under its label, while the lead line and safety notes stay open. Where a page or sheet covers several things, squares on top work as tabs:
+  - Day scores in Information: Adherence, Fatigue, Bloat
+  - Training: Growth, Recovery, Adherence
+  - Groceries: List, Add, Running low, each with its count
+  - Medal case: All, or one rarity
+- Other folds and squares: Progress's weekly review is a grid of squares, Calorie Goal folds the BMR math, and the custom food form folds price, store and the grocery switch (they open when a food has them set).
 
 All data is stored in the phone's browser (localStorage). Nothing you log is sent to any server. The only outside request is the Poppins font, which loads from Google Fonts.
 

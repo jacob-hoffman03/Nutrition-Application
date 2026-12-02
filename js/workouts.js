@@ -854,8 +854,11 @@ let woInfoDs = null;
     /* a score square switches the tab in place, keeping your scroll */
     const tb = ev.target.closest("[data-wotab]");
     if(tb){
-      woInfoTab = tb.dataset.wotab;
-      const panes = ib.querySelector(".wopanes"); if(panes) panes.dataset.tab = woInfoTab;
+      /* 2026.12.02-p: every tabbed sheet uses this; only the Training sheet remembers its tab */
+      const k = tb.dataset.wotab;
+      if(/^(growth|recovery|adherence)$/.test(k)) woInfoTab = k;
+      const panes = ib.querySelector(".wopanes");
+      if(panes){ panes.dataset.tab = k; panes.querySelectorAll(":scope > .wopane").forEach(p=>p.classList.toggle("on", p.dataset.pane===k)); }
       ib.querySelectorAll("[data-wotab]").forEach(x=>{ const on = x===tb; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); });
       haptic(); return;
     }

@@ -315,7 +315,10 @@ function qtRenderTracker(key){
     html += '<div class="qt-sub">Not started yet \u2014 set your last day and tap start.</div>'
       + '<div class="qt-editrow"><input type="date" id="qt-'+key+'-date" value="'+dv+'" max="'+dv+'" aria-label="Last day">'
       + '<button class="qt-start" id="qt-'+key+'-start" style="width:auto;flex:1">Start counter</button></div>'
-      + '<div class="qt-note">For a social drinker there is no withdrawal here \u2014 this timeline tracks sleep, hydration, liver, mood, weight and skin recovery.</div>';
+      /* 2026.12.02-p: the nicotine card showed the alcohol note too */
+      + '<div class="qt-note">'+(key==="nicotine"
+        ? "The timeline follows withdrawal, cravings, your lungs and circulation, day by day."
+        : "For a social drinker there is no withdrawal here. The timeline follows sleep, hydration, liver, mood, weight and skin.")+'</div>';
   } else {
     var pi = qtPhaseIdx(def.phases, h);
     var done = pi>=def.phases.length;

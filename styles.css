@@ -2386,3 +2386,78 @@ body{letter-spacing:-.005em;}
 .wf .wf-tip.wf-tip-ok{color:#0f7a54;}
 .wosq.wogo{cursor:pointer; border-style:dashed; border-color:var(--line-2);}
 .wosq.wogo > em{color:var(--acc-deep);}
+
+/* ===== 2026.12.02-p: ONE LAYOUT FOR EVERY SHEET + LAST OFF-THEME COLOURS =====
+   The Training sheet's caption, squares, cards and folds, used app-wide. */
+.wopane.on{display:block; animation:fade .18s ease;}
+.wosq.wide{grid-column:1 / -1;}
+.wosub{font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:14px 0 6px;}
+.wofacts{display:grid; grid-template-columns:1fr; gap:6px; margin:0 0 6px;}
+.wosq.wofact{padding:9px 11px; gap:2px;}
+.wosq.wofact > b{font-size:13.5px; font-weight:600; line-height:1.35; font-variant-numeric:normal;}
+.wosq.wofact:has(em){cursor:pointer;}
+.wosq.wofact.woahead{border-left:3px solid var(--acc);}
+.womiss{margin:-2px 0 10px;}
+.infbody .wofold .irow{font-size:13.5px; line-height:1.55; margin-bottom:8px;}
+.infbody .wofold-b > .irow:last-child{margin-bottom:0;}
+.infbody > .wofold:first-child{border-top:none;}
+.infbody .wosqs + .irow, .infbody .wosqs + .wofold{margin-top:2px;}
+/* sheets: top corners match the tighter cards */
+.sheet .panel{border-top-left-radius:12px; border-top-right-radius:12px;}
+/* hard-coded purples left from the old theme follow your theme colour */
+.qt-open{color:var(--acc);}
+.qt-save, .qt-start{background:var(--acc); border-radius:var(--r-ctl);}
+.mprogbar{background:var(--fill-2);}
+.mprogbar i, .road-pfill, .wgoalbar i{background:var(--acc);}
+.mcasebtn{background:var(--acc); border-radius:var(--r-ctl); box-shadow:none;}
+/* pages with tabs (Groceries): squares on top pick the card */
+.vtabbed .vtabs{margin:12px 0 10px;}
+.vtabbed [data-vpane]:not(.vshow){display:none !important;}
+.vtabbed .card[data-vpane]{margin-top:0;}
+.vtabs .wotile b{font-size:22px;}
+/* the nine "sort your foods" chips: one line you swipe, like the supplements Due row */
+#grocPickChips{display:flex; flex-wrap:nowrap; overflow-x:auto; gap:6px; scrollbar-width:none; -webkit-overflow-scrolling:touch; margin:10px -16px 4px; padding:0 16px;}
+#grocPickChips::-webkit-scrollbar{display:none;}
+#grocPickChips .chip{flex:none; padding:7px 12px; white-space:nowrap;}
+.vtabs .wotile{background:var(--card); box-shadow:var(--sh-1);}
+.vtabs .wotile.on{box-shadow:none;}
+#grocStaples{flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; margin-left:-16px; margin-right:-16px; padding-left:16px; padding-right:16px; align-items:center;}
+#grocStaples::-webkit-scrollbar{display:none;}
+#grocStaples > *{flex:none; white-space:nowrap;}
+/* Goals: section heads (Water) match the small uppercase labels; macro tiles become squares */
+.ghead{font-size:12px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); margin:22px 4px 10px;}
+.ghead::before{width:14px; height:3px; border-radius:2px;}
+.ghead .gval{text-transform:none; letter-spacing:0; font-size:12.5px; font-weight:600;}
+.ghead .gchev{font-size:18px;}
+.m3{position:relative; overflow:hidden; text-align:left; padding:12px 11px 10px; border-radius:var(--r-in); border:1px solid var(--line);}
+.m3.c, .m3.p, .m3.f{background:var(--card);}
+.m3::before{content:""; position:absolute; left:0; right:0; top:0; height:3px;}
+.m3.c::before{background:#7e7ef2;} .m3.p::before{background:#12cfae;} .m3.f::before{background:#fb6f84;}
+.m3 .mn{font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted);}
+.m3 .mp{font-size:20px; font-weight:700; margin:4px 0 1px;}
+.m3 .mg{justify-content:flex-start;}
+.gmath{border-bottom:none !important;}
+.gmath > summary{padding:12px 2px 10px;}
+.qt-note{font-size:12.5px; line-height:1.45; color:var(--muted); margin-top:10px;}
+/* Analysis macro rings: white squares with a hairline, like the rest */
+.ana-mac{background:var(--card); border:1px solid var(--line);}
+/* Medal case: rarity squares as tabs */
+#mCaseBar{display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; margin:0 0 4px;}
+.rtab{font-family:inherit; text-align:left; background:var(--card); border:1px solid var(--line); border-radius:var(--r-in); padding:8px 9px 7px; display:flex; flex-direction:column; gap:2px; cursor:pointer; color:var(--ink); position:relative;}
+.rtab > span{font-size:10.5px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted);}
+.rtab > b{font-size:16px; font-weight:700; font-variant-numeric:tabular-nums;}
+.rtab > b small{font-size:11px; font-weight:600; color:var(--muted);}
+.rtab .sqbar{margin:2px 0 0;}
+.rtab.on{border-color:var(--ink); box-shadow:inset 0 0 0 .5px var(--ink);}
+.rtab.on::after{content:""; position:absolute; bottom:-1px; left:50%; width:16px; height:3px; margin-left:-8px; border-radius:3px 3px 0 0; background:var(--acc);}
+/* Weight sheet: Trend/Stats/History and W–All pick like every other segmented control
+   (white raised pill on grey), not a filled accent block */
+.wtseg, .wrange{background:#ebebee; padding:2px; gap:0;}
+.wtseg button, .wrange button{border-radius:4px;}
+.wtseg button.on, .wrange button.on{background:#fff; color:var(--ink); box-shadow:0 3px 8px rgba(0,0,0,.10), 0 1px 1px rgba(0,0,0,.04);}
+/* custom food form: section labels match the small uppercase labels */
+.cfsec{font-size:11px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin:18px 2px 8px;}
+.cfsec .ph, .cfsec span{text-transform:none; letter-spacing:0; font-weight:500;}
+.cfmore{margin-top:14px; border-bottom:1px solid var(--line);}
+.cfmore > summary{padding:12px 2px;}
+.cfmore .wofold-b > .cfsec:first-child{margin-top:4px;}

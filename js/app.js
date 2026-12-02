@@ -867,6 +867,8 @@ function editCustomFood(name){
   document.getElementById("cPrice").value = f.pr || "";
   document.getElementById("cPServ").value = f.ps || "";
   document.getElementById("cLoc").value = f.loc || "";
+  /* a food with a price, store or off the grocery list opens its fold so you see what's set */
+  const cm = document.getElementById("cMore"); if(cm) cm.open = !!(f.pr || f.ps || f.loc || f.groc===false);
   if(isSupp){
     document.getElementById("cP").value = f.p || "";
     document.getElementById("cC").value = f.c || "";
@@ -904,6 +906,7 @@ function resetCustomForm(){
   document.querySelector("#csheet h2").textContent = "Create Custom Food";
   document.getElementById("cSave").textContent = "Save";
   ["cName","cServ","cCal","cPrice","cPServ","cLoc","cP","cC","cF","cGrams","cYld"].forEach(id=>document.getElementById(id).value="");
+  const cm = document.getElementById("cMore"); if(cm) cm.open = false;
   document.getElementById("cGrams").dataset.dirty = "";
   cWt = ""; cWtTouched = false; cYldTouched = false;
   cLiq = false; cLiqTouched = false; cDensTouched = false; cMlUnit = "ml";
@@ -2647,14 +2650,18 @@ function paintWeeklyReview(){
   const wu = wUnit(), stk = streak();
   document.getElementById("wkrevRange").textContent = "Last 7 days · "+r.n+" logged"+(stk>1 ? " · "+stk+"-day streak" : "");
   const pct = r.goal>0 ? Math.round(r.avgCal/r.goal*100) : 0;
-  const row = (l,v)=>'<div class="wkrow"><span>'+l+'</span><b>'+v+'</b></div>';
-  document.getElementById("wkrevRows").innerHTML =
-    row("Avg intake", r.avgCal.toLocaleString()+" kcal · "+pct+"%") +
-    row("Days on goal", Math.round(r.adh*r.n/100)+" of "+r.n) +
-    (r.best ? row("Best · worst", r.best.d+" "+r.best.pct+"% · "+r.worst.d+" "+r.worst.pct+"%") : "") +
-    row("Protein days", r.pGoal>0 ? r.pHit+" of "+r.n : "—") +
-    (r.pace ? row("Goal "+wDisp(S.goals.weight).toFixed(0)+" "+wu, "≈"+r.pace.etaDate) : "") +
-    row("Trend weight", r.wtChg==null ? "—" : (r.wtChg>=0?"+":"−")+wDisp(Math.abs(r.wtChg)).toFixed(1)+" "+wu+"/wk");
+  /* 2026.12.02-p: the review as a grid of squares, like the Training sheet */
+  const onDays = Math.round(r.adh*r.n/100), closeTo = p => Math.max(0, 100-Math.abs(100-p)*2.5);
+  const box = document.getElementById("wkrevRows");
+  box.classList.add("wosqs");
+  box.innerHTML = [
+    uiSq("Avg intake", r.avgCal.toLocaleString()+"<small> kcal</small>", closeTo(pct), pct+"% of your goal"),
+    uiSq("Days on goal", onDays+"<small>/"+r.n+"</small>", r.n ? onDays/r.n*100 : 0, "within ±10% of the goal"),
+    uiSq("Protein days", r.pGoal>0 ? r.pHit+"<small>/"+r.n+"</small>" : "—", r.pGoal>0 && r.n ? r.pHit/r.n*100 : null, r.pGoal>0 ? "hit "+r.pGoal+" g" : "set a protein goal"),
+    uiSq("Trend weight", r.wtChg==null ? "—" : (r.wtChg>=0?"+":"−")+wDisp(Math.abs(r.wtChg)).toFixed(1)+"<small> "+wu+"/wk</small>", null, r.wtChg==null ? "needs weigh-ins" : "from your weigh-ins"),
+    r.best ? uiSq("Best day", r.best.d+"<small> "+r.best.pct+"%</small>", null, "worst "+r.worst.d+" "+r.worst.pct+"%") : "",
+    r.pace ? uiSq("Goal "+wDisp(S.goals.weight).toFixed(0)+" "+wu, "≈"+esc(String(r.pace.etaDate)), null, "at this week's pace") : ""
+  ].join("");
   document.getElementById("wkrevTip").textContent = r.tip;
 }
 function paintTrendChip(){
@@ -3308,8 +3315,10 @@ function paintFormulaTable(fg){
   const eq = document.getElementById("formulaEq"), tb = document.getElementById("formulaTable");
   if(!eq || !tb) return;
   fg = fg || formulaGoal();
+  const fm0 = document.getElementById("formulaMeta"); if(fm0) fm0.textContent = "";
   if(!fg){ eq.textContent = profileReady() ? "Add your stats below to see the math." : "Still needed: " + profileMissingText() + ". Nothing is calculated until your stats are complete."; tb.innerHTML = ""; return; }
   eq.textContent = fg.eq + " = " + fg.bmr.toLocaleString() + " kcal BMR  (" + fg.wKg + " kg — " + fg.weightSrc + ", " + fg.hCm + " cm, age " + fg.age + ")";
+  const fm = document.getElementById("formulaMeta"); if(fm) fm.textContent = "BMR " + fg.bmr.toLocaleString() + " kcal";
   tb.innerHTML = ACT_TIERS.map(t=>{
     const m = Math.round((fg.bmrRaw||fg.bmr)*t.pal), sel = t.key===fg.tier; /* same unrounded BMR commitGoals uses — table and goal always agree */
     return '<button type="button" data-k="' + t.key + '" style="display:flex;justify-content:space-between;align-items:center;width:100%;padding:8px 10px;margin:0 0 6px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;text-align:left;' + (sel ? 'border-color:var(--acc,#6c6cf4);font-weight:700' : '') + '">' +
@@ -3353,12 +3362,15 @@ function infoContent(k){
     if(!fg || !(tot>0)) return {t:"Your calorie goal", b:`<div class="irow">Add your sex, age, height and weight in <b>Your stats</b> and your goal is calculated from them — never from your food log.</div>`};
     const s2 = g.surplus>0 ? g.surplus : 0;
     const proj = s2>0 ? "\u2248 +" + (s2*7/3500).toFixed(2) + " lb/week at this surplus" : "At maintenance — no surplus";
+    /* 2026.12.02-p: the three numbers as squares, the math folded */
+    const kc = v => Math.round(v).toLocaleString()+"<small> kcal</small>";
     return {t:"Your calorie goal", b:
-      `<div class="irow"><b>Maintenance:</b> ${Math.round(g.maintenance).toLocaleString()} kcal</div>
-       <div class="irow"><b>Surplus:</b> +${Math.round(s2).toLocaleString()} kcal</div>
-       <div class="irow"><b>Daily goal:</b> ${Math.round(tot).toLocaleString()} kcal \u00b7 ${proj}</div>
-       <div class="irow"><b>How:</b> BMR ${fg.bmr.toLocaleString()} \u00d7 ${fg.pal} (${fg.tierLabel}) at ${(+fg.weightLb).toLocaleString()} lb \u2014 ${fg.eq}.</div>
-       <div class="irow">Your food log never moves this number. It changes only when your weight or stats change.</div>`};
+      uiCap(`<b>Your daily goal</b> is maintenance plus your surplus, from your stats and weigh-ins.`)
+      + uiSqs([uiSq("Daily goal", kc(tot), null, proj, {wide:true}),
+               uiSq("Maintenance", kc(g.maintenance), null, "BMR \u00d7 "+fg.pal+" ("+esc(fg.tierLabel)+")"),
+               uiSq("Surplus", "+"+kc(s2), null, s2>0 ? "on top of maintenance" : "none: you're maintaining")])
+      + uiFold("How it's worked out", "", `<div class="irow">BMR ${fg.bmr.toLocaleString()} \u00d7 ${fg.pal} (${fg.tierLabel}) at ${(+fg.weightLb).toLocaleString()} lb \u2014 ${fg.eq}.</div>
+       <div class="irow">Your food log never moves this number. It changes only when your weight or stats change.</div>`, false)};
   }
   if(k==="athlete" || k==="engine") return {t:"How your number works", b:
     `<div class="irow"><b>From your stats, nothing assumed.</b> Maintenance = your BMR × your activity multiplier. BMR is Mifflin-St Jeor from your sex, age, height and weight — or Katch-McArdle (lean mass) if you enter body fat. Until all five of sex, age, height, weight and activity are filled in, no number is shown at all.</div>
@@ -3394,8 +3406,10 @@ function infoContent(k){
 `};
     const pk = w.perKcal.toFixed(2).replace(/0+$/,"").replace(/\.$/,"");
     return {t:"Water target", b:
-    `<div class="irow"><b>Auto</b> builds your target from maintenance: <b>${w.target*8} oz (${w.target} glasses)</b> = ${Math.round(w.tdee).toLocaleString()} kcal × ${w.tier} activity at ${pk} mL/kcal.</div>
-     <div class="irow">The formula follows the <b>IOM</b> guideline of ~1.0–1.2 mL per kcal of energy expenditure, with ~80% of total water assumed to come from fluids (IOM AI: 3.7 L men / 2.7 L women; EFSA: 2.5 L / 2.0 L).</div>
+    uiCap(`<b>Auto</b> builds your water target from your maintenance calories.`)
+    + uiSqs([uiSq("Target", waterFmt(w.target*8), null, w.target+" glasses a day"),
+             uiSq("Built from", Math.round(w.tdee).toLocaleString()+"<small> kcal</small>", null, esc(String(w.tier))+" activity at "+pk+" mL/kcal")])
+    + `<div class="irow"><b>The formula:</b> it follows the <b>IOM</b> guideline of ~1.0–1.2 mL per kcal of energy expenditure, with ~80% of total water assumed to come from fluids (IOM AI: 3.7 L men / 2.7 L women; EFSA: 2.5 L / 2.0 L).</div>
      <div class="irow"><b>From your log:</b> drinks you log as food count toward your water: milk, coffee and tea (they hydrate like water at normal amounts, Killer 2014), juice, shakes, soup and sports drinks. Alcohol doesn't count.</div>
      <div class="irow"><b>What raises it:</b> each fiber-supplement dose adds 8 oz (psyllium labels must say take it with a full glass, FDA); each alcoholic drink adds about 5 oz (alcohol makes you pee out ~10 mL per gram, Eggleton 1942); a day well above 100 g protein or 3,400 mg sodium adds water for your kidneys to clear the extra urea and salt (up to 32 oz).</div>
      <div class="irow"><b>Powders:</b> log protein powder, electrolytes, creatine or fiber and the water card offers one tap to count the water you mixed it in.</div>
@@ -3404,7 +3418,7 @@ function infoContent(k){
   if(k==="advanced") return {t:"Advanced", b:
     `<div class="irow"><b>Always on:</b> every weigh-in and every stats change recalculates maintenance, macros, water and nutrient targets together, immediately.</div>
      <div class="irow">BMR formulas are about ±10% for an individual — your weigh-in trend is the check. If the scale disagrees with your target for 2+ weeks, the Calorie Check on Progress offers a ±150 kcal adjustment for you to approve.</div>`};
-  if(k==="scores") return {t:"Energy & bloat", b: scoreInfoHTML()};
+  if(k==="scores") return {t:"Day scores", b: scoreInfoHTML()};
   if(k==="adh") return {t:"Adherence", b: adhSectionHTML()};
   if(k==="fatigue") return {t:"Fatigue", b: fatigueSectionHTML()};
   if(k==="bloat") return {t:"Bloat", b: bloatSectionHTML()};
@@ -3511,7 +3525,7 @@ function infoContent(k){
   if(k==="health") return {t:"Health data", b:
     `<div class="irow"><b>How:</b> in the Health app, tap your picture › Export All Health Data, then import the file here. It stays on this phone; nothing is uploaded. Import again to update.</div>
      <div class="irow"><b>What it feeds:</b> workouts, sleep, HRV and resting heart rate go to your diary's Workout panel and Recovery score; birthday, height, weigh-ins and body fat can update your goal (nothing changes until you tap Update).</div>
-     <div class="irow"><b>Not medical advice.</b> It spots patterns; it can't diagnose. Chest pain, fainting or severe shortness of breath: call emergency services.</div>
+     <div class="irow ikeep"><b>Not medical advice.</b> It spots patterns; it can't diagnose. Chest pain, fainting or severe shortness of breath: call emergency services.</div>
      <details class="isrc"><summary>More about your data</summary>
      <div class="irow"><b>Kept:</b> one small summary per day, the last 400 days; it's included in Export data. <b>Count data from</b> starts where your watch data turns steady, so older, patchy readings don't skew your averages. You can move it yourself.</div>
      <div class="irow"><b>Activity level:</b> your watch measures it (total burn ÷ resting burn), and one tap sets it.</div>
@@ -3527,8 +3541,33 @@ function openInfo(k){
   document.getElementById("infoTitle").textContent = c.t;
   const body = document.getElementById("infoBody");
   body.innerHTML = c.b;
+  infoOrganize(body);
   infoFoldSources(body);
   document.getElementById("infoSheet").classList.add("open");
+}
+/* 2026.12.02-p: a sheet of paragraphs reads like the Training sheet. The lead line stays; each
+   "Label: detail" paragraph folds under its label, so the sheet opens as a short list of topics.
+   Rows with controls, and rows marked .ikeep (safety notes), stay open. */
+function infoOrganize(body){
+  if(!body || body.querySelector(".wotiles, .wofold")) return;
+  const rows = [...body.children].filter(el=>el.classList && el.classList.contains("irow") && !el.classList.contains("phrow"));
+  if(rows.length<3 && !body.querySelector(".wosqs")) return;
+  rows.forEach(el=>{
+    if(el===body.firstElementChild || el.classList.contains("ikeep") || el.querySelector("button, input, select, textarea, svg, canvas")) return;
+    const b = el.firstElementChild, first = el.firstChild;
+    if(!b || b.tagName!=="B" || el.querySelectorAll("b").length>2) return;
+    if(first!==b && !(first.nodeType===3 && !first.textContent.trim() && first.nextSibling===b)) return;
+    const lbl = b.textContent.trim();
+    if(!/[:.]$/.test(lbl) || lbl.length>48) return;
+    if(el.textContent.trim().length - lbl.length < 20) return;
+    b.remove();
+    const t = el.firstChild;
+    if(t && t.nodeType===3){ t.textContent = t.textContent.replace(/^\s+/, ""); t.textContent = t.textContent.charAt(0).toUpperCase()+t.textContent.slice(1); }
+    const d = document.createElement("details"); d.className = "wofold ifold";
+    d.innerHTML = `<summary><span>${esc(lbl.replace(/[:.]$/, ""))}</span></summary><div class="wofold-b"></div>`;
+    el.replaceWith(d);
+    d.querySelector(".wofold-b").appendChild(el);
+  });
 }
 /* 2026.12.02-l: every sheet leads with what it means for you and your numbers; paragraphs
    that cite research fold into one "Research and sources" link at the bottom. The first
@@ -3537,7 +3576,7 @@ const INFO_CITE = /\bet al\.|\([^()]*\b(19|20)\d\d[a-z]?\)|\b(ISSN|NSCA|ACSM|WHO
 function infoFoldSources(body){
   if(!body || body.querySelector("details.isrc")) return;
   const rows = [...body.children].filter(el=>el.classList && el.classList.contains("irow"));
-  const cite = rows.filter((el, i)=>i>0 && !el.querySelector("button, input, select, textarea, svg, canvas, .bar, [data-x]") && INFO_CITE.test(el.textContent));
+  const cite = rows.filter(el=>el!==body.firstElementChild && !el.querySelector("button, input, select, textarea, svg, canvas, .bar, [data-x]") && INFO_CITE.test(el.textContent));
   if(!cite.length) return;
   const d = document.createElement("details"); d.className = "isrc";
   d.innerHTML = "<summary>Research and sources</summary>";
@@ -4114,15 +4153,21 @@ function openMedalDetail(id){
 }
 /* ---------- medal case: its own page, grouped by rarity ---------- */
 const CAT_LABEL={goal:"Goals",protein:"Protein",meals:"Meals",water:"Water",fiber:"Fiber",variety:"Variety",streak:"Streaks",weigh:"Weigh-ins",volume:"All-time",first:"Firsts",time:"Time",photo:"Photos",create:"Created",crown:"Crowns"};
+/* 2026.12.02-p: the rarity counts are squares that work as tabs (All, or one rarity) */
+let mCaseTab = "all";
 function renderMedalCase(){
   const c=medalCase(), n=Object.keys(c).length;
   const bar=document.getElementById("mCaseBar");
-  if(bar) bar.innerHTML=`<b>${n}/${MDEF.length}</b><span>collected</span>`+RORDER.map(r=>{
-    const tot=MDEF.filter(m=>m.rarity===r).length, rn=MDEF.filter(m=>m.rarity===r&&c[m.id]).length;
-    return `<span class="rdot r-${r}">${rn}/${tot}</span>`; }).join("");
+  if(bar){
+    const tabs=[["all","All",n,MDEF.length,"var(--ink)"]].concat(RORDER.map(r=>{
+      const ms=MDEF.filter(m=>m.rarity===r);
+      return [r,(RARITY[r]&&RARITY[r].label)||r,ms.filter(m=>c[m.id]).length,ms.length,(RARITY[r]&&RARITY[r].g[RARITY[r].g.length-1])||"var(--ink)"]; }));
+    bar.innerHTML=tabs.map(([k,l,got,tot,col])=>`<button type="button" class="rtab r-${k}${k===mCaseTab?" on":""}" data-rtab="${k}" aria-pressed="${k===mCaseTab}"><span>${esc(l)}</span><b>${got}<small>/${tot}</small></b><i class="sqbar"><u style="width:${tot?Math.max(3,Math.round(got/tot*100)):0}%;background:${col}"></u></i></button>`).join("");
+    bar.querySelectorAll("[data-rtab]").forEach(b=>b.onclick=()=>{ mCaseTab=b.dataset.rtab; haptic(); renderMedalCase(); });
+  }
   const host=document.getElementById("mCaseGroups");
   if(!host) return;
-  host.innerHTML=RORDER.map(r=>{
+  host.innerHTML=RORDER.filter(r=>mCaseTab==="all"||r===mCaseTab).map(r=>{
     const ms=MDEF.filter(m=>m.rarity===r), rn=ms.filter(m=>c[m.id]).length;
     const label=(RARITY[r]&&RARITY[r].label)||r;
     return `<div class="flabel" style="margin:14px 0 8px">${esc(label)} · ${rn}/${ms.length}</div>`
@@ -4568,6 +4613,7 @@ function renderGrocPick(){
     /* 2026.11.30-h: blank slate, no built-in foods here either */
   }
   pool = sortGrocPool(pool, grocPickSort);
+  if(!q){ const ta = document.getElementById("grocTabAdd"); if(ta) ta.textContent = pool.length; }
   /* 2026.12.02-a: every one of your foods, in a box that scrolls on its own (like the
      Log food list), instead of the first 8. The box keeps the page short. */
   const head = document.getElementById("grocPickHead");
@@ -4600,6 +4646,8 @@ function renderGrocSugg(){
   const box = document.getElementById("grocSugg"); if(!box) return;
   const sugg = grocSuggestions();
   if(card) card.style.display = sugg.length ? "" : "none";
+  const em = document.getElementById("grocLowEmpty"); if(em) em.style.display = sugg.length ? "none" : "";
+  const tc = document.getElementById("grocTabLow"); if(tc) tc.textContent = sugg.length;
   box.innerHTML = sugg.map(s => {
     const perWk = s.serv / 2;
     const qty = grocSuggestedQty(s.n, perWk);
@@ -4642,7 +4690,11 @@ function renderGroceries(){
   const sum = document.getElementById("grocSummary");
   if(sum) sum.textContent = items.length
     ? done + " of " + items.length + " in the cart"
-    : "Your list is empty — add foods below, or take a suggestion.";
+    : "Your list is empty. Add foods from the Add tab, or take one from Running low.";
+  /* 2026.12.02-p: the tab squares carry the counts */
+  const tl = document.getElementById("grocTabList"), tls = document.getElementById("grocTabListSub");
+  if(tl) tl.textContent = items.length - done;
+  if(tls) tls.textContent = items.length && done===items.length ? "all in the cart" : total > 0 ? "$" + total.toFixed(2) : "to buy";
   const priceEl = document.getElementById("grocPrice");
   if(priceEl){
     if(!items.length) priceEl.innerHTML = "";
@@ -4669,6 +4721,26 @@ function renderGroceries(){
   renderGrocPick();
   renderGrocStaples();
   renderGrocSugg();
+}
+/* 2026.12.02-p: pages split into tabs: squares on top (.vtabs [data-vtab]) pick which cards
+   ([data-vpane]) show. The choice holds while the app is open. */
+const VTAB_CUR = {};
+function vtabSet(root, k){
+  if(!root) return;
+  VTAB_CUR[root.id] = k; root.dataset.vtab = k;
+  root.querySelectorAll(".vtabs [data-vtab]").forEach(b=>{ const on = b.dataset.vtab===k; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+  root.querySelectorAll("[data-vpane]").forEach(p=>p.classList.toggle("vshow", p.dataset.vpane===k));
+}
+document.querySelectorAll(".vtabbed").forEach(root=>{
+  root.querySelector(".vtabs").addEventListener("click", e=>{
+    const b = e.target.closest("[data-vtab]"); if(!b) return;
+    vtabSet(root, b.dataset.vtab); haptic();
+    root.scrollTop = 0;
+  });
+});
+function grocTabInit(){
+  const root = document.getElementById("view-groceries");
+  vtabSet(root, VTAB_CUR[root.id] || (grocItems().length ? "list" : "add"));
 }
 ["grocList","grocPick","grocSugg","grocStaples"].forEach(id => {
   const el = document.getElementById(id); if(!el) return;
@@ -4790,7 +4862,7 @@ function showView(v){
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active", t.dataset.v===litTab));
   if(v==="progress"){ weekOffset = 0; renderProgress(); } /* always open on the current 7 days 2026.09.21-j */
   if(v==="profile") renderProfile();
-  if(v==="groceries") renderGroceries();
+  if(v==="groceries"){ renderGroceries(); grocTabInit(); }
   if(v==="health" && typeof renderHealth==="function") renderHealth();
   if(v==="hmetric" && typeof renderHMetric==="function") renderHMetric();
   if(v==="settings") renderSettings();
