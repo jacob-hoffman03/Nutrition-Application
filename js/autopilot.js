@@ -73,7 +73,7 @@ function autoDismissProp(id){
    applied to every day, so the colors can never disagree with the targets. */
 function paintHeatmap(){
   var grid = document.getElementById("hmGrid"); if(!grid) return;
-  var goal = goalTotal(), today = todayStr();
+  var today = todayStr();
   var end = new Date(today + "T12:00:00");
   end.setDate(end.getDate() + (6 - (end.getDay() + 6) % 7)); /* Sunday of this week */
   var start = new Date(end); start.setDate(start.getDate() - 97); /* Monday, 14 weeks back */
@@ -83,7 +83,7 @@ function paintHeatmap(){
     var ds = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
     if(ds > today){ html += '<span class="hmcell fut"></span>'; continue; }
     if(isLocked(ds)){ html += '<button class="hmcell locked" data-hm="' + ds + '" aria-label="' + ds + ' (locked)"></button>'; continue; }
-    var cal = dayTotals(ds).cal, pct = goal > 0 ? cal / goal : 0, op = "";
+    var cal = dayTotals(ds).cal, goal = dayGoal(ds), pct = goal > 0 ? cal / goal : 0, op = "";
     if(cal > 0){ logged++; if(pct >= 0.85 && pct <= 1.15) inZone++;
       op = ' style="background:var(--acc);opacity:' + (pct < 0.5 ? ".3" : pct < 0.85 ? ".55" : pct <= 1.15 ? ".85" : "1") + '"'; }
     html += '<button class="hmcell" data-hm="' + ds + '" aria-label="' + ds + '"' + op + '></button>';

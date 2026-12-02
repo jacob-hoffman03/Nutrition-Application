@@ -11,6 +11,7 @@ A private, phone-first nutrition tracker in the style of the RENPHO Health app, 
 - Raw or cooked: meat, fish, rice, pasta and dried beans can be marked raw/dry or cooked, with a cooking yield filled in from USDA cooking-yield tables (editable). Log the weight you actually have ("150 g cooked") and Fuel converts it.
 - Snapshot entries: every logged entry keeps its own numbers, grams, raw/cooked state, price and the amount you typed, so editing or deleting a food never changes a past day.
 - Goal checks: the Goals page flags a plan that disagrees with itself: macros that don't add up to the calorie goal, protein under 1.6 g/kg on a bulk, fat under 20%, a bulk with no surplus, or a target weight the plan moves away from.
+- History stays put: each logged day keeps the calorie goal it was logged under, so changing your goal re-colours nothing already logged. The diary's week strip, Progress, the heatmap and Analysis all use Monday-to-Sunday weeks.
 - Per 100 g: the Foods page can show and sort every food per 100 g instead of per serving.
 - Water tracker, body-weight log with trend chart
 - 7-day calorie chart, weekly averages, logging streak

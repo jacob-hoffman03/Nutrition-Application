@@ -45,8 +45,22 @@ function flagFlush(){ if(!flagPending) return; const p=flagPending; flagPending=
 let warnLock = false; /* 2026.10.09-h: locked warnings (e.g. corruption restore) stay until tapped */
 function showSaveWarn(msg, lock){ const b=document.getElementById("saveWarn"); if(b){ b.textContent=msg; b.hidden=false; b.onclick=()=>{ warnLock=false; hideSaveWarn(); }; if(lock) warnLock=true; } }
 function hideSaveWarn(){ if(warnLock) return; const b=document.getElementById("saveWarn"); if(b) b.hidden=true; }
+/* 2026.12.01-f: every logged day keeps the calorie goal it was logged under. Today's goal follows
+   your goal as you set it; a past day keeps the goal stamped on it (days logged before this
+   version take the goal in place when they are first saved). Changing your goal never re-judges
+   past days: the heatmap, the goal-day counts and the Analysis headline all read dayGoal(). */
+function stampDayGoals(){
+  const tot = goalTotal(); if(!(tot>0)) return;
+  const today = todayStr();
+  Object.keys(S.days||{}).forEach(ds=>{
+    const d = S.days[ds]; if(!d || !d.meals) return;
+    if(ds===today){ if(dayHasData(d)) d.goal = tot; }
+    else if(!(+d.goal>0) && dayHasData(d)) d.goal = tot;
+  });
+}
+function dayGoal(ds){ const d = S.days && S.days[ds]; return d && +d.goal>0 ? +d.goal : goalTotal(); }
 function save(){
-  try{ localStorage.setItem(KEY, JSON.stringify(S)); hideSaveWarn(); flagFlush(); takeSnapshot(); return true; }
+  try{ stampDayGoals(); localStorage.setItem(KEY, JSON.stringify(S)); hideSaveWarn(); flagFlush(); takeSnapshot(); return true; }
   catch(e){ return isQuotaErr(e) ? saveTrimPhotos() : (showSaveWarn("Couldn't save — storage error."), false); }
 }
 /* ============ AUTOMATIC SNAPSHOTS (2026.09.24-e) ============
@@ -148,7 +162,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.01-e";
+const APP_VERSION = "2026.12.01-f";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -592,7 +606,7 @@ function servingGrams(sTxt){
   for(const k of [words.slice(0,2).join(" "), words[0]]){ const per = FOOD_UNIT_G[k]; if(per) return p.q*per; }
   return null; /* "1 serving", "1 slice" etc.: no weight to check against */
 }
-/* ============ GRAMS PER SERVING + RAW/COOKED (2026.12.01-e) ============
+/* ============ GRAMS PER SERVING + RAW/COOKED (2026.12.01-f) ============
    Every food carries g = the weight of one serving in grams (required on the form).
    It is the one weight everything uses: logging in g/oz, the per-100 g view, the Bulk
    score's kcal per gram, the plausibility check and the day plan. Older foods without
@@ -611,7 +625,7 @@ function massGrams(sTxt){
 }
 function foodGrams(f){ if(!f) return 0; if(+f.g>0) return +f.g; return massGrams(f.s) || 0; }
 
-/* ============ LIQUIDS: mL and fl oz (2026.12.01-e) ============
+/* ============ LIQUIDS: mL and fl oz (2026.12.01-f) ============
    A liquid food's label gives a volume ("1 cup (240 mL)", "8 fl oz"). Its grams come from
    volume × density, so every weight-based feature still works. Densities are approximate
    reference values (FSANZ specific gravities; USDA-style tables): water-like drinks 1.00,
@@ -714,7 +728,7 @@ function unitLabel(f, u){
   const other = f && f.wt==="raw" ? "cooked" : "raw";
   return u==="gx" ? "g "+other : u==="ozx" ? "oz "+other : u==="serv" ? "serving" : u==="ml" ? "mL" : u==="floz" ? "fl oz" : u;
 }
-/* Snapshot entry (2026.12.01-e): a logged entry keeps everything its day needs: the food's
+/* Snapshot entry (2026.12.01-f): a logged entry keeps everything its day needs: the food's
    numbers at that serving, its grams per serving, raw/cooked state, cost per serving,
    grocery flag and the amount as you typed it (150 g cooked). Editing or deleting the food
    later never changes a past day. Photos stay with the food by design. */
@@ -731,7 +745,7 @@ function snapEntry(f, qty, eq){
   if(eq && eq.u && eq.u!=="serv" && +eq.q>0) e.eq = {q:+eq.q, u:eq.u};
   return e;
 }
-/* Data check (2026.12.01-e): what's missing or doesn't add up on a food. Empty = clean. */
+/* Data check (2026.12.01-f): what's missing or doesn't add up on a food. Empty = clean. */
 function foodIssues(f){
   if(!f || f.kind==="supp") return [];
   const out = [], g = +f.g>0 ? +f.g : 0, cal = +f.cal||0, p = +f.p||0, c = +f.c||0, fat = +f.f||0;
@@ -866,7 +880,7 @@ const PHASE_SORT = {bulk:"bulk", lean:"lean", maintain:"bal"};
    per package. Cost per serving = pr/ps, so a $1 jar with 4 servings = $0.25
    each. Logged entries look the food up by name, so prices apply retroactively. */
 function foodUnitCost(f){ return (f && f.pr>0 && f.ps>0) ? f.pr/f.ps : 0; }
-function entryCost(e){ if(e && typeof e.uc==="number") return e.uc*(e.qty||1); /* snapshot price (2026.12.01-e) */ const f = findFood(e.n); return f ? foodUnitCost(f)*(e.qty||1) : 0; }
+function entryCost(e){ if(e && typeof e.uc==="number") return e.uc*(e.qty||1); /* snapshot price (2026.12.01-f) */ const f = findFood(e.n); return f ? foodUnitCost(f)*(e.qty||1) : 0; }
 function mealCost(items){ return (items||[]).reduce((a,e)=>a+entryCost(e),0); }
 function dayCost(d){ return MEALS.reduce((a,m)=>a+mealCost((d.meals||{})[m]||[]),0); }
 function fmtCost(v){ return "$"+v.toFixed(2); }
@@ -892,10 +906,12 @@ function renderWeek(){
   const strip = $("weekStrip"); if(!strip) return;
   strip.innerHTML = "";
   const today = new Date(); today.setHours(12,0,0,0);
-  const sun = new Date(today); sun.setDate(today.getDate()-today.getDay()+weekOff*7);
-  const names = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
+  /* 2026.12.01-f: Monday–Sunday, the same calendar week as Progress, the heatmap and the day charts
+     (this strip used to start on Sunday, so its week and Progress's week disagreed) */
+  const mon = new Date(today); mon.setDate(today.getDate()-((today.getDay()+6)%7)+weekOff*7);
+  const names = ["Mon","Tue","Wed","Thu","Fri","Sat","Sun"];
   for(let i=0;i<7;i++){
-    const d = new Date(sun); d.setDate(sun.getDate()+i);
+    const d = new Date(mon); d.setDate(mon.getDate()+i);
     const ks = dstr(d);
     const b = document.createElement("button");
     b.className = "wday"+(ks===viewDate()?" sel":"")+(ks===todayStr()?" istoday":"");
@@ -1126,7 +1142,7 @@ function renderDiary(){
       const eserv = e.s || "1 serving";
       /* 2026.11.30-h: the amount in the food's own units ("6 oz", "1½ cups cooked"); a
          supplement also lists what's in it; food entries no longer tack fiber/sodium on */
-      const amt = entryAmount(e); /* 2026.12.01-e: from the entry's own snapshot */
+      const amt = entryAmount(e); /* 2026.12.01-f: from the entry's own snapshot */
       const sub = (e.kind==="supp" && e.nutrs && e.nutrs.length)
         ? `${esc(amt)} · ${e.nutrs.map(x=>`${r1(x.amt)} ${esc(x.u)}`).join(" + ")}`
         : esc(amt);
@@ -2251,7 +2267,7 @@ function anaRing(v, tgt, color, label){
     '<div class="ana-ml">'+(tgt>0 ? (v>=tgt ? (v>tgt*1.1 ? Math.round(v-tgt)+' g over' : 'Target hit') : Math.round(tgt-v)+' g to go') : 'No target yet')+'</div></div>';
 }
 function renderAnalysis(){
-  const k = viewDate(), g = S.goals, t = totals(k), mc = mealCals(k), goal = goalTotal();
+  const k = viewDate(), g = S.goals, t = totals(k), mc = mealCals(k), goal = dayGoal(k);
   const dt = new Date(k+"T12:00:00"), isT = k===todayStr();
   $("analysisTitle").textContent = isT ? "Today" : (dt.getMonth()+1)+"/"+dt.getDate()+"/"+String(dt.getFullYear()).slice(2);
   /* 1. calories */
@@ -2285,7 +2301,7 @@ function renderAnalysis(){
   const fib = fiberTotal(k), ft = fiberTarget();
   $("aFiber").innerHTML = '<div class="ana-frow"><span class="ana-ln">Fiber</span><div class="ana-ftrack"><i style="width:'+(ft>0 ? Math.min(100, fib/ft*100) : 0)+'%;background:'+MAC_COLOR.fi+'"></i></div>'+
     '<span class="ana-lv"><b>'+r1(fib)+'</b> / '+tgtTxt(ft)+' g</span></div>';
-  /* 3. biggest contributors: one row per food (2026.12.01-e: the same food logged at two
+  /* 3. biggest contributors: one row per food (2026.12.01-f: the same food logged at two
      meals used to show twice and split its share), amounts from each entry's snapshot */
   const d = S.days[k] || emptyDay(), byFood = new Map();
   MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{
@@ -2304,7 +2320,7 @@ function renderAnalysis(){
     : '<div class="ana-empty" style="padding:4px 0 2px">'+(isT ? "Log a meal and the foods that matter most show up here." : "Nothing was logged this day.")+'</div>';
   paintNutrients(k);
 }
-/* ---- data upgrade (2026.12.01-e), runs once ----
+/* ---- data upgrade (2026.12.01-f), runs once ----
    Foods get their grams per serving from an exact weight in their serving text where
    there is one; logged entries get the food's grams and raw/cooked state, so every day
    reads from its own snapshot. Prices are left off old entries on purpose: a price you
@@ -2326,4 +2342,4 @@ function migrateSnapshots(st){
   })); });
 }
 if(!flagGet().snap1){ try{ migrateSnapshots(S); save(); }catch(err){} flagSet("snap1", 1); }
-if(!flagGet().liq1){ try{ migrateSnapshots(S); save(); }catch(err){} flagSet("liq1", 1); } /* liquids named by volume (2026.12.01-e) */
+if(!flagGet().liq1){ try{ migrateSnapshots(S); save(); }catch(err){} flagSet("liq1", 1); } /* liquids named by volume (2026.12.01-f) */

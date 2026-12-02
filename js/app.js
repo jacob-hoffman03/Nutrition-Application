@@ -2207,7 +2207,7 @@ function renderProgress(){
   document.getElementById("stAvgCal").textContent = lg.length ? Math.round(lg.reduce((a,x)=>a+x.cal,0)/lg.length).toLocaleString() : 0;
   document.getElementById("stAvgP").textContent = (lg.length ? Math.round(lg.reduce((a,x)=>a+x.p,0)/lg.length) : 0)+"g";
   const bb = document.getElementById("bars7"); bb.innerHTML = "";
-  const wkGoal = goalTotal();
+  const wkGoal = goalTotal(); /* the bar's goal line is today's goal; each day's "hit" uses its own goal */
   const max = Math.max(...days.map(x=>x.cal), wkGoal, 1);
   days.forEach(x=>{
     const c = document.createElement("div");
@@ -2215,7 +2215,7 @@ function renderProgress(){
     /* 2026.09.27-e: schedule-strip style labels — kcal, name, day number,
        work/off dot. 2026.11.25-e: dashed goal line; days at 90%+ of goal are
        tinted (same rule as the Goal days row below). */
-    const hit = wkGoal>0 && x.logged && !x.locked && x.cal>=wkGoal*0.9;
+    const hit = dayGoal(x.k)>0 && x.logged && !x.locked && x.cal>=dayGoal(x.k)*0.9;
     c.className = "bcol"+(isWorkDayAuto(x.k)?" work":"")+(isT?" today":"")+(x.future?" future":"")+(hit?" hit":"");
     c.innerHTML = barColHTML({val: x.logged?Math.round(x.cal).toLocaleString():"–", pct: x.cal/max*100, goalPct: wkGoal>0 ? wkGoal/max*100 : 0,
       style: isT ? "background:linear-gradient(var(--acc),var(--acc-deep));" : "", wd: dt.toLocaleDateString(undefined,{weekday:"short"}), dn: dt.getDate()});
@@ -2243,11 +2243,10 @@ function renderProgress(){
   $("pgWkPrev").disabled = weekOffset>=MAX_WEEKS_BACK;
   $("pgWkNext").disabled = weekOffset===0;
   /* goal days: checkmarks for days that hit the calorie goal */
-  const calGoal = (S.goals.maintenance>0?S.goals.maintenance:0)+(S.goals.surplus>0?S.goals.surplus:0);
   const CHECK = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4 10-11"/></svg>';
   const gd = $("goalDays"); gd.innerHTML = "";
   days.forEach(x=>{
-    const hit = x.logged && calGoal>0 && x.cal >= calGoal*0.9;
+    const hit = x.logged && dayGoal(x.k)>0 && x.cal >= dayGoal(x.k)*0.9;
     const el = document.createElement("div");
     el.className = "chal-day"+(hit?" hit":"")+(x.k===todayStr()?" today":"");
     el.innerHTML = '<span class="chal-dot">'+(hit?CHECK:"")+'</span><span>'+x.label+'</span>';
@@ -2601,8 +2600,8 @@ function paintTrajectory(){
     if(rToGoVal) rToGoVal.textContent = !(g > 0) ? "–" : gs.reached ? "Done" : wDisp(Math.abs(g - cur)).toFixed(1) + " " + wu;
     
     /* 7-day adherence */
-    const days = weekDays(0), calGoal = goalTotal();
-    const hits = days.filter(x => x.logged && calGoal > 0 && x.cal >= calGoal * 0.9).length;
+    const days = weekDays(0);
+    const hits = days.filter(x => x.logged && dayGoal(x.k) > 0 && x.cal >= dayGoal(x.k) * 0.9).length;
     if(rAdhVal) rAdhVal.textContent = hits + " / 7 days";
     var wtRing = document.getElementById("wtRingFill"); /* 2026.10.14-i: progress ring replaces the straight bar */
     if(wtRing) wtRing.style.strokeDashoffset = (289 * (1 - Math.min(100, Math.max(0, pct)) / 100)).toFixed(1);
@@ -3490,7 +3489,7 @@ function mNutrG(ds, canon){ /* grams of a nutrient for the day */
   })));
   return v;
 }
-function mCalPct(ds){ const g=goalTotal(); return g>0 ? totals(ds).cal/g*100 : 0; }
+function mCalPct(ds){ const g=dayGoal(ds); return g>0 ? totals(ds).cal/g*100 : 0; }
 function mStreak(pred){ /* consecutive days; today may still be in progress.
    2026.10.08-f: locked days are neutral skips — neither counted nor breaking. */
   let ds=todayStr(), n=0, guard=0;
