@@ -173,7 +173,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.01-i";
+const APP_VERSION = "2026.12.01-j";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -486,7 +486,7 @@ function profileMissing(){
 }
 function profileReady(){ return profileMissing().length===0; }
 function profileMissingText(){ return profileMissing().map(k=>PROFILE_FIELD_LABEL[k]).join(", "); }
-/* ================= BODY METRICS (2026.12.01-i) =================
+/* ================= BODY METRICS (2026.12.01-j) =================
    The research each number follows:
    - BMI = kg / m², with exact conversions (1 lb = 0.45359237 kg, 1 in = 2.54 cm; the old
      ×703 shortcut ran 0.01% low). It uses your 7-day average weight, the same weight the
@@ -1317,7 +1317,7 @@ function renderDiary(){
 
   const wtOz = waterTarget(viewDate())*8; /* target in oz; 0 = unset, logging still works */
   const oz = Math.round((d.waterOz||0)*10)/10;
-  $("waterLabel").textContent = wtOz>0 ? waterNum(oz).toLocaleString()+" / "+waterFmt(wtOz) : waterFmt(oz); /* mL for metric (2026.12.01-i) */
+  $("waterLabel").textContent = wtOz>0 ? waterNum(oz).toLocaleString()+" / "+waterFmt(wtOz) : waterFmt(oz); /* mL for metric (2026.12.01-j) */
   $("waterFill").style.width = (wtOz>0 ? Math.min(oz/wtOz,1)*100 : 0)+"%";
   const br = $("bottleRow"); br.innerHTML = "";
   (S.bottles||[]).forEach(b=>{
@@ -1692,7 +1692,7 @@ document.getElementById("closeDayBtn").onclick = ()=>{ if(viewDate()===todayStr(
    in fluid oz (d.waterOz); the target stays in glasses internally and is shown
    as oz (×8) so bottles and target speak the same unit. */
 const OZ_PER_ML = 0.033814;
-/* Water in your units (2026.12.01-i): stored in US fluid ounces (1 fl oz = 29.5735 mL);
+/* Water in your units (2026.12.01-j): stored in US fluid ounces (1 fl oz = 29.5735 mL);
    metric users see and type mL, rounded to the nearest 10 mL. */
 const ML_PER_FLOZ = 29.5735;
 function waterMet(){ return ((S.goals||{}).profile||{}).units==="met"; }

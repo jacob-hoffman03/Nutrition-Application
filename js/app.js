@@ -4362,12 +4362,13 @@ function grocRowHTML(it){
     <button class="gdel" data-gact="del" data-n="${esc(it.n)}" aria-label="Remove">✕</button>
   </div>`;
 }
-function grocPickRowHTML(f){
+function grocPickRowHTML(f, mode){
   const ex = grocItems().find(i => i.n === f.n);
   const right = ex
     ? `<span class="gsub" style="flex:none; font-weight:700; color:var(--acc)">On list · ${ex.qty || 1}</span>`
     : `<button class="gadd" data-gact="add" data-n="${esc(f.n)}" aria-label="Add">+</button>`;
-  return `<div class="grow">${grocThumb(f)}<div class="gmain"><div class="gname">${esc(f.n)}</div><div class="gsub">${esc(grocNutrLine(f))}</div></div>${right}</div>`;
+  const why = GOAL_SORTS[mode] && f.kind!=="supp" ? " · " + goalFoodReason(f, mode) : "";
+  return `<div class="grow">${grocThumb(f)}<div class="gmain"><div class="gname">${esc(f.n)}</div><div class="gsub">${esc(grocNutrLine(f) + why)}</div></div>${right}</div>`;
 }
 function grocPickPool(){
   const seen = new Map();
@@ -4375,8 +4376,31 @@ function grocPickPool(){
   allFoods().forEach(f => { if(!seen.has(f.n)) seen.set(f.n, f); });
   return [...seen.values()].filter(f => isGrocery(f));
 }
+/* Sort your foods in the Add to list picker (2026.12.01-j): the same goal sorts and macro
+   sorts as the Foods page, so a bulk day's list and the Foods page agree. */
+const GPICK_SORTS = [["recent","Recent"],["name","A–Z"],["bulk","Bulk"],["lean","Lean"],["bal","Balanced"],
+  ["p","Protein ↓"],["c","Carbs ↓"],["f","Fat ↓"],["cal","Calories ↓"]];
+let grocPickSort = "recent";
+try { grocPickSort = (JSON.parse(localStorage.getItem("fuel.grocPickSort.v1")||"null")||{}).s || "recent"; } catch(e) {}
+if(GPICK_SORTS.findIndex(x=>x[0]===grocPickSort)<0) grocPickSort = "recent";
+function sortGrocPool(list, mode){
+  if(mode==="recent") return list;
+  if(mode==="name") return list.slice().sort((a,b)=>a.n.localeCompare(b.n));
+  if(GOAL_SORTS[mode]) return sortByGoal(list, mode);
+  return list.slice().sort((a,b)=>(b[mode]||0)-(a[mode]||0) || a.n.localeCompare(b.n));
+}
+function paintGrocPickChips(){
+  const box = document.getElementById("grocPickChips"); if(!box) return;
+  box.innerHTML = GPICK_SORTS.map(([k,l])=>`<button class="chip${k===grocPickSort?" sel":""}" data-gp="${k}">${l}</button>`).join("");
+  box.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{
+    grocPickSort = c.dataset.gp;
+    try { localStorage.setItem("fuel.grocPickSort.v1", JSON.stringify({s: grocPickSort})); } catch(e) {}
+    renderGrocPick();
+  });
+}
 function renderGrocPick(){
   const box = document.getElementById("grocPick"); if(!box) return;
+  paintGrocPickChips();
   const input = document.getElementById("grocSearch");
   const q = ((input && input.value) || "").trim().toLowerCase();
   let pool = grocPickPool();
@@ -4384,7 +4408,8 @@ function renderGrocPick(){
     pool = pool.filter(f => f.n.toLowerCase().indexOf(q) >= 0 || (f.loc || "").toLowerCase().indexOf(q) >= 0);
     /* 2026.11.30-h: blank slate, no built-in foods here either */
   }
-  let html = pool.slice(0, q ? 20 : 8).map(grocPickRowHTML).join("");
+  pool = sortGrocPool(pool, grocPickSort);
+  let html = pool.slice(0, q ? 20 : 8).map(f => grocPickRowHTML(f, grocPickSort)).join("");
   if(q && !pool.some(f => f.n.toLowerCase() === q)){
     const typed = (input.value || "").trim();
     html += `<div class="grow"><span class="gthumbph">${FOOD_ICON}</span><div class="gmain"><div class="gname">${esc(typed)}</div><div class="gsub">Not in your foods — add as a plain item</div></div><button class="gadd" data-gact="add" data-n="${esc(typed)}" aria-label="Add item">+</button></div>`;
@@ -4515,7 +4540,7 @@ document.getElementById("exportBtn").onclick = ()=>{
      without it still import fine). Snapshots stay on-device by design. */
   const side = {};
   try{ for(let i=0;i<localStorage.length;i++){ const k = localStorage.key(i);
-    if(k && (k.indexOf("fuel.quit.")===0 || k==="fuel.lockedDays.v1" || k==="fuel.health.v1" || k==="fuel.ai.v1" || k==="fuel.flags.v1" || k==="fuel.foodSort.v1" || k==="fuel.grocSort.v1" || k==="fuel_ncat_collapsed" || k==="fuel_goals_secs")) side[k] = localStorage.getItem(k); } }catch(e){}
+    if(k && (k.indexOf("fuel.quit.")===0 || k==="fuel.lockedDays.v1" || k==="fuel.health.v1" || k==="fuel.ai.v1" || k==="fuel.flags.v1" || k==="fuel.foodSort.v1" || k==="fuel.grocSort.v1" || k==="fuel.grocPickSort.v1" || k==="fuel_ncat_collapsed" || k==="fuel_goals_secs")) side[k] = localStorage.getItem(k); } }catch(e){}
   const blob = new Blob([JSON.stringify(Object.assign({}, S, {__side: side}),null,2)],{type:"application/json"});
   const a = document.createElement("a"); a.href=URL.createObjectURL(blob);
   a.download="fuel-data.json"; document.body.appendChild(a); a.click(); a.remove();
