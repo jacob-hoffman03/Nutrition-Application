@@ -105,7 +105,7 @@ function paintAutoZone(){
   var a = autoState(), html = "";
   a.props.forEach(function(p){
     if(p.done) return;
-    html += '<div style="border:1.5px solid var(--acc);border-radius:6px;padding:10px;margin:8px 0">' +
+    html += '<div style="border:1.5px solid var(--acc);border-radius:4px;padding:10px;margin:8px 0">' +
       '<div style="font-size:12px;font-weight:800;letter-spacing:.4px;color:var(--acc);margin-bottom:4px">AUTOPILOT SUGGESTION</div>' +
       '<div style="font-size:14px;line-height:1.5">' + esc(p.text) + '</div>' +
       '<div style="display:flex;gap:8px;margin-top:10px">' +
@@ -121,7 +121,7 @@ function paintAutoZone(){
   for(var cix = 0; cix < feed.length; cix++){ if(feed[cix].t.indexOf("Maintenance ") === 0){ curIx = cix; break; } }
   var maintVal = function(t){ var m = /→\s*([\d,]+)\s*kcal/.exec(t); return m ? parseInt(m[1].replace(/,/g, ""), 10) : null; };
   var fmtD = function(ds){ var p = String(ds || "").split("-"); if(p.length !== 3) return ds || ""; var mo = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]; return (mo[parseInt(p[1], 10) - 1] || "") + " " + parseInt(p[2], 10); };
-  var pill = ' <span style="display:inline-block;font-size:10px;font-weight:800;letter-spacing:.6px;color:#0b7a4b;background:#e2f4e9;border-radius:5px;padding:2px 8px;margin-left:2px;vertical-align:3px">CURRENT</span>';
+  var pill = ' <span style="display:inline-block;font-size:10px;font-weight:800;letter-spacing:.6px;color:#0b7a4b;background:#e2f4e9;border-radius:3px;padding:2px 8px;margin-left:2px;vertical-align:3px">CURRENT</span>';
   if(feed.length){
     html += feed.map(function(f, ix){
       var v = maintVal(f.t);

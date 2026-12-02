@@ -27,10 +27,10 @@ A private, phone-first nutrition tracker in the style of the RENPHO Health app, 
 - Goal sorts: Foods page and Add food sort by Bulk (calorie-dense, easy to eat a surplus), Lean (most protein per calorie) or Balanced (closest to your macro split), with the reason under each food.
 - Food photos: a photo you add while logging a food (tap its picture on the food screen) stays with that food everywhere.
 - Nutrition Analysis: calories by meal, macro rings, your calorie split against your goal's, and today's biggest contributors. The full nutrient list starts folded into Vitamins, Minerals, Fats and Carbs & fiber.
-- Look: white cards with hairline edges on a soft grey page, small uppercase page titles and section labels, and a flat white tab bar with an accent dash over the active tab. Your theme colour fills one card per page (Diary intake, Progress weight, Profile goal, Calorie Goal), the + button and main buttons; selected chips are black.
+- Look: Poppins for every word and number, tight corners (10 px cards, 5–6 px controls), white cards with hairline edges on a soft grey page, small uppercase page titles and section labels, and a flat white tab bar with an accent dash over the active tab. Your theme colour fills one card per page (Diary intake, Progress weight, Profile goal, Calorie Goal), the + button and main buttons; selected chips are black.
 - Short by default: cards and sheets lead with the number and one line on what to do. The research, citations and method behind a number fold under "Research and sources", "How it's worked out" or "Where the numbers come from", one tap away.
 
-All data is stored in the phone's browser (localStorage). Nothing is sent to any server.
+All data is stored in the phone's browser (localStorage). Nothing you log is sent to any server. The only outside request is the Poppins font, which loads from Google Fonts.
 
 ## Deploy to Cloudflare Pages (free, your own link)
 
@@ -44,7 +44,7 @@ All data is stored in the phone's browser (localStorage). Nothing is sent to any
 1. Open your Pages link in **Safari**.
 2. Tap **Share** → **Add to Home Screen** → **Add**.
 
-The app then opens full-screen like a native app. It does not work offline: there is no service worker, so the page needs a network connection to load. Your logged data stays on your phone.
+The app then opens full-screen like a native app. On iPhone a home-screen app keeps its own storage, apart from Safari's: to move your data, use Export in one and Import in the other. It does not work offline: there is no service worker, so the page needs a network connection to load. Your logged data stays on your phone.
 
 ## Tests
 

@@ -35,7 +35,7 @@ function fixtureOrSkip(testName){
 function appHtml(){
   const read = rel => fs.readFileSync(path.join(ROOT, rel), "utf8");
   return read("index.html")
-    .replace(/<link rel="stylesheet" href="([^"?]+)(?:\?[^"]*)?">/g, (m, f) => "<style>\n" + read(f) + "</style>")
+    .replace(/<link rel="stylesheet" href="((?!https?:)[^"?]+)(?:\?[^"]*)?">/g, (m, f) => "<style>\n" + read(f) + "</style>")
     .replace(/<script src="([^"?]+)(?:\?[^"]*)?"><\/script>/g, (m, f) => "<script>\n" + read(f) + "</script>");
 }
 

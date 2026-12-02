@@ -70,9 +70,21 @@ function dayMacGoals(ds){
    Today's half-logged day used to count as a full day, so every average (weekly kcal, protein,
    sodium, adherence, day-by-day charts) sagged each morning and recovered by night. */
 function dayDone(ds){ return ds < todayStr() || !!(((S.days||{})[ds]||{}).closed); }
+/* 2026.12.02-n: stamping day goals can never block a save. The one-time setup saves at the
+   bottom of this file run before app.js has loaded, and stampDayGoals() calls goalTotal() from
+   app.js. On fresh storage (a new home-screen app, cleared Safari data, an import into a new
+   install) that threw, every launch showed "Couldn't save — storage error", and the setup flag
+   was never written, so it failed again on the next launch. */
 function save(){
-  try{ stampDayGoals(); localStorage.setItem(KEY, JSON.stringify(S)); hideSaveWarn(); flagFlush(); takeSnapshot(); return true; }
-  catch(e){ return isQuotaErr(e) ? saveTrimPhotos() : (showSaveWarn("Couldn't save — storage error."), false); }
+  try{ if(typeof goalTotal==="function") stampDayGoals(); }catch(e){ console.error("stampDayGoals", e); }
+  try{ localStorage.setItem(KEY, JSON.stringify(S)); hideSaveWarn(); flagFlush(); takeSnapshot(); return true; }
+  catch(e){
+    if(isQuotaErr(e)) return saveTrimPhotos();
+    console.error("save", e);
+    /* name the cause, so a report from the phone says what happened */
+    showSaveWarn("Couldn't save — storage error" + (e && e.name ? " (" + e.name + ")" : "") + ". Tap to dismiss.");
+    return false;
+  }
 }
 /* ============ AUTOMATIC SNAPSHOTS (2026.09.24-e) ============
    One best-effort snapshot of fuel.v1 per day under a separate key. Snapshots
@@ -173,7 +185,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.02-m";
+const APP_VERSION = "2026.12.02-n";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a

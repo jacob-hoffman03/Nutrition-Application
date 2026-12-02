@@ -3312,7 +3312,7 @@ function paintFormulaTable(fg){
   eq.textContent = fg.eq + " = " + fg.bmr.toLocaleString() + " kcal BMR  (" + fg.wKg + " kg — " + fg.weightSrc + ", " + fg.hCm + " cm, age " + fg.age + ")";
   tb.innerHTML = ACT_TIERS.map(t=>{
     const m = Math.round((fg.bmrRaw||fg.bmr)*t.pal), sel = t.key===fg.tier; /* same unrounded BMR commitGoals uses — table and goal always agree */
-    return '<button type="button" data-k="' + t.key + '" style="display:flex;justify-content:space-between;align-items:center;width:100%;padding:8px 10px;margin:0 0 6px;border:1px solid var(--line);border-radius:10px;background:transparent;color:inherit;text-align:left;' + (sel ? 'border-color:var(--acc,#6c6cf4);font-weight:700' : '') + '">' +
+    return '<button type="button" data-k="' + t.key + '" style="display:flex;justify-content:space-between;align-items:center;width:100%;padding:8px 10px;margin:0 0 6px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;text-align:left;' + (sel ? 'border-color:var(--acc,#6c6cf4);font-weight:700' : '') + '">' +
       '<span>' + t.label + ' <span style="opacity:.6">× ' + t.pal + '</span></span>' +
       '<span>' + m.toLocaleString() + ' kcal' + (sel ? ' · yours' : '') + '</span></button>';
   }).join("");
