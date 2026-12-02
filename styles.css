@@ -2144,3 +2144,25 @@ button.dthumb > img{width:100%; height:100%; object-fit:cover;}
 .woslp > span{font-size:12.5px; font-weight:700; color:var(--muted);}
 .woslp .chips{flex-wrap:nowrap; gap:6px; margin:6px 0 0;}
 .woslp .chip{flex:1 1 0; min-width:0; padding:7px 2px; text-align:center; font-size:12.5px;}
+
+/* 2026.12.02-k: Apple Health strength workouts — what did it train? */
+.wosplit{padding:2px 0 10px 44px; border-bottom:1px solid var(--line);}
+.wosplit > span:first-child{display:block; font-size:12px; font-weight:700; color:var(--ink); margin-bottom:6px;}
+.wosplit > span:first-child small{font-weight:600; color:var(--muted); margin-left:4px;}
+.wospc{display:flex; flex-wrap:wrap; gap:5px;}
+.wospc .chip{padding:5px 10px; font-size:12px; border-radius:14px; transition:background .18s, border-color .18s, color .18s, transform .12s;}
+.wospc .chip:active{transform:scale(.94);}
+.wosplit.in{padding:10px 0 4px; border-bottom:0;}
+.wospl{color:var(--acc-deep, #4338ca); background:var(--acc-soft, #eef0ff);}
+.wohlhd{background:var(--fill); border-radius:14px; padding:10px 12px; margin:0 0 12px;}
+.wohlt{display:flex; align-items:center; gap:10px;}
+.wohlt > span:nth-child(2){flex:1; min-width:0; display:flex; flex-direction:column;}
+.wohlt b{font-size:14px;}
+.wohlt small{font-size:12px; color:var(--muted); font-weight:600;}
+.wohlt .woth{width:30px; height:30px; border-radius:9px; background:#e2f5ec; display:flex; align-items:center; justify-content:center; flex:none;}
+.wohlt .woth svg{width:18px; height:18px;}
+.wohlhd .wowhy{margin-top:6px;}
+/* a workout that just came in from Apple Health glows once */
+.wonew{animation:woNew 1.6s ease-out 1;}
+@keyframes woNew{0%{background:rgba(20,160,111,.22); box-shadow:inset 3px 0 0 #14a06f;} 70%{background:rgba(20,160,111,.08); box-shadow:inset 3px 0 0 #14a06f;} 100%{background:transparent; box-shadow:inset 3px 0 0 rgba(20,160,111,0);}}
+@media (prefers-reduced-motion: reduce){ .wonew{animation-duration:.01s;} }

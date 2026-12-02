@@ -1180,8 +1180,9 @@ function hlErrText(e){
 async function hlImport(file){
   hlErr = ""; hlBusy = {pct:0, tx:"Opening "+(file.name||"the file")};
   if(typeof curView!=="undefined" && curView!=="health") showView("health"); else renderHealth();
+  let prevWo = null;
   try{
-    const prev = hlLoad();
+    const prev = hlLoad(); prevWo = prev;
     const res = await hlReadExport(file, function(f, recs){
       hlBusy.pct = f;
       const bar = document.getElementById("hlProg"), tx = document.getElementById("hlProgTx");
@@ -1197,6 +1198,12 @@ async function hlImport(file){
   hlBusy = null;
   renderHealth();
   const v = document.querySelector(".view.active"); if(v && !hlErr) v.scrollTop = 0;
+  /* 2026.12.02-k: the diary reads workouts, sleep, HRV and resting heart rate from the import,
+     so it repaints now; today's and yesterday's new workouts are named in a toast */
+  if(!hlErr){
+    if(typeof woOnImport==="function") woOnImport(prevWo, hlLoad()); /* first: marks the new rows to glow */
+    if(typeof renderDiary==="function") renderDiary();
+  }
 }
 
 /* ---------- wiring ---------- */

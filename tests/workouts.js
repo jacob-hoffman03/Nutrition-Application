@@ -6,7 +6,9 @@
       repeat a past day, PRs, metric units.
    3. Growth, recovery and adherence scores, worked by hand below.
    4. Apple Health workouts: calories, heart rate and distance from the export, shown on
-      their day, with the exercises logged during them grouped under them. */
+      their day, with the exercises logged during them grouped under them.
+   5. (2026.12.02-k) A Health strength workout asks what it trained and counts estimated sets
+      for growth and recovery; an import names the new workouts and they glow once. */
 const { JSDOM } = require("jsdom");
 const html = require("./_harness").appHtml();
 
@@ -222,6 +224,60 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   $("woCard").querySelector(".wostrip").click();
   ok(/Apple Health 310/.test($("infoBody").textContent) || /About 310 kcal/.test($("infoBody").textContent), "calories burned come from Health when it has them: " + (($("infoBody").textContent.match(/About [^.]*\./) || [""])[0]));
   ev(`closeInfoSheet(); dayOffset = 0; renderDiary();`);
+
+  console.log("Apple Health strength workouts count for growth and recovery (2026.12.02-k)");
+  ok(ev(`woHlStrength(addDays(todayStr(),-1))[0].st`) === "logged" && !$("woCard").querySelector(".wosplit"), "a Health lift with exercises logged during it uses those, no question asked");
+  const res2 = JSON.parse(JSON.stringify(res));
+  res2.workouts.push({ d: C + " 07:00", t: "Functional Strength Training", m: 45, k: 250, h: 120 });
+  ev(`hlSave(${JSON.stringify(res2)}); dayOffset = -2; renderDiary();`);
+  const key = C + " 07:00";
+  card = $("woCard");
+  const sp = card.querySelector(".wosplit");
+  ok(sp && /What did you train\?/.test(sp.textContent) && /~11 hard sets/.test(sp.textContent) && sp.querySelectorAll("[data-wosp]").length === 6, "a Health lift with nothing logged asks what it trained: 45 min → (45 − 5) / 3.5 ≈ 11 hard sets: " + (sp && sp.textContent));
+  const chestBefore = ev(`woMuscleWeek(addDays(todayStr(),-2)).sets.chest || 0`);
+  const stim = () => ev(`woGrowth(addDays(todayStr(),-2)).parts.find(p=>p.k==="stim")`);
+  ok(chestBefore === 6 && stim().why === "Chest 6/10" && Math.abs(stim().got - 0.6) < 0.001, "before: only the 6 bench sets logged this week count (Chest 6/10)");
+  sp.querySelector('[data-wosp="push"]').click();
+  ok(ev(`S.days[addDays(todayStr(),-2)].woSplit[${JSON.stringify(key)}]`) === "push", "one tap: Push");
+  const mw = ev(`woMuscleWeek(addDays(todayStr(),-2))`);
+  ok(Math.abs((mw.sets.chest || 0) - chestBefore - 4.5) < 0.01 && mw.est.chest === 1 && mw.sets.triceps >= 3.5 && mw.sets.shoulders >= 3.5, "Push splits the sets: chest 11.4 × 0.4 → 4.5, shoulders and triceps 3.5 each");
+  ok(/Push: about 11 hard sets for chest, shoulders and triceps/.test($("toastMsg").textContent), "toast: " + $("toastMsg").textContent);
+  card = $("woCard");
+  ok(!card.querySelector(".wosplit") && card.querySelector(`.wohl[data-wohl="${key}"] .wospl`) && /Push/.test(card.querySelector(`.wohl[data-wohl="${key}"] .wospl`).textContent), "the question folds away; the row wears a Push tag");
+  ok(/^Shoulders ~6\.5\/10 · Triceps ~6\.5\/10 \(~ includes sets estimated from Apple Health strength time\)$/.test(stim().why) && Math.abs(stim().got - (1 + 0.65 + 0.65) / 3) < 0.001, "after: chest 6 + 4.5 = 10.5 ✓, shoulders and triceps ~6.5 → (1 + .65 + .65) / 3 = 0.77: " + stim().why);
+  ok(ev(`woRecovery(addDays(todayStr(),-2)).mus.some(x=>x.m==="chest") && woRecovery(addDays(todayStr(),-2)).mus.some(x=>x.m==="triceps")`), "Recovery tracks chest and triceps from it");
+  $("toastBtn").click();
+  ok(ev(`!(S.days[addDays(todayStr(),-2)].woSplit)`) && $("woCard").querySelector(".wosplit"), "Undo clears it and asks again");
+  card = $("woCard");
+  card.querySelector(`.wohl[data-wohl="${key}"]`).click();
+  const hd = $("wkBody").querySelector(".wohlhd");
+  ok($("wkSheet").classList.contains("open") && hd && /Functional Strength Training/.test(hd.textContent) && /7:00 AM–7:45 AM · 250 kcal · 120 bpm avg/.test(hd.textContent), "tapping the Health row opens Add workout with what Health recorded: " + (hd && hd.querySelector("small").textContent));
+  hd.querySelector('[data-wosp="pull"]').click();
+  ok(ev(`S.days[addDays(todayStr(),-2)].woSplit[${JSON.stringify(key)}]`) === "pull" && $("wkBody").querySelector('.wohlhd [data-wosp="pull"].sel') && /hard sets of pull/.test($("wkBody").querySelector(".wohlhd").textContent), "the sheet sets it too, and shows it selected");
+  $("wkBody").querySelector('.wohlhd [data-wosp="pull"]').click();
+  ok(ev(`!(S.days[addDays(todayStr(),-2)].woSplit)`), "tapping it again clears it");
+  $("wkBody").querySelector('.wohlhd [data-wosp="legs"]').click();
+  ev(`woClose()`);
+  ev(`S.days[addDays(todayStr(),-2)].workouts = [{id:"zz1", n:"Squat", k:"s", t:"07:20", eq:"barbell", p:["quads","glutes"], s:[], sets:[{r:5,w:225},{r:5,w:225}]}]; renderDiary();`);
+  ok(ev(`woHlStrength(addDays(todayStr(),-2))[0].st`) === "logged" && Math.abs(ev(`woMuscleWeek(addDays(todayStr(),-2)).sets.quads || 0`) - ev(`woMuscleWeek(addDays(todayStr(),-3)).sets.quads || 0`) - 2) < 0.01, "log what you did during it and those sets replace the estimate (2 squat sets, not 4)");
+  ev(`S.days[addDays(todayStr(),-2)].workouts = []; delete S.days[addDays(todayStr(),-2)].woSplit; renderDiary();`);
+  res2.workouts.push({ d: C + " 18:00", t: "Core Training", m: 12 });
+  ev(`hlSave(${JSON.stringify(res2)}); renderDiary();`);
+  const core = ev(`woHlStrength(addDays(todayStr(),-2)).find(x=>/Core/.test(x.w.n))`);
+  ok(core && core.st === "est" && core.sp === "core" && core.hs.abs === 2, "Core Training needs no tap: 12 min → 2 core sets");
+
+  console.log("importing Apple Health after a workout");
+  const next = JSON.parse(JSON.stringify(res2));
+  next.workouts.push({ d: T + " 06:30", t: "Running", m: 25, km: 4, k: 280 });
+  const added = ev(`woOnImport(${JSON.stringify(res2)}, ${JSON.stringify(next)})`);
+  ok(added && added.length === 1 && /From Apple Health: Running 2\.49 mi added to today/.test($("toastMsg").textContent) && $("toastBtn").textContent === "View", "the import names what came in: " + $("toastMsg").textContent);
+  const first = ev(`woOnImport(null, ${JSON.stringify(res)})`);
+  ok(first && first.length === 1 && /Strength 50 min added to yesterday/.test($("toastMsg").textContent), "a first import only names the last two days' workouts: " + $("toastMsg").textContent);
+  ok(ev(`woOnImport(${JSON.stringify(next)}, ${JSON.stringify(next)})`) === null, "nothing new, no toast");
+  ev(`woOnImport(${JSON.stringify(res2)}, ${JSON.stringify(next)}); hlSave(${JSON.stringify(next)}); showView("health"); dayOffset = -3;`);
+  $("toastBtn").click();
+  ok(ev(`curView`) === "diary" && ev(`dayOffset`) === 0 && $("woCard").querySelector(`.wohl.wonew[data-wohl="${T} 06:30"]`), "View opens today's diary with the new run glowing");
+  ok(/Running/.test($("woCard").textContent) && /1 workout/.test($("woCard").querySelector(".mkcal").textContent), "and the run counts as today's workout");
 
   ok(errors.length === 0, "no script errors (" + errors.join("; ") + ")");
   console.log("\n" + pass + " passed, " + fail + " failed");
