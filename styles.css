@@ -1886,3 +1886,31 @@ button.dthumb > img{width:100%; height:100%; object-fit:cover;}
 .logrow .nmline .nmsub{display:block; color:var(--muted); font-size:11.5px; line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px;}
 .dfracs{flex-wrap:nowrap; gap:5px;}
 .dfracs .chip{padding:4px 0; min-width:0; flex:1 1 0; max-width:42px; text-align:center;}
+/* ============ COMPACT LOGGED FOOD (2026.12.01-n) ============
+   Meal sections (Breakfast … Supplements): rows were 46 px indented even with no photo, names ran
+   to two or three lines, and each header had big buttons. Now a row is one name line plus one
+   amount line, the photo is small and only takes room when there is one. */
+.mealcard{padding:4px 14px;}
+.mrow{gap:10px; padding:9px 0;}
+.mrow.noborder{padding-bottom:4px;}
+.mico{width:30px; height:30px;}
+.mico svg{width:17px; height:17px;}
+.mrow .mname{font-size:14px;}
+.mrow .mkcal{font-size:11px; white-space:nowrap;}
+.mcopy{width:26px; height:26px; margin-right:0;}
+.madd{width:30px; height:30px;}
+.logrow{gap:8px; padding:6px 0; font-size:12.5px; align-items:center; border-bottom:1px solid var(--line);}
+.logrow:last-child{border-bottom:none;}
+.logrow .lthumb{width:30px; height:30px; border-radius:7px;}
+.logrow .nm{gap:1px;}
+.logrow .nmt{font-size:13px; line-height:1.25; -webkit-line-clamp:1; white-space:nowrap; text-overflow:ellipsis;}
+.logrow .nmline{gap:6px;}
+.logrow .nmline .nmsub{font-size:11px;}
+.logrow .kc{font-size:13px; flex:none; min-width:34px; text-align:right;}
+.logrow .logdel{width:26px; height:26px; font-size:16px; flex:none;}
+.logdel{width:26px; height:26px; font-size:16px;}
+/* due-now supplement chips (2026.12.01-n): one or two lines, not a stack of three */
+.supnext{padding:0 0 6px 0; gap:5px; margin-top:-2px;}
+.sn-chip{padding:3px 8px; font-size:11.5px; border-radius:12px;}
+.sn-l{font-size:10px;}
+.sn-later{font-size:11px; padding:2px 7px;}
