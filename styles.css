@@ -1867,3 +1867,22 @@ button.dthumb > img{width:100%; height:100%; object-fit:cover;}
 .mc-it.supp .mc-th svg{width:18px; height:18px;}
 .mc-stag{font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:.3px; color:var(--acc);}
 .mc-it.supp .mc-n small{white-space:normal; line-height:1.35;} /* the supplement's reason wraps instead of being cut off */
+/* ============ COMPACT DIARY (2026.12.01-m) ============ */
+/* four macro tiles in one tight row (fiber used to take a full-width row of its own) */
+.macro3.macro4{gap:7px; margin-top:10px; margin-bottom:12px;}
+.macro4 .mcard{padding:9px 8px 10px; border-radius:10px;}
+.macro4 .mcard .mlabel{font-size:11px;}
+.macro4 .mcard .mval{font-size:13px; margin:3px 0 6px; overflow:hidden; text-overflow:clip;}
+.macro4 .mcard .mval small{font-size:10px;}
+.macro4 .mcard .mbar{height:5px;}
+/* each food: the amount and its goal dots share one line instead of two */
+.logrow .nmline{display:flex; align-items:center; gap:8px; max-width:100%; min-width:0;}
+.logrow .nmline .nmsub{flex:0 1 auto; min-width:0;}
+.logrow .nmline .fbadges{margin-top:0; flex:none;}
+.logrow{padding-top:7px; padding-bottom:7px;}
+.dequiv{text-align:center; font-size:13px; font-weight:700; color:var(--acc); margin-top:2px;}
+.dfracs{justify-content:center; gap:6px; margin:6px 0 2px;}
+.dfracs .chip{padding:5px 10px; min-width:38px;}
+.logrow .nmline .nmsub{display:block; color:var(--muted); font-size:11.5px; line-height:1.3; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:1px;}
+.dfracs{flex-wrap:nowrap; gap:5px;}
+.dfracs .chip{padding:4px 0; min-width:0; flex:1 1 0; max-width:42px; text-align:center;}

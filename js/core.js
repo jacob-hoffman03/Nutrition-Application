@@ -173,7 +173,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.01-l";
+const APP_VERSION = "2026.12.01-n";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -847,9 +847,36 @@ function cookYield(name, sTxt){
 /* amounts in a food's units <-> servings. u: "serv", "g", "oz" (the weight the label is
    for) or "gx"/"ozx" (the other state: cooked weight for a raw-labelled food, raw weight
    for a cooked-labelled one). */
+/* The food's own household measure (2026.12.01-m): "⅔ cup (63 g)" → {q:⅔, unit:"cup"}, so you can
+   log ½ cup and it works out to 0.75 servings. Offered for measures (cup, tbsp, tsp, fl oz) and for
+   any serving that isn't one of something ("2 slices"); "1 serving" and weights don't need it. */
+const HH_MEASURE = /^(cups?|c|tbsp|tbs|tablespoons?|tsp|teaspoons?|fl|scoops?|slices?|pieces?|links?|strips?|tortillas?|crackers?|cookies?|chips?|pretzels?|nuggets?|wings?|eggs?|bars?)$/i;
+function foodHH(f){
+  const p = parseServQty(String((f && f.s) || "").replace(/\([^)]*\)/g, " "));
+  if(!p || !(p.q>0)) return null;
+  const words = p.rest.replace(/,.*$/,"").trim().split(/\s+/).filter(Boolean);
+  if(!words.length) return null;
+  const w0 = words[0].toLowerCase().replace(/\.$/,"");
+  if(/^(servings?|g|grams?|kg|oz|ounces?|lbs?|pounds?|ml|l|liters?)$/.test(w0)) return null;
+  if(!(Math.abs(p.q-1)>1e-9 || HH_MEASURE.test(w0))) return null;
+  const unit = (w0==="fl" && words[1]) ? "fl oz" : words[0];
+  return {q:p.q, unit};
+}
+function fracTxt(v){
+  v = +v||0;
+  const w = Math.floor(v+1e-9), r = Math.round((v-w)*100)/100, g = {0.25:"¼", 0.5:"½", 0.75:"¾", 0.33:"⅓", 0.67:"⅔", 0.13:"⅛", 0.38:"⅜", 0.63:"⅝", 0.88:"⅞"}[r];
+  return r===0 ? String(w) : g ? (w ? w+g : g) : String(Math.round(v*100)/100);
+}
+function hhAmountTxt(f, q){
+  const hh = foodHH(f); if(!hh) return "";
+  let u = hh.unit;
+  if(q>1 && AMT_PLURAL[u.toLowerCase()]) u = AMT_PLURAL[u.toLowerCase()];
+  return fracTxt(q)+" "+u;
+}
 function unitToServ(f, q, u){
   q = +q||0;
   if(!u || u==="serv") return q;
+  if(u==="hh"){ const hh = foodHH(f); return hh ? q/hh.q : q; }
   if(u==="ml" || u==="floz"){ const v = foodMl(f); return v>0 ? q*(u==="floz" ? 29.5735 : 1)/v : q; }
   const gp = foodGrams(f);
   if(!(gp>0)) return q;
@@ -861,6 +888,7 @@ function unitToServ(f, q, u){
 function servToUnit(f, s, u){
   s = +s||0;
   if(!u || u==="serv") return s;
+  if(u==="hh"){ const hh = foodHH(f); return hh ? s*hh.q : s; }
   if(u==="ml" || u==="floz"){ const v = foodMl(f); return v>0 ? s*v/(u==="floz" ? 29.5735 : 1) : s; }
   const gp = foodGrams(f);
   if(!(gp>0)) return s;
@@ -870,6 +898,7 @@ function servToUnit(f, s, u){
 }
 function unitLabel(f, u){
   const other = f && f.wt==="raw" ? "cooked" : "raw";
+  if(u==="hh"){ const hh = foodHH(f); return hh ? hh.unit : "serving"; }
   return u==="gx" ? "g "+other : u==="ozx" ? "oz "+other : u==="serv" ? "serving" : u==="ml" ? "mL" : u==="floz" ? "fl oz" : u;
 }
 /* Snapshot entry (2026.12.01-g): a logged entry keeps everything its day needs: the food's
@@ -909,7 +938,8 @@ function entryAmount(e){
   const q = (e.qty==null || isNaN(e.qty)) ? 1 : +e.qty;
   const f = {n:e.n, s:e.s || "1 serving", g:e.g, wt:e.wt, yld:e.yld, mlS:e.mlS};
   let out;
-  if(e.eq && e.eq.q>0 && e.eq.u!=="serv"){
+  if(e.eq && e.eq.u==="hh" && e.eq.q>0 && foodHH(f)) out = hhAmountTxt(f, +e.eq.q); /* "½ cup" (2026.12.01-m) */
+  else if(e.eq && e.eq.q>0 && e.eq.u!=="serv"){
     const u = e.eq.u, v = +e.eq.q;
     out = (u==="g"||u==="gx"||u==="ml" ? String(Math.round(v)) : String(Math.round(v*100)/100))+" "+unitLabel(f, u);
   } else out = fmtAmount(f, q, {noLast:true});
@@ -1291,7 +1321,7 @@ function renderDiary(){
       const sub = (e.kind==="supp" && e.nutrs && e.nutrs.length)
         ? `${esc(amt)} · ${e.nutrs.map(x=>`${r1(x.amt)} ${esc(x.u)}`).join(" + ")}`
         : esc(amt);
-      return `<div class="logrow">${im?`<span class="lthumb"><img src="${im}" alt=""></span>`:""}<span class="nm"><span class="nmt">${locPrefixHTML(entryLoc(e))}${esc(e.n)}</span><span class="nmsub">${sub}</span>${foodBadgeHTML(findFood(e.n)||e)}</span><span class="kc">${Math.round(e.cal)}</span><button class="logdel" data-m="${m}" data-id="${e.id}" aria-label="Remove ${esc(e.n)}">×</button></div>`;
+      return `<div class="logrow">${im?`<span class="lthumb"><img src="${im}" alt=""></span>`:""}<span class="nm"><span class="nmt">${locPrefixHTML(entryLoc(e))}${esc(e.n)}</span><span class="nmline"><span class="nmsub">${sub}</span>${foodBadgeHTML(findFood(e.n)||e)}</span></span><span class="kc">${Math.round(e.cal)}</span><button class="logdel" data-m="${m}" data-id="${e.id}" aria-label="Remove ${esc(e.n)}">×</button></div>`;
     }).join("") : "";
     const wrap = document.createElement("div");
     wrap.innerHTML = html;

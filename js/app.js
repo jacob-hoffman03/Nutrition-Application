@@ -376,6 +376,7 @@ function gramPerFood(f){ return foodGrams(f); } /* grams per serving (2026.12.01
 function lastServServings(f, ls){
   if(!ls || !(ls.q>0)) return 1;
   if(ls.u==="serv") return ls.q;
+  if(ls.u==="hh") return foodHH(f) ? unitToServ(f, ls.q, "hh") : 1; /* ½ cup etc. (2026.12.01-m) */
   if(!(foodGrams(f)>0)) return 1;
   if((ls.u==="gx"||ls.u==="ozx") && !(+f.yld>0)) return 1;
   return unitToServ(f, ls.q, ls.u);
@@ -397,6 +398,7 @@ function servUnitLabel(f){ return (f.kind==="supp" && (f.cUnit||f.unit)) ? (f.cU
 function dServings(){
   if(dMode==="kcal" && sheetFood && sheetFood.cal>0) return Math.max(0, dQty)/sheetFood.cal;
   if(dMode==="prot" && sheetFood && sheetFood.p>0) return Math.max(0, dQty)/sheetFood.p;
+  if(dUnit==="hh") return unitToServ(sheetFood, dQty, "hh"); /* the food's own measure: ½ cup of a ⅔ cup serving = 0.75 */
   if(dUnit!=="serv" && (dGramPer>0 || foodMl(sheetFood)>0)) return unitToServ(sheetFood, dQty, dUnit); /* g, oz, and cooked/raw weight (gx/ozx) */
   return dQty;
 }
@@ -428,6 +430,7 @@ function openDetail(f){
     if(ls.u==="serv") dQty = ls.q;
     else if(dGramPer>0 && (ls.u==="g"||ls.u==="oz"||(+f.yld>0 && (ls.u==="gx"||ls.u==="ozx")))){ dQty = ls.q; dUnit = ls.u; }
     else if(foodMl(f)>0 && (ls.u==="ml"||ls.u==="floz")){ dQty = ls.q; dUnit = ls.u; }
+    else if(ls.u==="hh" && foodHH(f) && f.kind!=="supp"){ dQty = ls.q; dUnit = "hh"; }
     else dQty = round2(lastServServings(f, ls)); /* the food's grams changed or went away: keep the amount, in servings */
   }
   document.getElementById("sheetSearch").blur();
@@ -473,6 +476,8 @@ document.getElementById("dPhotoFile").onchange = function(){
 function paintDUnits(){
   const f = sheetFood, box = document.getElementById("dUnits"); box.innerHTML = "";
   const units = [{id:"serv", label:servUnitLabel(f)}];
+  const hh = f.kind!=="supp" ? foodHH(f) : null;
+  if(hh) units.push({id:"hh", label:hh.unit}); /* 2026.12.01-m: cup, tbsp… straight from the serving size */
   if(dGramPer>0) units.push({id:"g", label:f.wt && +f.yld>0 ? "g "+f.wt : "g"}, {id:"oz", label:f.wt && +f.yld>0 ? "oz "+f.wt : "oz"});
   /* liquids (2026.12.01-d): log in mL or fl oz of the label's own volume */
   if(foodMl(f)>0) units.push({id:"ml", label:"mL"}, {id:"floz", label:"fl oz"});
@@ -485,7 +490,7 @@ function paintDUnits(){
     b.onclick = ()=>{
       const serv = dServings();
       dUnit = u.id;
-      dQty = dUnit==="serv" ? round2(serv) : (dUnit==="g"||dUnit==="gx"||dUnit==="ml") ? Math.round(servToUnit(f, serv, dUnit)) : round2(servToUnit(f, serv, dUnit));
+      dQty = dUnit==="serv" ? round2(serv) : dUnit==="hh" ? Math.round(servToUnit(f, serv, "hh")*1000)/1000 : (dUnit==="g"||dUnit==="gx"||dUnit==="ml") ? Math.round(servToUnit(f, serv, dUnit)) : round2(servToUnit(f, serv, dUnit));
       paintDUnits(); updateDetail();
     };
     box.appendChild(b);
@@ -493,7 +498,8 @@ function paintDUnits(){
 }
 /* ---- serving stepper: 1 tap for the common ±1 adjust (vs 4 taps to retype) ---- */
 function stepQty(dir){
-  const step = dMode==="kcal" ? 10 : dMode==="prot" ? 1 : (dUnit==="g"||dUnit==="gx"||dUnit==="ml") ? 10 : (dUnit==="oz"||dUnit==="ozx"||dUnit==="floz") ? 0.5 : 1;
+  const hhStep = dUnit==="hh" ? (/^(cups?|c)$/i.test((foodHH(sheetFood)||{}).unit||"") ? 0.25 : (foodHH(sheetFood)||{}).q<1 ? 0.25 : 0.5) : 0;
+  const step = dMode==="kcal" ? 10 : dMode==="prot" ? 1 : hhStep ? hhStep : (dUnit==="g"||dUnit==="gx"||dUnit==="ml") ? 10 : (dUnit==="oz"||dUnit==="ozx"||dUnit==="floz") ? 0.5 : 1;
   let v = round2((dQty||0) + dir*step);
   if(v < step) v = step;
   if(v > 99999) v = 99999;
@@ -501,6 +507,7 @@ function stepQty(dir){
 }
 document.getElementById("dModes").querySelectorAll(".chip").forEach(c=>c.onclick=()=>setDMode(c.dataset.m));
 document.getElementById("dMinus").onclick = ()=>stepQty(-1);
+document.querySelectorAll("#dFracs .chip").forEach(c=>c.onclick=()=>{ dQty = parseFloat(c.dataset.fq); updateDetail(); });
 document.getElementById("dPlus").onclick = ()=>stepQty(1);
 /* Manage any food from its detail sheet (2026.10.14-i, Jay's ask): built-ins
    can be edited (saving forks them into a custom food) and removed (hidden
@@ -528,7 +535,7 @@ function paintDPresets(){
   ps.forEach(p=>{
     const b = document.createElement("button");
     b.className = "chip";
-    const okU = p.u==="serv" || (dGramPer>0 && (p.u==="g"||p.u==="oz"||(+f.yld>0 && (p.u==="gx"||p.u==="ozx")))) || (foodMl(f)>0 && (p.u==="ml"||p.u==="floz"));
+    const okU = p.u==="serv" || (p.u==="hh" && !!foodHH(f)) || (dGramPer>0 && (p.u==="g"||p.u==="oz"||(+f.yld>0 && (p.u==="gx"||p.u==="ozx")))) || (foodMl(f)>0 && (p.u==="ml"||p.u==="floz"));
     if(!okU) return; /* a preset in a unit this food can't use any more */
     b.textContent = trimNum(p.q)+" "+(p.u==="serv" ? servUnitLabel(f) : unitLabel(f, p.u));
     b.onclick = ()=>{ dQty = p.q; dUnit = p.u; paintDUnits(); updateDetail(); };
@@ -537,8 +544,18 @@ function paintDPresets(){
 }
 function updateDetail(){
   const f = sheetFood, serv = dServings(), qi = document.getElementById("dQty");
-  if(document.activeElement!==qi) qi.value = dQty;
+  if(document.activeElement!==qi) qi.value = Math.round(dQty*100)/100; /* ⅔ shows as 0.67, kept exact underneath */
   document.getElementById("dUnit").textContent = dMode!=="serv" ? "≈ "+trimNum(serv)+" servings" : (dUnit==="serv" ? servUnitLabel(f) : unitLabel(f, dUnit));
+  /* what it is in the other measure: "= ½ cup" for 0.75 servings of a ⅔ cup serving, or "= 0.75 serving" */
+  const eqEl = document.getElementById("dEquiv"), hh = f.kind!=="supp" ? foodHH(f) : null;
+  if(eqEl){
+    const txt = dMode!=="serv" ? "" : dUnit==="hh" ? "= "+trimNum(round2(serv))+" serving"+(Math.abs(serv-1)<0.005 ? "" : "s")
+      : (hh && (dUnit==="serv" || dUnit==="g" || dUnit==="oz")) ? "= "+hhAmountTxt(f, servToUnit(f, serv, "hh")) : "";
+    eqEl.textContent = txt; eqEl.style.display = txt ? "" : "none";
+  }
+  const fr = document.getElementById("dFracs");
+  if(fr) fr.style.display = dMode==="serv" && (dUnit==="serv" || dUnit==="hh") ? "" : "none";
+  if(fr) fr.querySelectorAll(".chip").forEach(c=>c.classList.toggle("sel", Math.abs(parseFloat(c.dataset.fq)-dQty)<0.002));
   document.getElementById("dKcal").textContent = Math.round(f.cal*serv).toLocaleString()+" kcal";
   const dmEl = document.getElementById("dMacros");
   const mp = f.p*serv, mc = f.c*serv, mf = f.f*serv;
