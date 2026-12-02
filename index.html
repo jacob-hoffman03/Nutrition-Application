@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2026.12.02-q">
+<link rel="stylesheet" href="styles.css?v=2026.12.02-r">
 </head>
 <body>
 <div id="app">
@@ -58,19 +58,13 @@
         <button class="wknav" id="wkNext" aria-label="Next week">›</button>
       </div>
       <div class="ptodayrow" style="display:none"><button id="todayPill" class="todaypill"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg><span>Today</span></button></div>
-      <!-- 2026.12.02-q: THE DIAL. Fatigue, Bloat and Adherence wrap the bottom of the calorie ring as
-           three arcs (tap one: Day scores at that tab). The zone bar is the longer arc under them,
-           deficit → past maintenance → on track, with a tick at maintenance (tap: what the colors mean). -->
+      <!-- 2026.12.02-r: THE DIAL, two full circles. Outer circle: calories to maintenance over the top,
+           the calorie zone under the bottom (deficit → past maintenance → on track, tick at maintenance).
+           Inner circle: the surplus over the top; Fatigue, Bloat and Adherence under the bottom.
+           Tap the top for your calorie goal, a score for Day scores at its tab, the zone for what the
+           colors mean, the middle for the nutrition helper. -->
       <div class="prog-main dial" id="dial">
-        <div class="ring" style="width:196px;height:196px">
-          <svg width="196" height="196" viewBox="0 0 128 128">
-            <circle cx="64" cy="64" r="56" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="11"/>
-            <circle id="ringMaint" cx="64" cy="64" r="56" fill="none" stroke="#ffffff" stroke-width="11"
-              stroke-linecap="round" stroke-dasharray="351.86" stroke-dashoffset="351.86"/>
-            <circle id="ringSurpTrack" cx="64" cy="64" r="46" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="5"/>
-            <circle id="ringSurp" cx="64" cy="64" r="46" fill="none" stroke="#d5d5e0" stroke-width="5"
-              stroke-linecap="round" stroke-dasharray="289.03" stroke-dashoffset="289.03"/>
-          </svg>
+        <div class="ring">
           <div class="center" id="ringCenter" role="button" tabindex="0" aria-expanded="false" aria-controls="aiPanel">
             <span class="ctitle">Eaten</span>
             <b id="calEaten">0</b>
@@ -95,38 +89,53 @@
             </svg>
           </button>
         </div>
-        <svg class="dialarcs" viewBox="0 0 320 264" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" role="group" aria-label="Day scores and calorie zone">
+        <svg class="dialarcs" viewBox="0 0 320 330" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" role="group" aria-label="Calories, day scores and calorie zone">
           <defs>
             <linearGradient id="zoneGrad" gradientUnits="userSpaceOnUse" x1="20" y1="0" x2="300" y2="0"><stop id="zoneG0" offset="0" stop-color="#ff3b30"/><stop id="zoneG1" offset="1" stop-color="#ff8a5c"/></linearGradient>
-            <path id="tiredWheelHL" d="M39.22 137.25A127 127 0 0 0 112.42 215.75"/>
-            <path id="bloatWheelHL" d="M106.33 213.1A127 127 0 0 0 213.67 213.1"/>
-            <path id="adhWheelHL" d="M207.58 215.75A127 127 0 0 0 280.78 137.25"/>
-            <path id="statusPillL" d="M20.57 178.5A161 161 0 0 0 299.43 178.5"/>
+            <path id="ringMaintL" d="M17.17 112.01A152 152 0 0 1 302.83 112.01"/>
+            <path id="ringSurpL" d="M53.06 114.13A118 118 0 0 1 266.94 114.13"/>
+            <path id="tiredWheelHL" d="M33.31 172.86A127 127 0 0 0 91.45 270.91"/>
+            <path id="bloatWheelHL" d="M103.00 277.49A127 127 0 0 0 217.00 277.49"/>
+            <path id="adhWheelHL" d="M228.55 270.91A127 127 0 0 0 286.69 172.86"/>
+            <path id="statusPillL" d="M20.57 244.50A161 161 0 0 0 299.43 244.50"/>
           </defs>
+          <!-- top half: maintenance (outer) and surplus (inner), filling left to right over the top -->
+          <g class="darc dtop" id="calArcs" role="button" tabindex="0" aria-label="Your calorie goal">
+            <path class="dtrack dout" d="M21.34 154.30A139 139 0 0 1 298.66 154.30"/>
+            <path class="dfill dout dnone" id="ringMaint" d="M21.34 154.30A139 139 0 0 1 298.66 154.30" pathLength="100" stroke-dasharray="0 100"/>
+            <path class="dtrack" id="ringSurpTrack" d="M50.27 156.33A110 110 0 0 1 269.73 156.33"/>
+            <path class="dfill dnone" id="ringSurp" d="M50.27 156.33A110 110 0 0 1 269.73 156.33" pathLength="100" stroke-dasharray="0 100"/>
+            <text class="dlbl" text-anchor="middle"><textPath href="#ringMaintL" xlink:href="#ringMaintL" startOffset="50%"><tspan class="dk">MAINTENANCE </tspan><tspan class="dv" id="maintPctH">0%</tspan></textPath></text>
+            <text class="dlbl" id="surpLblH" text-anchor="middle"><textPath href="#ringSurpL" xlink:href="#ringSurpL" startOffset="50%"><tspan class="dk">SURPLUS </tspan><tspan class="dv" id="surpPctH">0%</tspan></textPath></text>
+            <path class="dhit" d="M16.35 153.96A144 144 0 0 1 303.65 153.96"/>
+            <path class="dhit" d="M52.26 156.47A108 108 0 0 1 267.74 156.47"/>
+          </g>
+          <!-- bottom half, inner circle: the three day scores -->
           <g class="darc" id="tiredWheelH" data-tab="fatigue" role="button" tabindex="0" aria-label="Fatigue details">
-            <path class="dtrack" d="M58.01 139.21A110 110 0 0 0 111.78 196.87"/>
-            <path class="dfill" id="tiredArcH" d="M58.01 139.21A110 110 0 0 0 111.78 196.87" pathLength="100" stroke-dasharray="0 100"/>
+            <path class="dtrack" d="M50.27 171.67A110 110 0 0 0 100.63 256.60"/>
+            <path class="dfill" id="tiredArcH" d="M50.27 171.67A110 110 0 0 0 100.63 256.60" pathLength="100" stroke-dasharray="0 100"/>
             <text class="dlbl" text-anchor="middle"><textPath href="#tiredWheelHL" xlink:href="#tiredWheelHL" startOffset="50%"><tspan class="dk">FATIGUE </tspan><tspan class="dv" id="tiredNumH">–</tspan></textPath></text>
-            <path class="dhit" d="M54.3 140.71A114 114 0 0 0 110.03 200.46"/>
+            <path class="dhit" d="M46.28 171.95A114 114 0 0 0 98.47 259.97"/>
           </g>
           <g class="darc" id="bloatWheelH" data-tab="bloat" role="button" tabindex="0" aria-label="Bloat details">
-            <path class="dtrack" d="M120.58 200.69A110 110 0 0 0 199.42 200.69"/>
-            <path class="dfill" id="bloatArcH" d="M120.58 200.69A110 110 0 0 0 199.42 200.69" pathLength="100" stroke-dasharray="0 100"/>
+            <path class="dtrack" d="M110.63 262.30A110 110 0 0 0 209.37 262.30"/>
+            <path class="dfill" id="bloatArcH" d="M110.63 262.30A110 110 0 0 0 209.37 262.30" pathLength="100" stroke-dasharray="0 100"/>
             <text class="dlbl" text-anchor="middle"><textPath href="#bloatWheelHL" xlink:href="#bloatWheelHL" startOffset="50%"><tspan class="dk">BLOAT </tspan><tspan class="dv" id="bloatNumH">–</tspan></textPath></text>
-            <path class="dhit" d="M119.15 204.43A114 114 0 0 0 200.85 204.43"/>
+            <path class="dhit" d="M108.84 265.87A114 114 0 0 0 211.16 265.87"/>
           </g>
           <g class="darc" id="adhWheelH" data-tab="adh" role="button" tabindex="0" aria-label="Adherence details">
-            <path class="dtrack" d="M208.22 196.87A110 110 0 0 0 261.99 139.21"/>
-            <path class="dfill" id="adhArcH" d="M208.22 196.87A110 110 0 0 0 261.99 139.21" pathLength="100" stroke-dasharray="0 100"/>
+            <path class="dtrack" d="M219.37 256.60A110 110 0 0 0 269.73 171.67"/>
+            <path class="dfill" id="adhArcH" d="M219.37 256.60A110 110 0 0 0 269.73 171.67" pathLength="100" stroke-dasharray="0 100"/>
             <text class="dlbl" text-anchor="middle"><textPath href="#adhWheelHL" xlink:href="#adhWheelHL" startOffset="50%"><tspan class="dk">ADHERENCE </tspan><tspan class="dv" id="adhNumH">–</tspan></textPath></text>
-            <path class="dhit" d="M209.97 200.46A114 114 0 0 0 265.7 140.71"/>
+            <path class="dhit" d="M221.53 259.97A114 114 0 0 0 273.72 171.95"/>
           </g>
+          <!-- bottom half, outer circle: the calorie zone -->
           <g class="darc dzone" id="statusPill" role="button" tabindex="0" aria-label="Intake details">
-            <path class="dtrack" d="M24.04 126.9A139 139 0 0 0 295.96 126.9"/>
-            <path class="dfill" id="spFill" d="M24.04 126.9A139 139 0 0 0 295.96 126.9" pathLength="100" stroke-dasharray="0 100" stroke="url(#zoneGrad)"/>
-            <line class="dmark" id="spMark" x1="160" y1="229" x2="160" y2="245"/>
+            <path class="dtrack dout" d="M21.34 173.70A139 139 0 0 0 298.66 173.70"/>
+            <path class="dfill dout" id="spFill" d="M21.34 173.70A139 139 0 0 0 298.66 173.70" pathLength="100" stroke-dasharray="0 100" stroke="url(#zoneGrad)"/>
+            <line class="dmark" id="spMark" x1="160" y1="294" x2="160" y2="312"/>
             <text class="dlbl" text-anchor="middle"><textPath href="#statusPillL" xlink:href="#statusPillL" startOffset="50%"><tspan class="dv" id="progPct">0%</tspan><tspan class="dk"> OF GOAL · </tspan><tspan class="dk dz" id="zoneName">DEFICIT</tspan></textPath></text>
-            <path class="dhit" d="M15.23 128.77A148 148 0 0 0 304.77 128.77"/>
+            <path class="dhit" d="M12.36 174.32A148 148 0 0 0 307.64 174.32"/>
           </g>
         </svg>
       </div>
@@ -1185,16 +1194,16 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.02-q"></script>
-<script src="js/app.js?v=2026.12.02-q"></script>
-<script src="js/gestures.js?v=2026.12.02-q"></script>
-<script src="js/autopilot.js?v=2026.12.02-q"></script>
-<script src="js/health.js?v=2026.12.02-q"></script>
-<script src="js/meals.js?v=2026.12.02-q"></script>
-<script src="js/supps.js?v=2026.12.02-q"></script>
-<script src="js/workouts.js?v=2026.12.02-q"></script>
-<script src="js/assistant.js?v=2026.12.02-q"></script>
-<script src="js/talk.js?v=2026.12.02-q"></script>
-<script src="js/boot.js?v=2026.12.02-q"></script>
+<script src="js/core.js?v=2026.12.02-r"></script>
+<script src="js/app.js?v=2026.12.02-r"></script>
+<script src="js/gestures.js?v=2026.12.02-r"></script>
+<script src="js/autopilot.js?v=2026.12.02-r"></script>
+<script src="js/health.js?v=2026.12.02-r"></script>
+<script src="js/meals.js?v=2026.12.02-r"></script>
+<script src="js/supps.js?v=2026.12.02-r"></script>
+<script src="js/workouts.js?v=2026.12.02-r"></script>
+<script src="js/assistant.js?v=2026.12.02-r"></script>
+<script src="js/talk.js?v=2026.12.02-r"></script>
+<script src="js/boot.js?v=2026.12.02-r"></script>
 </body>
 </html>

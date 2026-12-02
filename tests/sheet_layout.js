@@ -7,7 +7,9 @@
    4. Groceries: List, Add and Running low are tabs with counts.
    5. Medal case: rarity squares filter the collection.
    6. Progress weekly review is a grid of squares; the custom food form folds its optional part.
-   7. Quit tracker: the nicotine card no longer shows the alcohol note. */
+   7. Quit tracker: the nicotine card no longer shows the alcohol note.
+   8. The diary dial (q, r): two full circles; maintenance and surplus over the top, the zone and
+      the three scores under the bottom. */
 const { JSDOM } = require("jsdom");
 const html = require("./_harness").appHtml();
 
@@ -120,11 +122,29 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ok(/^\d+%$/.test(pctTxt) && Math.abs(zDash - parseInt(pctTxt, 10)) <= 0.5, "the zone arc fills to the % of goal eaten: " + pctTxt + " → dash " + zDash);
   ok($("zoneName").textContent === "DEFICIT" && /^#ff3b30$/i.test($("zoneG0").getAttribute("stop-color")), "under maintenance: DEFICIT, red to orange");
   const mx = +$("spMark").getAttribute("x1"), my = +$("spMark").getAttribute("y1");
-  const ang = Math.atan2(my - 98, mx - 160) * 180 / Math.PI, want = 168 - 156 * ev(`S.goals.maintenance/(S.goals.maintenance+S.goals.surplus)`);
-  ok(Math.abs(ang - want) < 0.5 && Math.abs(Math.hypot(mx - 160, my - 98) - 131) < 0.5, "the tick sits on the arc at maintenance: " + ang.toFixed(1) + "° (want " + want.toFixed(1) + "°)");
+  const ang = Math.atan2(my - 164, mx - 160) * 180 / Math.PI, want = 176 - 172 * ev(`S.goals.maintenance/(S.goals.maintenance+S.goals.surplus)`);
+  ok(Math.abs(ang - want) < 0.5 && Math.abs(Math.hypot(mx - 160, my - 164) - 130) < 0.5, "the tick sits on the arc at maintenance: " + ang.toFixed(1) + "° (want " + want.toFixed(1) + "°)");
   ok(/^\d\/5$/.test($("tiredNumH").textContent) && $("tiredWheelH").getAttribute("role") === "button" && $("tiredWheelH").getAttribute("tabindex") === "0", "score arcs read like 2/5 and are focusable buttons");
+
+  console.log("diary dial: two full circles (2026.12.02-r)");
+  const P = (dAttr) => { const m = dAttr.match(/^M([\d.]+) ([\d.]+)A([\d.]+) [\d.]+ 0 0 (\d) ([\d.]+) ([\d.]+)$/); return m && { x0: +m[1], y0: +m[2], r: +m[3], sweep: +m[4], x1: +m[5], y1: +m[6] }; };
+  const top = P($("ringMaint").getAttribute("d")), bot = P($("spFill").getAttribute("d")), sTop = P($("ringSurp").getAttribute("d")), fat = P($("tiredArcH").getAttribute("d")), adh = P($("adhArcH").getAttribute("d"));
+  ok(top.r === bot.r && top.sweep === 1 && bot.sweep === 0 && top.y0 < 164 && bot.y0 > 164 && Math.abs(top.x0 - bot.x0) < 0.01 && Math.abs(top.x1 - bot.x1) < 0.01, "outer circle: maintenance over the top, the zone under the bottom, same radius");
+  ok(sTop.r === fat.r && sTop.sweep === 1 && Math.abs(sTop.x0 - fat.x0) < 0.01 && Math.abs(sTop.x1 - adh.x1) < 0.01, "inner circle: surplus over the top, the scores under the bottom");
+  ok(!$("dial").querySelector(".ring > svg") && $("dial").querySelector(".ring #ringCenter") && $("dial").querySelector(".ring #aiFace"), "the middle keeps the numbers and the helper face, with no old ring circles");
+  const mFr = ev(`totals(todayStr()).cal / S.goals.maintenance`), mPct = Math.round(mFr * 100);
+  ok($("maintPctH").textContent === mPct + "%" && Math.abs(parseFloat($("ringMaint").getAttribute("stroke-dasharray")) - mFr * 100) < 0.01, "the maintenance arc fills to " + mPct + "% and says so");
+  ok($("surpPctH").textContent === "0%" && $("ringSurp").classList.contains("dnone"), "under maintenance the surplus arc is empty (no dot)");
+  $("calArcs").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
+  ok($("infoTitle").textContent === "Your calorie goal", "tapping the top half opens your calorie goal");
+  ev(`document.querySelectorAll(".sheet.open").forEach(s=>s.classList.remove("open"))`);
+
   ev(`S.days[todayStr()].meals.lunch.push(snapEntry(findFood("Meal"), 3)); save(); renderDiary()`);
   ok($("zoneName").textContent === "ON TRACK" && $("spMark").style.display === "", "past the goal: ON TRACK");
+  ok($("maintPctH").textContent === "100%" && $("ringMaint").getAttribute("stroke-dasharray") === "100.00 100", "on a bulk, maintenance stops at 100%; the rest is surplus");
+  ok(parseInt($("surpPctH").textContent, 10) >= 100 && $("ringSurp").getAttribute("stroke-dasharray") === "100.00 100" && /2fbf71|47, 191, 113/.test($("ringSurp").style.stroke), "the surplus arc fills and turns green at the goal: " + $("surpPctH").textContent);
+  ev(`S.goals.surplus = 0; save(); renderDiary()`);
+  ok($("surpPctH").textContent === "OFF" && $("ringSurp").classList.contains("dnone") && +$("maintPctH").textContent.replace("%", "") > 100, "maintaining: SURPLUS OFF, maintenance shows the whole goal (" + $("maintPctH").textContent + ")");
 
   ok(errors.length === 0, "no script errors (" + errors.join("; ") + ")");
   console.log("\n" + pass + " passed, " + fail + " failed");

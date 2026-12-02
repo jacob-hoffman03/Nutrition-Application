@@ -185,7 +185,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.02-q";
+const APP_VERSION = "2026.12.02-r";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -1404,22 +1404,29 @@ function paintWaterBreak(){
 }
 
 /* ============ DIARY ============ */
-/* Dual concentric rings, Apple-Health style: the big outer ring fills to maintenance,
-   then the smaller inner ring starts filling the surplus once the outer is full. */
+/* 2026.12.02-r: the top half of the dial. The outer arc fills to maintenance, then the inner arc
+   fills the surplus (green once you hit your goal), left to right over the top. Their bottom halves
+   are the calorie zone (outer) and the three day scores (inner), so the dial reads as two circles.
+   Paths have pathLength 100, so the dash is the percent. */
+function dialFill(el, frac){
+  if(!el) return;
+  const f = frac>0 ? Math.min(1, frac) : 0;
+  el.setAttribute("stroke-dasharray", (f*100).toFixed(2)+" 100");
+  el.classList.toggle("dnone", !(f>0)); /* a zero dash would still draw a round dot */
+}
 function ringPaint(eCal, mCal, tCal){
-  const C1 = 2*Math.PI*56, C2 = 2*Math.PI*46;
-  const mFrac = mCal>0 ? Math.min(eCal/mCal, 1) : 0;
-  const maint = $("ringMaint");
-  maint.style.strokeDasharray = C1;
-  maint.style.strokeDashoffset = C1*(1-mFrac);
-  const sGoal = tCal - mCal, track = $("ringSurpTrack"), surp = $("ringSurp");
-  if(mCal>0 && sGoal>0){
-    track.style.display = ""; surp.style.display = "";
-    const sFrac = Math.min(Math.max(eCal-mCal,0)/sGoal, 1);
-    surp.style.strokeDasharray = C2;
-    surp.style.strokeDashoffset = C2*(1-sFrac);
-    surp.style.stroke = eCal >= tCal ? "#2fbf71" : "#d5d5e0"; /* --green: surplus hit = green, never red */
-  } else { track.style.display = "none"; surp.style.display = "none"; }
+  const sGoal = tCal - mCal, hasSur = mCal>0 && sGoal>0;
+  const mFrac = mCal>0 ? eCal/mCal : 0, sFrac = hasSur ? Math.max(eCal-mCal,0)/sGoal : 0;
+  dialFill($("ringMaint"), mFrac);
+  const surp = $("ringSurp");
+  dialFill(surp, sFrac);
+  surp.style.stroke = hasSur && eCal >= tCal ? "#2fbf71" : "#d5d5e0"; /* --green: surplus hit = green, never red */
+  /* on a bulk the outer arc stops at maintenance and the rest shows as surplus; maintaining, maintenance is the whole goal */
+  const mPct = mCal>0 ? Math.round((hasSur ? Math.min(mFrac,1) : mFrac)*100) : null;
+  const mp = $("maintPctH"); if(mp) mp.textContent = mPct===null ? "–" : mPct+"%";
+  const sp = $("surpPctH"); if(sp) sp.textContent = hasSur ? Math.round(sFrac*100)+"%" : mCal>0 ? "OFF" : "–";
+  const ca = $("calArcs");
+  if(ca) ca.setAttribute("aria-label", mPct===null ? "Your calorie goal" : "Maintenance "+mPct+"%"+(hasSur ? ", surplus "+Math.round(sFrac*100)+"%" : "")+". Your calorie goal");
 }
 /* ============ MEAL-TIME LEARNING ============
    Every food log records minutes-since-midnight per meal (last 30 kept,
@@ -2651,9 +2658,9 @@ function paintScoreWheel(){
   paintWheel("tiredArcH","tiredNumH", t.level/5, t.level<=2?"#2fe3b6":t.level===3?"#ffffff":t.level===4?"#ffd23d":"#ff8a9d", t.level+"/5");
   paintWheel("bloatArcH","bloatNumH", b.score===null ? null : b.score/100, "#ffffff", b.score===null ? "–" : b.score+"%");
 }
-/* the long arc under the scores: the calorie zone, filled to what you've eaten of your goal,
-   with a tick at maintenance. Same arc as the path in index.html: r 139 around (160, 98), 168° → 12°. */
-const ZONE_ARC = {cx:160, cy:98, r:139, a0:168, a1:12};
+/* the outer circle's bottom half: the calorie zone, filled to what you've eaten of your goal,
+   with a tick at maintenance. Same arc as the path in index.html: r 139 around (160, 164), 176° → 4°. */
+const ZONE_ARC = {cx:160, cy:164, r:139, a0:176, a1:4};
 function zoneArcPt(frac, r){
   const a = (ZONE_ARC.a0 - (ZONE_ARC.a0-ZONE_ARC.a1)*Math.max(0, Math.min(1, frac)))*Math.PI/180;
   return [ZONE_ARC.cx + r*Math.cos(a), ZONE_ARC.cy + r*Math.sin(a)];
@@ -2673,7 +2680,7 @@ function paintZoneArc(st){
     const show = st.tCal>0 && st.mCal>0 && st.mCal<st.tCal;
     mk.style.display = show ? "" : "none";
     if(show){
-      const fm = st.mCal/st.tCal, p1 = zoneArcPt(fm, ZONE_ARC.r-8), p2 = zoneArcPt(fm, ZONE_ARC.r+8);
+      const fm = st.mCal/st.tCal, p1 = zoneArcPt(fm, ZONE_ARC.r-9), p2 = zoneArcPt(fm, ZONE_ARC.r+9);
       mk.setAttribute("x1", p1[0].toFixed(1)); mk.setAttribute("y1", p1[1].toFixed(1));
       mk.setAttribute("x2", p2[0].toFixed(1)); mk.setAttribute("y2", p2[1].toFixed(1));
     }
@@ -2693,6 +2700,7 @@ function wireDialArc(id, fn){
 wireDialArc("adhWheelH", ()=>openDayScores("adh"));
 wireDialArc("tiredWheelH", ()=>openDayScores("fatigue"));
 wireDialArc("bloatWheelH", ()=>openDayScores("bloat"));
+wireDialArc("calArcs", ()=>openInfo("goaldetail")); /* the top half: maintenance + surplus */
 
 /* ============ PROGRESS PHOTOS ============ */
 let photoOrder = [], photoIdx = 0;
