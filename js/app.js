@@ -1417,10 +1417,11 @@ function dayTotals(ds){
   MEALS.forEach(m=>{ n.fiber+=mm[m].fiber; n.sugars+=mm[m].sugars; n.sodium+=mm[m].sodium; n.pot+=mm[m].pot; });
   const w = waterCalc(ds);
   const waterOz = Math.round((d.waterOz||0)*10)/10;
+  const fluid = fluidOz(ds); /* bottles + drinks logged as food (2026.12.02-f) */
   const foodLogged = t.cal>0;
   return {ds, logged: foodLogged || waterOz>0, foodLogged, cal:t.cal, p:t.p, c:t.c, f:t.f,
-    fiber:n.fiber, sugars:n.sugars, sodium:n.sodium, pot:n.pot, waterOz,
-    waterRatio: (w.target>0 && !w.unset) ? waterOz/(w.target*8) : null,
+    fiber:n.fiber, sugars:n.sugars, sodium:n.sodium, pot:n.pot, waterOz, fluidOz: fluid,
+    waterRatio: (w.target>0 && !w.unset) ? fluid/(w.target*8) : null,
     alcStd: alcData(d).std, trained: !!trainDay(ds).done};
 }
 /* Hit test: within ±10% of the calorie goal AND protein ≥90% — the same two tests
@@ -2315,7 +2316,7 @@ function wtStatusText(){
 let dbOffset = 0;
 const DB_METRICS = {
   crb: { unit:"g", get:t=>t.c, has:t=>t.foodLogged, fmt:v=>String(Math.round(v)), tot:v=>Math.round(v).toLocaleString(), grad:"", gradT:"background:linear-gradient(var(--acc),var(--acc-deep));" },
-  wtr: { get unit(){ return waterUnit(); }, get:t=>waterMet() ? t.waterOz*ML_PER_FLOZ : t.waterOz, has:t=>t.waterOz>0, fmt:v=>String(waterMet() ? Math.round(v/10)*10 : Math.round(v)), tot:v=>Math.round(v).toLocaleString(), grad:"background:linear-gradient(#6fc3f7,#2f8fe8);", gradT:"background:linear-gradient(#2f8fe8,#1f6fc4);" },
+  wtr: { get unit(){ return waterUnit(); }, get:t=>waterMet() ? t.fluidOz*ML_PER_FLOZ : t.fluidOz, has:t=>t.fluidOz>0, fmt:v=>String(waterMet() ? Math.round(v/10)*10 : Math.round(v)), tot:v=>Math.round(v).toLocaleString(), grad:"background:linear-gradient(#6fc3f7,#2f8fe8);", gradT:"background:linear-gradient(#2f8fe8,#1f6fc4);" },
   sod: { unit:"mg", get:t=>t.sodium, has:t=>t.foodLogged, fmt:v=>v>=1000?((v/1000).toFixed(1).replace(/\.0$/,"")+"k"):String(Math.round(v)), tot:v=>Math.round(v).toLocaleString(), grad:"background:linear-gradient(#bcbcd8,#8383a8);", gradT:"background:linear-gradient(#8383a8,#5f5f86);" }
 };
 /* Bar columns for This week + Day by day (2026.11.25-e). The bar lives in its
@@ -2461,7 +2462,7 @@ function renderProgress(){
     const lb = document.createElement("span"); lb.textContent = x.label; ml.appendChild(lb);
   });
   const dw = S.days[todayStr()];
-  $("stWater").innerHTML = waterNum(dw&&dw.waterOz ? dw.waterOz : 0).toLocaleString()+' <small>'+waterUnit()+'</small>';
+  $("stWater").innerHTML = waterNum(dw ? fluidOz(todayStr()) : 0).toLocaleString()+' <small>'+waterUnit()+'</small>';
   const wu = wUnit();
   document.getElementById("weightInput").placeholder = "Weight ("+wu+")";
   const wd = document.getElementById("weightDate");
@@ -3387,12 +3388,18 @@ function infoContent(k){
     return {t:"Water target", b:
     `<div class="irow"><b>Auto</b> builds your target from maintenance: <b>${w.target*8} oz (${w.target} glasses)</b> = ${Math.round(w.tdee).toLocaleString()} kcal × ${w.tier} activity at ${pk} mL/kcal.</div>
      <div class="irow">The formula follows the <b>IOM</b> guideline of ~1.0–1.2 mL per kcal of energy expenditure, with ~80% of total water assumed to come from fluids (IOM AI: 3.7 L men / 2.7 L women; EFSA: 2.5 L / 2.0 L).</div>
-     <div class="irow"><b>Creatine:</b> no extra water needed — controlled trials show creatine does <b>not</b> cause dehydration (ISSN, Kreider 2017). The "needs extra water" toggle is for other supplements (e.g. fiber).</div>`};
+     <div class="irow"><b>From your log:</b> drinks you log as food count toward your water: milk, coffee and tea (they hydrate like water at normal amounts, Killer 2014), juice, shakes, soup and sports drinks. Alcohol doesn't count.</div>
+     <div class="irow"><b>What raises it:</b> each fiber-supplement dose adds 8 oz (psyllium labels must say take it with a full glass, FDA); each alcoholic drink adds about 5 oz (alcohol makes you pee out ~10 mL per gram, Eggleton 1942); a day well above 100 g protein or 3,400 mg sodium adds water for your kidneys to clear the extra urea and salt (up to 32 oz).</div>
+     <div class="irow"><b>Powders:</b> log protein powder, electrolytes, creatine or fiber and the water card offers one tap to count the water you mixed it in.</div>
+     <div class="irow"><b>Creatine:</b> no extra water needed — controlled trials show creatine does <b>not</b> cause dehydration (ISSN, Kreider 2017). Vitamins and minerals don't change how much you need.</div>`};
   }
   if(k==="advanced") return {t:"Advanced", b:
     `<div class="irow"><b>Always on:</b> every weigh-in and every stats change recalculates maintenance, macros, water and nutrient targets together, immediately.</div>
      <div class="irow">BMR formulas are about ±10% for an individual — your weigh-in trend is the check. If the scale disagrees with your target for 2+ weeks, the Calorie Check on Progress offers a ±150 kcal adjustment for you to approve.</div>`};
   if(k==="scores") return {t:"Energy & bloat", b: scoreInfoHTML()};
+  if(k==="adh") return {t:"Adherence", b: adhSectionHTML()};
+  if(k==="fatigue") return {t:"Fatigue", b: fatigueSectionHTML()};
+  if(k==="bloat") return {t:"Bloat", b: bloatSectionHTML()};
   if(k==="badges") return {t:"Food badges", b:
     `<div class="irow">The three dots under every food name say what the food is good for — a colored dot means yes, gray means no.</div>
      <div class="irow"><b style="color:#22c55e">●</b> <b>Bulk</b> — energy-dense food that helps you hit your surplus (under 35% of its calories from protein).</div>
@@ -3428,7 +3435,8 @@ function infoContent(k){
      <div class="irow">If you're clearly off-target and it's been 3+ weeks since the last tune, Fuel can nudge maintenance ±150 kcal — at most once every 2 weeks, and only with your tap.</div>`};
   if(k==="waterinfo") return {t:"Water target", b:
     `<div class="irow"><b>Auto</b> builds your target from maintenance + activity (<b>IOM 1.0–1.5 mL/kcal</b>) — that's the glasses count next to the title. Tap a bottle to log it.</div>
-     <div class="irow">A supplement you flag <b>"needs extra water"</b> adds 16 oz — creatine needs no extra water (ISSN 2017). Set a manual target any time in Goals › Water.</div>`};
+     <div class="irow"><b>Counts toward it:</b> your bottles plus drinks you log as food (milk, coffee, tea, juice, shakes, soup). Coffee hydrates like water at normal amounts (Killer 2014). Alcohol doesn't count.</div>
+     <div class="irow"><b>Raises it today:</b> 8 oz per fiber-supplement dose or supplement flagged <b>"needs extra water"</b> (FDA psyllium label rule), about 5 oz per alcoholic drink (Eggleton 1942), and a high-protein or salty day (up to 32 oz) so your kidneys can clear the extra urea and salt. Creatine needs no extra water (ISSN 2017). Open the water card to see today's breakdown.</div>`};
   if(k==="streakinfo") return {t:"Streaks", b:
     `<div class="irow">Tap a circle to set the <b>last day</b> you vaped or drank — the count is full days since that date, figured from the real calendar.</div>
      <div class="irow">The ring <b>fills toward 30 days clean</b> — its color blends smoothly through the phases as you build the streak: <b style="color:#ef4444">red</b> → <b style="color:#f97316">orange</b> → <b style="color:#eab308">yellow</b> → <b style="color:#3b82f6">blue</b> → <b style="color:#22c55e">green</b> (nicotine) or <b style="color:#14b8a6">teal</b> → <b style="color:#10b981">emerald</b> → <b style="color:#15803d">deep green</b> (alcohol).</div>
@@ -3763,7 +3771,7 @@ function mEntryHour(ds, h0, h1){ const d=S.days[ds]; if(!d) return false;
 function mPhotoCount(ds){ const d=S.days[ds]; let n=0; if(!d) return 0;
   FOOD_MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{ if(entryImg(e)) n++; })); return n; }
 function mHasSupps(ds){ const d=S.days[ds]; return !!(d && ((d.meals||{}).supplements||[]).length>0); }
-function mWaterPct(ds){ const t=waterTarget(ds)*8; return t>0 ? (S.days[ds]||{waterOz:0}).waterOz/t*100 : 0; }
+function mWaterPct(ds){ const t=waterTarget(ds)*8; return t>0 ? fluidOz(ds)/t*100 : 0; }
 function mLoggedDays(){ let n=0; for(const k in (S.days||{})) if(!isLocked(k) && mDayHasLog(k)) n++; return n; }
 function fmtBig(n){ if(n>=1e6) return (n/1e6).toFixed(n%1e6?1:0)+"M"; if(n>=1e3) return (n/1e3).toFixed(n%1e3?1:0)+"k"; return String(Math.round(n)); }
 

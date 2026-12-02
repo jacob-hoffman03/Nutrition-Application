@@ -127,6 +127,14 @@ button{font-family:inherit;}
 .bottle:active{border-color:var(--acc); background:#f2f3ff; transform:scale(.96);}
 .wfoot{display:flex; gap:18px; margin-top:10px;}
 .wlink{border:none; background:none; color:var(--acc); font-weight:700; font-size:13px; padding:4px 0;}
+/* water breakdown (2026.12.02-f): drinks from the log, why the target moved, mixed-powder taps */
+.wbreak{margin-top:12px; padding-top:10px; border-top:1px solid var(--line); display:flex; flex-direction:column; gap:6px;}
+.wb-row{display:flex; gap:10px; font-size:12.5px; line-height:1.35;}
+.wb-k{flex:0 0 auto; min-width:92px; color:var(--muted); font-weight:700;}
+.wb-v{flex:1; color:var(--ink);}
+.wb-why{font-size:11.5px; color:var(--muted); line-height:1.35;}
+.wb-mix{display:flex; flex-wrap:wrap; gap:6px; margin-top:2px;}
+.wb-mix .chip{font-size:12px; padding:6px 10px;}
 .botrow{display:flex; align-items:center; gap:10px; padding:10px 2px; border-bottom:1px solid #f0f0f4;}
 .botrow .bnm{flex:1; min-width:0;}
 .botrow .bnm b{display:block; font-size:15px;}
@@ -283,6 +291,8 @@ span.calday{cursor:default;}
 .infbody{padding:2px 18px 24px; font-size:14.5px; line-height:1.65; color:#3a3a42;}
 .infbody b{color:var(--ink);}
 .infbody .irow{margin-bottom:10px;}
+.infbody .sc-sub{margin:14px 0 6px; font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted);}
+.infbody .sc-ahead{color:var(--ink);}
 /* progress insights: tappable rows, theme-matched (no new colors) */
 .insrow{display:block; width:100%; text-align:left; background:none; border:0; border-top:1px solid #f0f0f6; padding:10px 2px; cursor:pointer;}
 .insrow:first-child{border-top:0;}

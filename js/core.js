@@ -173,7 +173,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.02-e";
+const APP_VERSION = "2026.12.02-f";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -1252,19 +1252,143 @@ function dayHasXW(ds){
    No newer AI supersedes these. The "8 glasses" rule has no scientific origin.
    Creatine: ISSN Kreider 2017 — does NOT cause dehydration; no extra water needed
    (the old "+2 glasses on creatine" bump is retired). */
+/* ============ HYDRATION FROM WHAT YOU ATE AND TOOK (2026.12.02-f) ============
+   Two halves, both read from the day's log:
+   1. What counts toward your water. Bottles, plus drinks you log as food: milk, coffee,
+      tea, juice, shakes, soup, sports drinks. Coffee counts like water at normal intakes
+      (Killer et al. 2014, 4 cups a day; Maughan & Griffin 2003). Alcohol doesn't count.
+   2. What raises your target above the base (maintenance × activity, IOM):
+      - Fiber supplements: psyllium labels must say to take each dose with at least 8 oz
+        (a full glass) of water (FDA, 21 CFR 201.319). Also any supplement you flagged
+        "needs extra water".
+      - Alcohol: about 10 mL of extra urine per gram (Eggleton 1942); a US standard drink is
+        14 g, so ≈140 mL (≈5 oz) per drink.
+      - A high-protein, high-salt day: protein's nitrogen leaves as urea (≈5.7 mOsm per g of
+        protein) and sodium leaves with chloride, and the kidneys need water to carry them.
+        Only the part above a typical diet counts (100 g protein, 3,400 mg sodium: the
+        intakes the IOM target was built on), at a comfortable 800 mOsm per litre of urine,
+        capped at 32 oz.
+      Creatine needs no extra water (ISSN, Kreider 2017); vitamins and minerals don't change
+      how much you need. Powders you mix into water get a one-tap "+ the water you mixed it
+      in", so that water counts without logging it twice. */
+const HY_TYPICAL_P = 100, HY_TYPICAL_NA = 3400, HY_URINE_OSM = 800, HY_SOLUTE_CAP = 946; /* mL ≈ 32 oz */
+const HY_ALC_ML = 140, HY_GLASS_ML = 237, HY_ML_OZ = 29.5735; /* US fl oz (NIST) */
+const HY_ALC_RE = /\b(beer|wine|ipa|lager|ale|stout|cider|vodka|whiskey|whisky|rum|tequila|gin|bourbon|scotch|cocktail|margarita|mimosa|sangria|seltzer hard|hard seltzer|white claw|truly|sake|soju|liqueur|champagne|prosecco)\b/i;
+const HY_DRINK_RE = /\b(water|milk|coffee|latte|espresso|americano|cappuccino|macchiato|cold brew|tea|matcha|juice|lemonade|smoothie|shake|soup|broth|gatorade|powerade|bodyarmor|electrolyte drink|sports drink|soda|cola|pop|sprite|seltzer|sparkling|kombucha|energy drink|red bull|monster|celsius|drink)\b/i;
+const HY_NOT_DRINK_RE = /\b(oil|honey|syrup|sauce|dressing|ketchup|salsa|vinegar|gravy|dip|marinara|creamer|cream cheese|butter|powder|mix)\b/i;
+const HY_FIZZ_RE = /\b(soda|cola|pop|sprite|seltzer|sparkling|club soda|tonic|kombucha|energy drink|red bull|monster|celsius|beer|coke|pepsi)\b/i;
+/* powders people mix into water, and how much a label usually asks for */
+const HY_MIX = [
+  {re:/electrolyte|lmnt|liquid i\.?v|hydration (mix|powder|multiplier)|drip drop|nuun/i, oz:16, what:"electrolytes"},
+  {re:/pre.?workout|preworkout/i, oz:10, what:"pre-workout"},
+  {re:/whey|casein|isolate|protein powder|mass gainer|\bgainer\b|plant protein|orgain|gold standard/i, oz:8, what:"protein powder"},
+  {re:/creatine/i, oz:8, what:"creatine"},
+  {re:/psyllium|metamucil|fiber powder|fibre powder|inulin|benefiber/i, oz:8, what:"fiber"},
+  {re:/collagen/i, oz:8, what:"collagen"},
+  {re:/xtend|bcaa|eaa|amino/i, oz:12, what:"aminos"}
+];
+function hyIsAlc(e){ return HY_ALC_RE.test(String(e.n||"")); }
+/* mL of drinking fluid in one diary entry, or 0 */
+function hyEntryMl(e){
+  const n = String(e.n||"");
+  if(!n || hyIsAlc(e) || e.kind==="supp") return 0;
+  const ml = (+e.mlS>0 ? +e.mlS : (typeof massVolume==="function" ? massVolume(e.s)||0 : 0)) * (+e.qty||0);
+  if(!(ml>=60)) return 0; /* a splash of creamer or a spoon of dressing isn't a drink */
+  const dens = typeof liquidDensity==="function" ? liquidDensity(n) : null;
+  if(dens && /Oil|Honey|Syrup/.test(dens.label)) return 0;
+  if(HY_NOT_DRINK_RE.test(n) && !/protein shake|smoothie/i.test(n)) return 0;
+  return (dens || HY_DRINK_RE.test(n)) ? ml : 0;
+}
+function hyFiberSupp(e){
+  if(e.xw) return true;
+  return (e.kind==="supp" || /psyllium|metamucil|benefiber|fiber supplement/i.test(e.n||"")) && /psyllium|metamucil|fiber|fibre|inulin|benefiber/i.test(e.n||"");
+}
+function hyMixRule(e){
+  if(!(e.kind==="supp" || /powder|scoop/i.test((e.n||"")+" "+(e.s||"")))) return null;
+  return HY_MIX.find(r=>r.re.test(e.n||"")) || null;
+}
+/* Everything the day's log says about fluids. */
+function hyDay(ds){
+  const d = (S.days||{})[ds] || {}, out = {drinks:[], drinkOz:0, fiberN:0, fiberNames:[], mixes:[], p:0, na:0, alcStd:0, fizz:[], foodLogged:false};
+  MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{
+    if(m!=="supplements" && (+e.cal||0)>0) out.foodLogged = true;
+    out.p += +e.p||0;
+    (e.nutrs||[]).forEach(x=>{ if(canonNutr(x.n)==="Sodium"){ const u = String(x.u||"").toLowerCase(); out.na += u==="g" ? x.amt*1000 : u==="mcg" ? x.amt/1000 : +x.amt||0; } });
+    const ml = hyEntryMl(e);
+    if(ml>0){ const oz = ml/HY_ML_OZ; out.drinks.push({n:e.n, oz, id:e.id}); out.drinkOz += oz; }
+    if(HY_FIZZ_RE.test(e.n||"")) out.fizz.push(e.n);
+    if(hyFiberSupp(e)){ const q = Math.max(1, Math.round(+e.qty||1)); out.fiberN += q; out.fiberNames.push(e.n); }
+    const mix = hyMixRule(e);
+    if(mix) out.mixes.push({id:e.id, n:e.n, oz:Math.min(32, mix.oz*Math.max(1, Math.round(+e.qty||1))), what:mix.what, done:!!((d.mixed||{})[e.id])}); /* 2 scoops, 2 glasses */
+    if(hyIsAlc(e)) out.alcStd += Math.max(1, +e.qty||1);
+  }));
+  out.alcStd += alcData(d).std;
+  out.drinkOz = Math.round(out.drinkOz*10)/10;
+  return out;
+}
+/* Fluids you've had: bottles + drinks from your food log, in fl oz. */
+function fluidOz(ds){
+  const d = (S.days||{})[ds] || {};
+  return Math.round(((+d.waterOz||0) + hyDay(ds).drinkOz)*10)/10;
+}
 function waterCalc(ds){
+  ds = ds || viewDate();
   const g = S.goals;
   /* Water is always Auto (2026.10.21-d, Jay) — no manual target anymore. */
-  if(!(g.maintenance>0)) return {target:0, manual:false, tdee:0, perKcal:0, xw:dayHasXW(ds), tier:"—", unset:true}; /* blank slate: no phantom fallback */
+  if(!(g.maintenance>0)) return {target:0, manual:false, tdee:0, perKcal:0, xw:dayHasXW(ds), tier:"—", unset:true, adds:[], baseMl:0}; /* blank slate: no phantom fallback */
   const tdee = g.maintenance;
   const pal = actPAL(g.profile);
   const perKcal = pal>=1.7 ? 1.2 : 1.0; /* IOM 1.0-1.5 mL/kcal; 1.2 cap for active tiers */
-  const xw = dayHasXW(ds);
-  const ml = tdee*perKcal*0.8 + (xw ? 500 : 0); /* ~80% of water from fluids; +500 mL only for a non-creatine supplement manually flagged "needs extra water" */
+  const baseMl = tdee*perKcal*0.8; /* ~80% of water from fluids, the rest from food */
+  const hy = hyDay(ds), adds = [];
+  if(hy.fiberN>0) adds.push({k:"fiber", ml:hy.fiberN*HY_GLASS_ML, label:hy.fiberNames[0]+(hy.fiberN>1 ? " ×"+hy.fiberN : ""),
+    why:"each dose needs a full glass of water (8 oz) or it can swell in your throat or gut (FDA label rule)"});
+  if(hy.alcStd>0) adds.push({k:"alc", ml:hy.alcStd*HY_ALC_ML, label:(Math.round(hy.alcStd*10)/10)+" drink"+(hy.alcStd===1 ? "" : "s"),
+    why:"alcohol makes you pee out about 5 oz extra per drink (Eggleton 1942)"});
+  if(hy.foodLogged){
+    const pX = Math.max(0, hy.p-HY_TYPICAL_P), naX = Math.max(0, hy.na-HY_TYPICAL_NA);
+    const mosm = pX*5.7 + naX/23*2;
+    const ml = Math.min(HY_SOLUTE_CAP, mosm/HY_URINE_OSM*1000);
+    if(ml>=60) adds.push({k:"solute", ml, label:[pX>0 ? Math.round(hy.p)+" g protein" : "", naX>0 ? Math.round(hy.na).toLocaleString()+" mg sodium" : ""].filter(Boolean).join(" + "),
+      why:"your kidneys need water to clear the extra urea and salt"+(ml>=HY_SOLUTE_CAP-1 ? " (capped at 32 oz)" : "")});
+  }
+  const addMl = adds.reduce((a,x)=>a+x.ml, 0);
   const tier = (ACT_TIERS.find(t=>t.key===(g.profile&&g.profile.activityKey))||ACT_TIERS[2]).label;
-  return {target:Math.max(4, Math.min(24, Math.round(ml/240))), manual:false, tdee, perKcal, xw, tier};
+  return {target:Math.max(4, Math.min(32, Math.round((baseMl+addMl)/240))), manual:false, tdee, perKcal, xw:hy.fiberN>0, tier,
+    baseMl, baseOz: Math.round(baseMl/HY_ML_OZ), adds, hy};
 }
 function waterTarget(ds){ return waterCalc(ds).target; }
+/* Water card detail: where today's fluids came from, why the target is what it is, and
+   one tap to count the water a powder was mixed in. */
+function addWaterOz(dd, v){ dd.waterOz = Math.round(((dd.waterOz||0)+v)*10)/10; (dd.waterHist = dd.waterHist||[]).push(v); }
+function paintWaterBreak(){
+  const el = document.getElementById("waterFrom"); if(!el) return;
+  const ds = viewDate(), w = waterCalc(ds), hy = w.hy || hyDay(ds), d = S.days[ds] || {};
+  const rows = [];
+  const bottles = +d.waterOz||0;
+  if(hy.drinks.length){
+    const list = hy.drinks.map(x=>esc(x.n)+" "+waterFmt(Math.round(x.oz))).join(" · ");
+    rows.push('<div class="wb-row"><span class="wb-k">From your log</span><span class="wb-v">'+list+'</span></div>');
+    if(bottles>0) rows.push('<div class="wb-row"><span class="wb-k">Bottles</span><span class="wb-v">'+waterFmt(bottles)+'</span></div>');
+  }
+  if(!w.unset){
+    const parts = ['<b>'+waterFmt(w.baseOz)+'</b> base ('+Math.round(w.tdee).toLocaleString()+' kcal · '+esc(w.tier)+')'];
+    w.adds.forEach(a=>parts.push('<b>+'+waterFmt(Math.round(a.ml/HY_ML_OZ))+'</b> '+esc(a.label)));
+    rows.push('<div class="wb-row"><span class="wb-k">Target '+waterFmt(w.target*8)+'</span><span class="wb-v">'+parts.join(" ")+'</span></div>');
+    w.adds.forEach(a=>rows.push('<div class="wb-why">'+esc(a.label)+': '+esc(a.why)+'.</div>'));
+  }
+  if(hy.drinks.some(x=>/coffee|latte|espresso|americano|cappuccino|cold brew|tea|matcha/i.test(x.n)))
+    rows.push('<div class="wb-why">Coffee and tea count like water at normal amounts (Killer 2014).</div>');
+  const todo = hy.mixes.filter(m=>!m.done);
+  if(todo.length) rows.push('<div class="wb-mix">'+todo.map(m=>'<button class="chip wb-mixbtn" data-id="'+esc(m.id)+'" data-oz="'+m.oz+'">Mixed '+esc(m.n)+' in water? +'+waterFmt(m.oz)+'</button>').join("")+'</div>');
+  el.innerHTML = rows.join("");
+  el.style.display = rows.length ? "" : "none";
+  el.querySelectorAll(".wb-mixbtn").forEach(b=>b.onclick = ()=>{
+    const dd = day(); (dd.mixed = dd.mixed||{})[b.dataset.id] = +b.dataset.oz;
+    addWaterOz(dd, +b.dataset.oz); (dd.mixHist = dd.mixHist||[]).push({id:b.dataset.id, at:dd.waterHist.length-1});
+    save(); renderDiary();
+  });
+}
 
 /* ============ DIARY ============ */
 /* Dual concentric rings, Apple-Health style: the big outer ring fills to maintenance,
@@ -1515,7 +1639,8 @@ function renderDiary(){
   });
 
   const wtOz = waterTarget(viewDate())*8; /* target in oz; 0 = unset, logging still works */
-  const oz = Math.round((d.waterOz||0)*10)/10;
+  const oz = fluidOz(viewDate()); /* bottles + drinks from the food log (2026.12.02-f) */
+  paintWaterBreak();
   $("waterLabel").textContent = wtOz>0 ? waterNum(oz).toLocaleString()+" / "+waterFmt(wtOz) : waterFmt(oz); /* mL for metric (2026.12.01-l) */
   $("waterFill").style.width = (wtOz>0 ? Math.min(oz/wtOz,1)*100 : 0)+"%";
   const br = $("bottleRow"); br.innerHTML = "";
@@ -1531,7 +1656,9 @@ function renderDiary(){
   });
   const un = $("waterUndo"), hist = d.waterHist||[];
   un.style.display = hist.length ? "" : "none";
-  un.onclick = ()=>{ const dd=day(), h=dd.waterHist||[]; if(h.length){ const last=h.pop(); dd.waterOz=Math.max(0,Math.round(((dd.waterOz||0)-last)*10)/10); save(); renderDiary(); } };
+  un.onclick = ()=>{ const dd=day(), h=dd.waterHist||[]; if(h.length){ const last=h.pop(); dd.waterOz=Math.max(0,Math.round(((dd.waterOz||0)-last)*10)/10);
+    const mh = dd.mixHist||[]; if(mh.length && mh[mh.length-1].at===h.length){ const x = mh.pop(); if(dd.mixed) delete dd.mixed[x.id]; } /* undoing a "mixed in water" tap brings its chip back */
+    save(); renderDiary(); } };
   $("bottleMgr").onclick = openBottleSheet;
   const wn = $("waterNote");
   const wt = (!(S.goals.water>0) && !(wtOz>0)) ? "No water target yet — add your stats in Calorie Goal › Your stats and it sets itself automatically." : ""; /* 2026.10.21-e: water is always Auto now; the old text pointed at a removed manual control */
@@ -1987,9 +2114,50 @@ function adherenceStats(){
   /* thin reducer over the analytics-engine series — same two hit tests as always */
   const food = adherenceSeries(14).filter(x=>x.foodLogged);
   const hit = food.filter(x=>x.hit).length;
-  /* no goals set yet -> no basis for a percentage; the wheel shows "\u2013" */
+  /* no goals set yet -> no basis for a percentage; the wheel shows "–" */
   const noGoal = !(goal>0 && pt>0);
-  return {n: food.length, hit, pct: (food.length>0 && !noGoal) ? Math.round(hit/food.length*100) : null};
+  /* 2026.12.02-f: why the misses missed, each against that day's own goals, and the run
+     of hits you're on (logged days; a day you didn't log doesn't break it) */
+  let under = 0, over = 0, pShort = 0, run = 0;
+  food.forEach(x=>{
+    if(x.hit) return;
+    const g = dayGoal(x.ds), pg = dayMacGoals(x.ds).p;
+    if(g>0 && x.cal<g*0.9) under++; else if(g>0 && x.cal>g*1.1) over++;
+    if(pg>0 && x.p<pg*0.9) pShort++;
+  });
+  for(let i=food.length-1; i>=0 && food[i].hit; i--) run++;
+  const pct = (food.length>0 && !noGoal) ? Math.round(hit/food.length*100) : null;
+  return {n: food.length, hit, pct, under, over, pShort, run,
+    ifHit: pct==null ? null : Math.round((hit+1)/(food.length+1)*100),
+    ifMiss: pct==null ? null : Math.round(hit/(food.length+1)*100)};
+}
+/* Today, live: what it takes for today to count as a hit (calories within ±10% of the
+   day's goal and protein at 90%+). */
+function adherenceToday(){
+  const ds = todayStr(), g = dayGoal(ds), pg = dayMacGoals(ds).p, t = totals(ds);
+  if(!(g>0 && pg>0)) return null;
+  const lo = g*0.9, hi = g*1.1, pNeed = pg*0.9;
+  return {g, pg, cal:t.cal, p:t.p, calNeed: Math.max(0, lo-t.cal), pNeed: Math.max(0, pNeed-t.p),
+    room: hi-t.cal, over: t.cal>hi, hit: t.cal>=lo && t.cal<=hi && t.p>=pNeed};
+}
+/* Where your logged eating is taking you: the average day's balance against maintenance
+   over the days adherence counts, as a weekly pace (3,500 kcal ≈ 1 lb), next to the
+   plan's pace and, with a weight goal, roughly when you'd get there. */
+function adherenceOutlook(){
+  const m = +S.goals.maintenance||0; if(!(m>0)) return null;
+  const food = adherenceSeries(14).filter(x=>x.foodLogged && x.cal>=Math.max(800, m*0.5)); /* skip half-logged days, like the weight outlook */
+  if(food.length<3) return {n:food.length};
+  const bal = food.reduce((a,x)=>a+x.cal, 0)/food.length - m;
+  const rate = bal*7/KCAL_PER_LB, plan = (+S.goals.surplus||0)*7/KCAL_PER_LB;
+  const o = {n:food.length, bal, rate, plan};
+  try{
+    const c = typeof wgCore==="function" ? wgCore() : null;
+    if(c && c.set && c.cur>0 && !c.reached && c.need && Math.sign(rate)===c.need && Math.abs(rate)>=0.05){
+      o.goal = c.g; o.weeks = Math.ceil(Math.abs(c.toGo)/Math.abs(rate));
+      o.eta = new Date(addDays(todayStr(), o.weeks*7)+"T12:00:00").toLocaleDateString(undefined, {month:"short", day:"numeric"});
+    }
+  }catch(e){}
+  return o;
 }
 /* ============ FOOD FATIGUE + BLOAT — "how will I feel" predictions ============
    Both are predictions from what was LOGGED today (meals, water, alcohol) — the
@@ -2056,25 +2224,69 @@ function mealMacros(ds){
      dose-dependently (Ebrahim et al. 2013; Penning et al. 2012). Running far
      under the calorie goal into the afternoon counts as its own signal.
    - What does NOT move it: total carbs, nicotine, bloat. */
+/* ============ SCALED TO YOU (2026.12.02-f) ============
+   The fatigue and bloat scores used one-size numbers. Two now follow your profile:
+   - Alcohol: the same drink raises blood alcohol more in a lighter body, and more in
+     women (Widmark's body-water ratio r ≈ 0.68 men, 0.55 women; Widmark 1932, Watson
+     1981). Points scale against an 80 kg man, clamped 0.7–1.6×.
+   - "Big meal": 35% of your maintenance (≈900 kcal at 2,600), so a 4,000 kcal bulk
+     isn't flagged for normal meals and a smaller eater isn't missed. */
+function scoreBodyKg(){
+  let lb = 0;
+  try{ lb = typeof goalWeight==="function" ? goalWeight().lb : 0; }catch(e){}
+  if(!(lb>0)) lb = +((S.goals||{}).profile||{}).weightLb || 0;
+  return lb>0 ? lb*0.45359237 : 0;
+}
+function alcBodyFactor(){
+  const p = (S.goals||{}).profile||{}, kg = scoreBodyKg();
+  if(!(kg>0)) return 1;
+  const r = (p.sex==="f" || p.sex==="female") ? 0.55 : 0.68;
+  return Math.max(0.7, Math.min(1.6, (0.68*80)/(r*kg)));
+}
+function bigMealKcal(){ const m = +(S.goals||{}).maintenance||0; return m>0 ? Math.max(700, m*0.35) : 900; }
+/* Caffeine in the log: coffee, tea, energy drinks, pre-workout, caffeine pills. Uses the
+   label's caffeine (mg) when there is one. */
+const CAF_RE = /coffee|espresso|latte|americano|cappuccino|macchiato|cold brew|energy drink|red bull|monster|celsius|pre.?workout|preworkout|caffeine|matcha|\btea\b|\bcola\b|\bcoke\b|pepsi|mountain dew|guarana|ghost energy|c4\b/i;
+function cafEntries(ds){
+  const d = (S.days||{})[ds] || {}, out = [];
+  MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{
+    const n = String(e.n||"");
+    if(!CAF_RE.test(n) || /decaf|caffeine.?free|herbal|chamomile|peppermint/i.test(n)) return;
+    let mg = 0; (e.nutrs||[]).forEach(x=>{ if(/caffeine/i.test(x.n||"")){ const u = String(x.u||"").toLowerCase(); mg += u==="g" ? x.amt*1000 : +x.amt||0; } });
+    out.push({n, t:+e.t||0, mg: mg>0 ? Math.round(mg) : null});
+  }));
+  return out;
+}
+const fmtHr = ms => { const d = new Date(ms); return fmtClock(d.getHours()*60+d.getMinutes()); };
+
 /* Fatigue estimate — 2026.09.25-e: pure consumption. Jay's call, and he's right:
    no sleep, no body-clock — every point comes from something consumed (or not
-   consumed): alcohol, meal size and composition, sugar, water, total calories.
+   consumed): alcohol, meal size and composition, sugar, caffeine, water, total calories.
    Time-of-day only gates signals that need the day to unfold (hydration,
-   under-fueling); it never adds points on its own. */
+   under-fueling); it never adds points on its own.
+   2026.12.02-f: reads the day you're looking at (a past day is read as of 9 pm), counts
+   drinks from your food log as water, scales alcohol and meal size to you, adds caffeine
+   (a lift for a few hours: McLellan 2016 review; late caffeine costs sleep: Drake 2013)
+   and a run of under-fueled days (low energy availability: IOC RED-S, Mountjoy 2018),
+   and says what's coming (ahead). */
 function tiredLevel(ds){
   ds = ds || todayStr();
   const d = S.days[ds] || {};
   const cap1 = s => s.charAt(0).toUpperCase()+s.slice(1);
-  let pts = 30; const why = [];
-  const now = new Date(), hr = now.getHours();
-  /* hydration: only a genuine deficit, late in the day */
-  const w = waterCalc(ds);
+  let pts = 30; const why = [], ahead = [];
+  const live = ds===todayStr(), now = new Date();
+  if(ds>todayStr()) return {score:30, level:2, label:"Steady", why, ahead, live:false};
+  const hr = live ? now.getHours() : 21;
+  const nowMs = live ? Date.now() : new Date(ds+"T21:00:00").getTime();
+  /* hydration: only a genuine deficit, late in the day — bottles plus drinks you logged */
+  const w = waterCalc(ds), fl = fluidOz(ds);
   if(w.target>0 && !w.unset){
-    const woz = w.target*8, wr = (d.waterOz||0)/woz;
+    const woz = w.target*8, wr = fl/woz;
     if(hr>=14){
-      if(wr<0.5){ pts+=8; why.push("Water is under half your target and it's past 2pm — even ~1.5% dehydration brings on fatigue (Ganio et al. 2011)."); }
+      if(wr<0.5){ pts+=8; why.push("Water is under half your target ("+waterFmt(fl)+" of "+waterFmt(woz)+") and it's past 2pm — even ~1.5% dehydration brings on fatigue (Ganio et al. 2011)."); }
       else if(wr<0.8){ pts+=4; why.push("Water is at "+Math.round(wr*100)+"% of target this afternoon — mild dehydration drags energy down."); }
     }
+    if(live && hr>=10 && hr<20 && wr<1) ahead.push(waterFmt(Math.round(woz-fl))+" of water to go"+(w.adds.length ? " (your target is up "+waterFmt(Math.round(w.adds.reduce((a,x)=>a+x.ml,0)/HY_ML_OZ))+" today for "+w.adds.map(a=>a.label).join(" and ")+")" : "")+". Spread it out before evening so it doesn't wake you at night.");
   }
   /* most recent meal: transient, two separate food mechanisms.
      2026.09.23-e: meal times are LEARNED from Jay's own logs now (mealTimes),
@@ -2089,7 +2301,6 @@ function tiredLevel(ds){
   let lastM = null, lastAt = -1;
   /* 2026.09.23-l: actual log times beat averages — an off-schedule meal was
      invisible to the recency check (5pm dinner vs 6:30pm average). */
-  const nowMs = Date.now();
   ["dinner","lunch","breakfast"].forEach(m=>{
     ((d.meals||{})[m]||[]).forEach(e=>{
       if(e.t && e.t<=nowMs && nowMs-e.t<2*3600e3){
@@ -2104,6 +2315,7 @@ function tiredLevel(ds){
       if(mm[m].cal>=200 && MEAL_AT[m]<=hr && MEAL_AT[m]>lastAt){ lastAt = MEAL_AT[m]; lastM = m; }
     });
   }
+  const big = bigMealKcal(), hearty = Math.round(big*0.72);
   if(lastM && (hr-lastAt)<2){
     const x = mm[lastM];
     const carbFrac = x.cal>0 ? (x.c*4)/x.cal : 0;
@@ -2113,11 +2325,11 @@ function tiredLevel(ds){
       pts += blunted ? 4 : 8;
       why.push(cap1(lastM)+" was carb-dominant ("+Math.round(netC)+"g net carbs)"+(blunted?" but the protein/fiber blunts the dip":"")+" — glucose quiets the brain's orexin wakefulness neurons for an hour or two (Burdakov et al. 2005, 2006).");
     }
-    if(x.cal>=900 || x.f>=40){
+    if(x.cal>=big || x.f>=40){
       pts+=6;
-      why.push(cap1(lastM)+" was a big meal ("+Math.round(x.cal).toLocaleString()+" kcal) — larger solid meals pull sleepiness up with them, whatever the macros (Wells et al. 1997).");
+      why.push(cap1(lastM)+" was a big meal for you ("+Math.round(x.cal).toLocaleString()+" kcal, over a third of your day) — larger solid meals pull sleepiness up with them, whatever the macros (Wells et al. 1997).");
     }
-    else if(x.cal>=650){
+    else if(x.cal>=hearty){
       pts+=3;
       why.push(cap1(lastM)+" was a hearty one ("+Math.round(x.cal).toLocaleString()+" kcal) — even a moderately big meal deepens the post-meal dip.");
     }
@@ -2132,7 +2344,7 @@ function tiredLevel(ds){
      energy down. Only fires with 5+ logged days for that meal and only when
      the meal is still unlogged today; missing data stays neutral. */
   let overdue = null;
-  ["breakfast","lunch","dinner"].forEach(m=>{
+  if(live) ["breakfast","lunch","dinner"].forEach(m=>{
     const s = mealTimeStats(m, wtired);
     if(s.n>=5 && (mm[m]||{cal:0}).cal<=0){ /* "unlogged" means nothing logged — matches the now-marker */
       const late = hr - s.avg/60;
@@ -2144,36 +2356,54 @@ function tiredLevel(ds){
     why.push(cap1(overdue.m)+" is overdue — you usually eat around "+fmtClock(overdue.at)+
       ", and running past your own rhythm drags energy down.");
   }
+  /* caffeine: a lift for a few hours after it (McLellan et al. 2016 review), and late
+     caffeine costs that night's sleep (400 mg even 6 h before bed cut sleep by over an
+     hour: Drake et al. 2013) — which shows up the next morning. Timed entries only. */
+  const caf = cafEntries(ds).filter(c=>c.t>0 && c.t<=nowMs);
+  const recentCaf = caf.filter(c=>nowMs-c.t < 4*3600e3).pop();
+  if(live && recentCaf){
+    pts -= 5;
+    why.push(recentCaf.n+" at "+fmtHr(recentCaf.t)+" is still working — caffeine lifts alertness for a few hours (McLellan et al. 2016).");
+  }
+  const lateCaf = caf.filter(c=>new Date(c.t).getHours()>=15).pop();
+  if(live && lateCaf) ahead.push(lateCaf.n+" at "+fmtHr(lateCaf.t)+" can cut tonight's sleep — caffeine even 6 hours before bed cost over an hour (Drake et al. 2013) — and short sleep is the biggest driver of next-day tiredness.");
+  if(live && hr<12){
+    const yLate = cafEntries(addDays(ds,-1)).filter(c=>c.t>0 && new Date(c.t).getHours()>=16).pop();
+    if(yLate){ pts += 4; why.push(yLate.n+" at "+fmtHr(yLate.t)+" yesterday — late caffeine costs sleep (Drake et al. 2013), and that shows up this morning."); }
+  }
   /* yesterday's alcohol — and this morning's, which is really last night's.
      2026.09.25-d: two fixes. (1) Morning-after logging: drinks logged today
      before noon count as last night's (max of the two days, never summed, so
      no double count). (2) Weight: the old term was capped at 9 pts ("light"),
      but dose-dependent next-day fatigue after evening drinking is well
      established (Ebrahim et al. 2013 meta-analysis; Roehrs & Roth 2001;
-     Penning et al. 2012) — 3 std drinks now move it ~15 pts instead of 9. */
+     Penning et al. 2012) — 3 std drinks now move it ~15 pts instead of 9.
+     2026.12.02-f: scaled to your body (Widmark). */
+  const af = alcBodyFactor(), sized = af>=1.1 ? " (hits harder at your size)" : "";
   const yd = addDays(ds,-1);
   const yStd = isLocked(yd) ? 0 : alcData(S.days[yd]||{}).std, tStd = alcData(d).std; /* 2026.10.09-h: locked days are neutral — skip their alcohol */
   const yalc = Math.max(yStd, hr<12 ? tStd : 0);
   if(yalc>0){
-    const p = Math.min(18, Math.round(yalc*5));
+    const p = Math.min(22, Math.round(yalc*5*af));
     pts+=p;
-    why.push(Math.round(yalc)+" drink"+(Math.round(yalc)===1?"":"s")+" "+(hr<12&&tStd>yStd?"last night":"yesterday")+" — next-day fatigue runs dose-dependent with evening drinking (Ebrahim et al. 2013).");
+    why.push(Math.round(yalc)+" drink"+(Math.round(yalc)===1?"":"s")+" "+(hr<12&&tStd>yStd?"last night":"yesterday")+sized+" — next-day fatigue runs dose-dependent with evening drinking (Ebrahim et al. 2013).");
   }
   /* today's alcohol: a sedative in its own right, dose-dependent
      (Roehrs & Roth 2001). Mutually exclusive with the morning-after term
      above, so nothing double-counts. */
   if(hr>=12 && tStd>0){
-    const p = Math.min(12, Math.round(tStd*4));
+    const p = Math.min(15, Math.round(tStd*4*af));
     pts+=p;
-    why.push(Math.round(tStd)+" drink"+(Math.round(tStd)===1?"":"s")+" today — alcohol is a sedative; it drags energy down directly, more with every drink.");
+    why.push(Math.round(tStd)+" drink"+(Math.round(tStd)===1?"":"s")+" today"+sized+" — alcohol is a sedative; it drags energy down directly, more with every drink.");
+    if(live) ahead.push("Tomorrow morning: "+Math.round(tStd)+" drink"+(Math.round(tStd)===1?"":"s")+" tonight usually means a heavier start, more with every drink (Ebrahim et al. 2013).");
   }
   /* under-fueling — 2026.09.25-d: the old model ignored total calories, but
      running on fumes into the afternoon is tiring on its own (Jay's own
      observation: eating after an 889-kcal day pulled his energy back up).
      Only fires on days with food actually logged — a blank log is missing
-     data, never evidence. */
+     data, never evidence. 2026.12.02-f: against that day's own goal. */
+  const goal = dayGoal(ds);
   if(hr>=15){
-    const goal = goalTotal();
     const ateToday = FOOD_MEALS.some(m=>((d.meals||{})[m]||[]).length>0);
     if(goal>0 && ateToday){
       let eaten = 0;
@@ -2183,64 +2413,147 @@ function tiredLevel(ds){
       else if(ratio<0.5){ pts+=6; why.push("At "+Math.round(ratio*100)+"% of your calorie goal by "+fmtClock(hr*60)+" — an under-fueled afternoon feels heavier than a fed one."); }
     }
   }
+  /* several days running under: low energy availability builds a drag across days
+     (IOC RED-S consensus, Mountjoy et al. 2018). The last 3 finished days with a real
+     log (800+ kcal and half your maintenance, so a half-logged day isn't read as fasting). */
+  const m0 = +S.goals.maintenance||0, lowDays = [];
+  for(let i=1; i<=3; i++){
+    const k = addDays(ds,-i); if(isLocked(k)) continue;
+    const c = totals(k).cal, g = dayGoal(k);
+    if(g>0 && c>=Math.max(800, m0*0.5)) lowDays.push(c/g);
+  }
+  if(lowDays.length>=2){
+    const avg = lowDays.reduce((a,v)=>a+v,0)/lowDays.length;
+    if(avg<0.8){ pts+=6; why.push("You've averaged "+Math.round(avg*100)+"% of your calorie goal over the last "+lowDays.length+" days — running under for days builds a drag of its own (low energy availability, Mountjoy et al. 2018)."); }
+  }
   const score = Math.max(0, Math.min(100, Math.round(pts)));
   const level = score<=19?1:score<=39?2:score<=59?3:score<=79?4:5;
-  return {score, level, label:["","Fresh","Steady","Fading","Heavy","Drained"][level], why};
+  return {score, level, label:["","Fresh","Steady","Fading","Heavy","Drained"][level], why, ahead, live};
 }
+/* BLOAT 0-100. 2026.12.02-f: reads the day you're looking at (its own 7-day fiber
+   baseline), counts drinks from your log as water, adds carbonation, sugar alcohols,
+   a fiber supplement without its water and a creatine loading dose, scales "big meal"
+   to you, and looks ahead to tomorrow's scale. */
+const BLOAT_POLYOL_RE = /sugar alcohol|erythritol|sorbitol|xylitol|maltitol|mannitol|isomalt|lactitol/i;
 function bloatScore(ds){
   ds = ds || todayStr();
   const mm = mealMacros(ds), d = S.days[ds] || {waterOz:0};
   let sodium=0, fiber=0, sugars=0, pot=0, big=0, bigFat=0, logged=false;
   MEALS.forEach(m=>{ const x=mm[m]; sodium+=x.sodium; fiber+=x.fiber; sugars+=x.sugars; pot+=x.pot;
     big=Math.max(big,x.cal); bigFat=Math.max(bigFat,x.f); if(x.cal>0) logged=true; });
-  if(!logged) return {score:null, why:[], label:"–"};
-  let pts = 0; const why = [];
+  if(!logged) return {score:null, why:[], ahead:[], label:"–"};
+  let pts = 0; const why = [], ahead = [];
+  const hy = hyDay(ds), live = ds===todayStr();
   if(sodium>=3500){ pts+=30; why.push(Math.round(sodium).toLocaleString()+"mg sodium — high salt drives water retention and bloating (high-sodium diets raised bloating risk 27%: Peng et al. 2019)."); }
   else if(sodium>=2300){ pts+=16; why.push(Math.round(sodium).toLocaleString()+"mg sodium is over the 2,300mg daily value — expect some water retention."); }
   else if(sodium>=1500){ pts+=7; why.push("Sodium is climbing ("+Math.round(sodium).toLocaleString()+"mg) — watch it if the next meal is salty."); }
   if(pot>=3500 && sodium>=2300){ pts-=8; why.push("Good potassium ("+Math.round(pot).toLocaleString()+"mg) helps flush sodium — blunting the bloat."); }
-  let fsum=0, fn=0;
+  /* your usual fiber and sodium: the 7 days before this one */
+  let fsum=0, fn=0, nasum=0, nan=0;
   for(let i=1;i<=7;i++){
-    const ds=addDays(todayStr(),-i); if(isLocked(ds)) continue; /* 2026.10.08-f */
-    const dd = S.days[ds]; if(!dd) continue;
-    let f=0;
-    MEALS.forEach(m=>(dd.meals[m]||[]).forEach(e=>(e.nutrs||[]).forEach(x=>{
-      if(canonNutr(x.n)==="Fiber"){ const u=String(x.u||"").toLowerCase(); f += u==="g"?x.amt : u==="mg"?x.amt/1000 : u==="mcg"?x.amt/1e6 : x.amt; }
-    })));
+    const k=addDays(ds,-i); if(isLocked(k)) continue; /* 2026.10.08-f */
+    if(!S.days[k]) continue;
+    const t = mealMacros(k); let f=0, na=0, c=0;
+    MEALS.forEach(m=>{ f+=t[m].fiber; na+=t[m].sodium; c+=t[m].cal; });
     if(f>0){ fsum+=f; fn++; }
+    if(na>0 && c>=800){ nasum+=na; nan++; }
   }
   const favg = fn>0 ? fsum/fn : 0;
-  if(favg>=5 && fiber>=20 && fiber>favg*1.5){ pts+=25; why.push("Fiber jumped to "+Math.round(fiber)+"g vs your usual "+Math.round(favg)+"g — gut bacteria ferment the sudden extra fiber into gas."); }
+  if(favg>=5 && fiber>=20 && fiber>favg*1.5){ pts+=25; why.push("Fiber jumped to "+Math.round(fiber)+"g vs your usual "+Math.round(favg)+"g — gut bacteria ferment the sudden extra fiber into gas."); ahead.push("Gas from a fiber jump eases as your gut adapts. Raising fiber a little at a time over a couple of weeks avoids it."); }
   else if(fiber>=40){ pts+=12; why.push("Very high-fiber day ("+Math.round(fiber)+"g) — healthy, but gas-producing."); }
   if(sugars>=75){ pts+=14; why.push(Math.round(sugars)+"g sugar — excess sugar ferments in the gut and adds gas."); }
   else if(sugars>=50){ pts+=7; why.push(Math.round(sugars)+"g sugar — a mild gas risk."); }
-  if(big>=900 || bigFat>=40){ pts+=14; why.push("Big"+(bigFat>=40?", fatty":"")+" meal ("+Math.round(big).toLocaleString()+" kcal) — fat slows stomach emptying, so the fullness lingers."); }
-  else if(big>=650){ pts+=7; why.push("Hearty meal ("+Math.round(big).toLocaleString()+" kcal) — some fullness expected."); }
-  const w = waterCalc(ds), wr = w.target>0 ? (d.waterOz||0)/(w.target*8) : 1;
+  /* sugar alcohols (protein bars, "sugar-free" sweets) ferment in the gut */
+  let polyol = 0;
+  MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>(e.nutrs||[]).forEach(x=>{
+    if(BLOAT_POLYOL_RE.test(x.n||"")){ const u = String(x.u||"").toLowerCase(); polyol += u==="mg" ? x.amt/1000 : +x.amt||0; }
+  })));
+  if(polyol>=15){ pts+=10; why.push(Math.round(polyol)+"g sugar alcohols — in amounts like this they commonly cause gas and bloating."); }
+  else if(polyol>=8){ pts+=5; why.push(Math.round(polyol)+"g sugar alcohols — some people get gas from this much."); }
+  const bm = bigMealKcal();
+  if(big>=bm || bigFat>=40){ pts+=14; why.push("Big"+(bigFat>=40?", fatty":"")+" meal for you ("+Math.round(big).toLocaleString()+" kcal) — fat slows stomach emptying, so the fullness lingers."); }
+  else if(big>=bm*0.72){ pts+=7; why.push("Hearty meal ("+Math.round(big).toLocaleString()+" kcal) — some fullness expected."); }
+  if(hy.fizz.length){ pts+=5; why.push("Carbonated drink"+(hy.fizz.length>1?"s":"")+" ("+hy.fizz.slice(0,2).join(", ")+") — the bubbles are swallowed gas."); }
+  const w = waterCalc(ds), fl = fluidOz(ds), wr = w.target>0 ? fl/(w.target*8) : 1;
   if(w.target>0 && wr<0.75){ pts+=10; why.push("Behind on water ("+Math.round(wr*100)+"% of target) — when you're dry the body holds onto water, adding to the puff."); }
+  if(hy.fiberN>0 && w.target>0 && wr<0.5){ pts+=6; why.push(hy.fiberNames[0]+" without much water — fiber supplements need a full glass per dose, or they thicken in the gut."); }
+  /* creatine: 10 g at once upset stomachs far more often than 2 × 5 g (Ostojic & Ahmetovic 2008) */
+  let cre = 0;
+  MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{
+    let g = 0; (e.nutrs||[]).forEach(x=>{ if(canonNutr(x.n)==="Creatine"){ const u = String(x.u||"").toLowerCase(); g += u==="mg" ? x.amt/1000 : +x.amt||0; } });
+    if(!(g>0) && /creatine/i.test(e.n||"") && +e.g>0) g = e.g*(+e.qty||1);
+    cre += g;
+  }));
+  if(cre>=10){ pts+=6; why.push(Math.round(cre)+"g creatine today — 10 g at once upset stomachs far more than two 5 g doses (Ostojic & Ahmetovic 2008). 3–5 g a day is the usual dose."); }
   const alc = alcData(d).std;
   if(alc>0){ pts+=5; why.push("Alcohol irritates the gut lining — a small extra bloat nudge."); }
+  /* tomorrow's scale: salt above your usual holds water. Isotonic body water carries
+     ~140 mmol (≈3.2 g) of sodium per litre, so extra sodium can hold up to ~1 L per 3.2 g
+     until the kidneys clear it, usually over a day or two. "Up to": most is cleared. */
+  const naUsual = nan>=3 ? nasum/nan : 0;
+  if(naUsual>0 && sodium>=2300 && sodium-naUsual>=1000){
+    const lb = (sodium-naUsual)/3220*2.2046;
+    const wDsp = typeof wDisp==="function" ? wDisp(lb).toFixed(1)+" "+wUnit() : lb.toFixed(1)+" lb";
+    ahead.push((live ? "Tomorrow's weigh-in" : "The next weigh-in")+": "+Math.round(sodium-naUsual).toLocaleString()+" mg more salt than your usual "+Math.round(naUsual).toLocaleString()+" mg can hold up to "+wDsp+" of water. It clears in a day or two, so it isn't fat.");
+  }
+  if(live && w.target>0 && wr<0.75) ahead.push("Catching up on water helps the puff ease off: "+waterFmt(Math.round(w.target*8-fl))+" to go.");
   const score = Math.max(0, Math.min(100, Math.round(pts)));
-  return {score, why, label: score<=25?"Comfortable":score<=50?"Full":score<=75?"Bloated":"Very bloated"};
+  return {score, why, ahead, label: score<=25?"Comfortable":score<=50?"Full":score<=75?"Bloated":"Very bloated"};
+}
+/* ============ SCORE SHEETS (2026.12.02-f): each wheel opens its own sheet ============ */
+const scoreRows = a => a.map(w=>`<div class="irow">• ${esc(w)}</div>`).join("");
+const scoreAhead = a => a.length ? `<div class="irow sc-sub"><b>Coming up</b></div>`+a.map(w=>`<div class="irow sc-ahead">→ ${esc(w)}</div>`).join("") : "";
+function scoreDayLbl(ds){ return ds===todayStr() ? "today" : ds===addDays(todayStr(),-1) ? "yesterday" : new Date(ds+"T12:00:00").toLocaleDateString(undefined,{weekday:"short", month:"short", day:"numeric"}); }
+function adhSectionHTML(){
+  const a = adherenceStats(), td = adherenceToday(), o = adherenceOutlook(), wu = typeof wUnit==="function" ? wUnit() : "lb";
+  const pace = v => (v>=0 ? "+" : "−")+(typeof wDisp==="function" ? wDisp(Math.abs(v)) : Math.round(Math.abs(v)*10)/10).toFixed(1)+" "+wu+"/wk";
+  if(a.pct===null) return `<div class="irow"><b>Adherence:</b> no logged days in the last 2 weeks yet — log meals and this fills in.</div>`;
+  let h = `<div class="irow"><b>Adherence: ${a.pct}%</b> — ${a.hit} of ${a.n} logged days (last 14) hit calories within ±10% of that day's goal and protein at 90%+.</div>`;
+  const miss = [a.under ? a.under+" under your calories" : "", a.over ? a.over+" over" : "", a.pShort ? a.pShort+" short on protein" : ""].filter(Boolean);
+  if(miss.length) h += `<div class="irow">• Misses: ${miss.join(" · ")}.${a.under>a.over && goalPhase()!=="maintain" ? " On a "+PHASE_LABEL[goalPhase()].toLowerCase()+", coming in under is what slows the gain." : ""}</div>`;
+  if(a.run>=2) h += `<div class="irow">• ${a.run} hits in a row. 🔥</div>`;
+  if(td){
+    h += `<div class="irow sc-sub"><b>Today</b></div>`;
+    h += `<div class="irow">• ${td.hit ? "Today counts already ✓ — stay under "+Math.round(td.g*1.1).toLocaleString()+" kcal to keep it."
+      : td.over ? "Today is past "+Math.round(td.g*1.1).toLocaleString()+" kcal, so it won't count. Tomorrow's a fresh one."
+      : [td.calNeed>0 ? Math.round(td.calNeed).toLocaleString()+" kcal" : "", td.pNeed>0 ? Math.round(td.pNeed)+" g protein" : ""].filter(Boolean).join(" and ")+" more and today counts"+(td.room>0 ? " (stay under "+Math.round(td.g*1.1).toLocaleString()+" kcal)" : "")+"."}</div>`;
+  }
+  h += `<div class="irow sc-sub"><b>Where it's heading</b></div>`;
+  h += `<div class="irow">• Hit your next logged day and it reads <b>${a.ifHit}%</b>; miss it and it's ${a.ifMiss}%.</div>`;
+  if(o && o.rate!=null){
+    h += `<div class="irow">• Your logged days average ${o.bal>=0 ? "+" : "−"}${Math.round(Math.abs(o.bal)).toLocaleString()} kcal vs maintenance: about <b>${pace(o.rate)}</b>, vs your plan's ${pace(o.plan)}.</div>`;
+    if(o.weeks) h += `<div class="irow">• At that pace you'd reach ${typeof wDisp==="function" ? wDisp(o.goal) : o.goal} ${wu} in about ${o.weeks} week${o.weeks>1?"s":""} (around ${o.eta}). Your weigh-ins are the real check.</div>`;
+  } else if(o) h += `<div class="irow">• ${3-o.n} more fully logged day${3-o.n>1?"s":""} and this shows where your eating is taking your weight.</div>`;
+  h += `<div class="irow" style="color:var(--muted)">Sticking to the plan predicts results better than the plan itself (Burke et al. 2011).</div>`;
+  return h;
+}
+function fatigueSectionHTML(ds){
+  ds = ds || viewDate();
+  const t = tiredLevel(ds), af = alcBodyFactor(), kg = scoreBodyKg();
+  let h = `<div class="irow"><b>Fatigue ${scoreDayLbl(ds)}: ${t.level}/5 — ${t.label}.</b>${t.live ? "" : " Read as of 9 pm that day."}</div>`;
+  h += t.why.length ? scoreRows(t.why) : `<div class="irow">Nothing moving the needle right now.</div>`;
+  h += scoreAhead(t.ahead);
+  const you = [];
+  if(kg>0) you.push((Math.abs(af-1)<0.05 ? "drinks count at the standard rate" : "each drink counts ×"+af.toFixed(1))+" at "+(typeof wDisp==="function" ? wDisp(kg/0.45359237)+" "+wUnit() : Math.round(kg)+" kg")+(/^f/.test((S.goals.profile||{}).sex||"") ? " for a woman" : "")+" (Widmark's formula, vs an 80 kg man)");
+  if(S.goals.maintenance>0) you.push("a big meal for you is "+Math.round(bigMealKcal()).toLocaleString()+"+ kcal (35% of your maintenance)");
+  if(you.length) h += `<div class="irow sc-sub"><b>Scaled to you</b></div><div class="irow">• ${esc(you.join("; "))}.</div>`;
+  const sNote = typeof hlSleepNote==="function" ? hlSleepNote() : "";
+  if(sNote) h += `<div class="irow">• ${esc(sNote)}</div>`;
+  h += `<div class="irow" style="color:var(--muted)">An estimate from what you ate and drank: last night's and today's drinks (Ebrahim 2013; Roehrs & Roth 2001), a carb-heavy or big recent meal (Burdakov 2005; Wells 1997), sugar (Mantantzis 2019), caffeine (McLellan 2016; Drake 2013), water late in the day (Ganio 2011), and running under your calories today or for days (Mountjoy 2018). Sleep, stress and illness matter too. Missing data never makes it worse.</div>`;
+  return h;
+}
+function bloatSectionHTML(ds){
+  ds = ds || viewDate();
+  const b = bloatScore(ds);
+  let h = `<div class="irow"><b>Bloat ${scoreDayLbl(ds)}: ${b.score===null ? "–" : b.score+"/100 — "+b.label}.</b></div>`;
+  h += b.why.length ? scoreRows(b.why) : `<div class="irow">${b.score===null ? "Log food and this predicts bloating." : "Nothing bloating you."}</div>`;
+  h += scoreAhead(b.ahead||[]);
+  h += `<div class="irow" style="color:var(--muted)">Predicted from sodium, fiber vs your usual, sugar and sugar alcohols, meal size for you, carbonation, water (drinks in your log count), fiber supplements, creatine and alcohol. In a randomized trial, high-sodium diets raised bloating risk 27% and high-fiber diets 41% (Peng et al., Am J Gastroenterol 2019).</div>`;
+  return h;
 }
 function scoreInfoHTML(){
-  const a = adherenceStats(), t = tiredLevel(), b = bloatScore();
-  const aRow = a.pct===null
-    ? `<div class="irow"><b>Adherence:</b> no logged days in the last 2 weeks yet — log meals and this fills in.</div>`
-    : `<div class="irow"><b>Adherence: ${a.pct}%</b> — ${a.hit} of ${a.n} logged days (last 14) hit calories within ±10% of goal and protein ≥90%. Research finds sticking to the plan predicts results better than the plan itself (Burke et al. 2011).</div>`;
-  const tHead = `<div class="irow"><b>Fatigue: ${t.level}/5 — ${t.label}.</b> An estimate of fatigue from what you consumed, rebuilt from research: it starts at Steady and only moves on real consumption signals — last night's drinks weighted by dose (drinks you log in the morning count as last night's — Ebrahim et al. 2013), drinks today (alcohol is a sedative — Roehrs & Roth 2001), a carb-dominant or oversized recent meal (glucose quiets the orexin wakefulness neurons — Burdakov et al. 2005, 2006; meal size scales post-meal sleepiness — Wells et al. 1997), a sugary meal's crash (Mantantzis et al. 2019), water well under target late in the day (Ganio et al. 2011), and running far under your calorie goal. No sleep tracking, no body-clock — sleep, stress, and illness still matter, the app just can't see them. Missing data never makes it worse.</div>`;
-  const tRows = t.why.length
-    ? t.why.map(w=>`<div class="irow">• ${esc(w)}</div>`).join("")
-    : `<div class="irow">Nothing moving the needle right now.</div>`;
-  const bHead = `<div class="irow"><b>Bloat: ${b.score===null?"–":b.score+"/100 — "+b.label}.</b> Predicted from today's sodium, fiber, sugar, meal size, water, and alcohol. In a randomized trial, high-sodium diets raised bloating risk 27% and high-fiber diets 41% (Peng et al., Am J Gastroenterol 2019).</div>`;
-  const bRows = b.why.length
-    ? b.why.map(w=>`<div class="irow">• ${esc(w)}</div>`).join("")
-    : `<div class="irow">${b.score===null?"Log food today and this predicts bloating.":"Nothing bloating you today."}</div>`;
-  /* 2026.11.30-d: sleep from Apple Health sits beside the score as context — the
-     score itself stays consumption-only (Jay's 2026.09.25-e rule) */
-  const sNote = typeof hlSleepNote==="function" ? hlSleepNote() : "";
-  return aRow+tHead+tRows+(sNote ? `<div class="irow">• ${esc(sNote)}</div>` : "")+bHead+bRows+
-    `<div class="irow" style="color:var(--muted)">Rough predictions from your log, not medical verdicts — sleep, stress, and illness matter too${sNote ? "" : ", and the app can't see those"}.</div>`;
+  return adhSectionHTML()+fatigueSectionHTML()+bloatSectionHTML()+
+    `<div class="irow" style="color:var(--muted)">Rough predictions from your log, not medical verdicts.</div>`;
 }
 
 /* ============ SCORE WHEELS (Diary hero minis) ============ */
@@ -2253,7 +2566,7 @@ function paintWheel(arcId, numId, frac, color, label){
   document.getElementById(numId).textContent = label;
 }
 function paintScoreWheel(){
-  const a = adherenceStats(), t = tiredLevel(), b = bloatScore();
+  const ds = viewDate(), a = adherenceStats(), t = tiredLevel(ds), b = bloatScore(ds); /* wheels follow the day you're viewing (2026.12.02-f) */
   const aFrac = a.pct===null ? null : Math.min(a.pct,100)/100;
   const aTxt = a.pct===null ? "–" : a.pct+"%";
   const aColH = "#ffffff"; /* white fill (2026.10.14-i, Jay) */
@@ -2267,9 +2580,9 @@ function paintScoreWheel(){
   const bColH = "#ffffff"; /* white fill (2026.10.14-i, Jay) */
   paintWheel("bloatArcH","bloatNumH",bFracH,bColH,bTxtH);
 }
-document.getElementById("adhWheelH").onclick = ()=>openInfo("scores");
-document.getElementById("tiredWheelH").onclick = ()=>openInfo("scores");
-document.getElementById("bloatWheelH").onclick = ()=>openInfo("scores");
+document.getElementById("adhWheelH").onclick = ()=>openInfo("adh");
+document.getElementById("tiredWheelH").onclick = ()=>openInfo("fatigue");
+document.getElementById("bloatWheelH").onclick = ()=>openInfo("bloat");
 
 /* ============ PROGRESS PHOTOS ============ */
 let photoOrder = [], photoIdx = 0;

@@ -146,7 +146,7 @@ const TALK_TOPIC_REFLECT = {
 /* one small, optional thing that tends to help, tied to the data when it can be */
 function talkCareTip(e){
   const T = todayStr(), t = totals(T), h = new Date().getHours();
-  const ate = t.cal>0, w = (S.days[T]||{}).waterOz||0;
+  const ate = t.cal>0, w = fluidOz(T);
   const tips = [];
   if(!ate && h>=11) tips.push("I notice nothing’s logged yet today. Stress hits harder on an empty tank, so a real meal might help a little.");
   if(w<16 && h>=12) tips.push("A glass of water is a tiny thing, but it genuinely helps your head.");
@@ -214,7 +214,7 @@ function talkContinue(p){
   return {t, mood:"idle"};
 }
 function talkSmallWin(e){
-  const T = todayStr(), t = totals(T), g = S.goals||{}, w = (S.days[T]||{}).waterOz||0;
+  const T = todayStr(), t = totals(T), g = S.goals||{}, w = fluidOz(T);
   const wins = [];
   if(!(t.cal>0)) wins.push("eat something with protein in it, and log it. That’s a real win today");
   else if(g.protein>0 && t.p<g.protein) wins.push("get "+aiN(Math.min(30, g.protein-t.p))+" g of protein in your next snack");
@@ -250,7 +250,7 @@ function talkWins(){
   const goal = goalTotal();
   if(goal>0 && t.cal>=goal*0.9 && t.cal<=goal*1.1) out.push("your calories are right in your zone");
   const wc = typeof waterCalc==="function" ? waterCalc(T) : null;
-  if(wc && wc.target>0 && !wc.unset && ((S.days[T]||{}).waterOz||0) >= wc.target*8) out.push("you hit your water");
+  if(wc && wc.target>0 && !wc.unset && fluidOz(T) >= wc.target*8) out.push("you hit your water");
   return out;
 }
 function talkCelebrate(p){
