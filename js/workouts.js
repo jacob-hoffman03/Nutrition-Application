@@ -52,9 +52,9 @@ const WO_EQ_LABEL = {machine:"Machine", barbell:"Barbell", dumbbell:"Dumbbell", 
 const WO_EQ = Object.keys(WO_EQ_LABEL);
 const WO_RIR = [{v:0, l:"Failure"}, {v:1.5, l:"1–2 left"}, {v:3.5, l:"3–4 left"}, {v:5, l:"5+ left"}];
 const WO_SET_TARGET = 10;
-const WO_TINT = "#e2f5ec";
-const WK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="#14a06f" stroke-width="2.2" stroke-linecap="round"><path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></svg>';
-const WK_CARDIO_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="#14a06f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-5 4 10 2.5-5H21"/></svg>';
+const WO_TINT = MEAL_COLOR.workout; /* 2026.12.02-s: the deepest orange of the meal ramp */
+const WK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="#3a2508" stroke-width="2.2" stroke-linecap="round"><path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></svg>';
+const WK_CARDIO_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="#3a2508" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-5 4 10 2.5-5H21"/></svg>';
 
 /* Starter list. [name, equipment, main muscles, also worked, MET]; cardio: [name, equipment, MET, pace formula]. */
 const WO_CAT = (function(){

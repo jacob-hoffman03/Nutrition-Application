@@ -120,7 +120,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ev(`showView("diary"); renderDiary()`);
   const pctTxt = $("progPct").textContent, zDash = parseFloat($("spFill").getAttribute("stroke-dasharray"));
   ok(/^\d+%$/.test(pctTxt) && Math.abs(zDash - parseInt(pctTxt, 10)) <= 0.5, "the zone arc fills to the % of goal eaten: " + pctTxt + " → dash " + zDash);
-  ok($("zoneName").textContent === "DEFICIT" && /^#ff3b30$/i.test($("zoneG0").getAttribute("stop-color")), "under maintenance: DEFICIT, red to orange");
+  ok($("zoneName").textContent === "DEFICIT" && /^#e8484d$/i.test($("zoneG0").getAttribute("stop-color")), "under maintenance: DEFICIT, red (the shared scale) toward orange");
   const mx = +$("spMark").getAttribute("x1"), my = +$("spMark").getAttribute("y1");
   const ang = Math.atan2(my - 164, mx - 160) * 180 / Math.PI, want = 176 - 172 * ev(`S.goals.maintenance/(S.goals.maintenance+S.goals.surplus)`);
   ok(Math.abs(ang - want) < 0.5 && Math.abs(Math.hypot(mx - 160, my - 164) - 130) < 0.5, "the tick sits on the arc at maintenance: " + ang.toFixed(1) + "° (want " + want.toFixed(1) + "°)");

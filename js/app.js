@@ -32,7 +32,7 @@ document.getElementById("zoneX").onclick = ()=>document.getElementById("zoneShee
 function closeInfoSheet(){ document.getElementById("infoSheet").classList.remove("open"); }
 document.getElementById("infoScrim").onclick = closeInfoSheet;
 document.getElementById("infoX").onclick = closeInfoSheet;
-function foodThumb(f){ const im = f.img || foodPhoto(f.n); return im ? '<img src="'+im+'" alt="">' : (f.kind==="supp"?MEAL_ICON.supplements:FOOD_ICON); }
+function foodThumb(f){ const im = f.img || foodPhoto(f.n); return im ? '<img src="'+im+'" alt="">' : (f.kind==="supp"?SUPP_ICON:FOOD_ICON); }
 function sheetRowHtml(f, subExtra){
   const thumb = foodThumb(f);
   const diy = ""; /* 2026.12.01-c: every food is one you added now, so the DIY badge said nothing */
@@ -259,7 +259,7 @@ function mealCardHtml(m, i){
     '<div class="mc-top"><span class="mc-kc"><b>'+Math.round(kc).toLocaleString()+'</b> kcal · <b>'+Math.round(p)+'</b> g protein</span>'+(m.isNew ? '<span class="mc-tag">New</span>' : '')+(m.isPlan ? '<span class="mc-tag plan">'+esc(m.tag||"Plan")+' plan</span>' : '')+(m.isAlt ? '<span class="mc-tag alt">Option '+(m.opt||2)+'</span>' : '')+'</div>'+
     m.items.map((it,j)=>{ const im = foodPhoto(it.f.n);
       const sup = it.f.kind==="supp"; /* 2026.12.01-k: a supplement that belongs with this meal; it logs to Supplements */
-      return '<div class="mc-it'+(sup ? ' supp' : '')+'">'+(im ? '<span class="mc-th"><img src="'+im+'" alt=""></span>' : '<span class="mc-th mc-ph" aria-hidden="true">'+(sup ? MEAL_ICON.supplements : esc((it.f.n||"?").charAt(0).toUpperCase()))+'</span>')+
+      return '<div class="mc-it'+(sup ? ' supp' : '')+'">'+(im ? '<span class="mc-th"><img src="'+im+'" alt=""></span>' : '<span class="mc-th mc-ph" aria-hidden="true">'+(sup ? SUPP_ICON : esc((it.f.n||"?").charAt(0).toUpperCase()))+'</span>')+
       '<span class="mc-n">'+locPrefixHTML(it.f.loc)+esc(it.f.n)+'<small>'+(sup ? '<b class="mc-stag">Supplement</b> '+esc(fmtAmount(it.f, it.serv))+(it.why ? ' · '+esc(it.why) : '') : esc(fmtAmount(it.f, it.serv))+' · '+Math.round(it.f.cal*it.serv)+' kcal')+'</small></span>'+
       '<span class="mc-q"><button data-ms="-" data-i="'+j+'" aria-label="Less '+esc(it.f.n)+'">−</button><button data-ms="+" data-i="'+j+'" aria-label="More '+esc(it.f.n)+'">+</button></span></div>'; }).join("")+
     '<div class="mc-why">'+esc(m.why)+' · '+esc(m.fit)+'</div>'+
@@ -471,7 +471,7 @@ function openDetail(f){
   MEALS.forEach(m=>{
     const b = document.createElement("button");
     b.className = "micon"+(m===dMeal?" sel":"");
-    b.innerHTML = MEAL_ICON[m]+"<span>"+m[0].toUpperCase()+m.slice(1)+"</span>";
+    b.innerHTML = '<i class="micoi" style="background:'+MEAL_COLOR[m]+'">'+MEAL_ICON[m]+"</i><span>"+m[0].toUpperCase()+m.slice(1)+"</span>"; /* 2026.12.02-s: on its meal colour */
     b.onclick = ()=>{ dMeal = m; dm.querySelectorAll(".micon").forEach(x=>x.classList.toggle("sel", x===b)); };
     dm.appendChild(b);
   });
@@ -1791,9 +1791,11 @@ let BMI_CTX = ""; /* full BMI explainer, shown in the ⓘ sheet */
    average weight the calorie goal uses, WHO adult / NICE lower / CDC teen categories, and
    waist-to-height, body fat and FFMI where your profile has the inputs. */
 function bodyStats(){ return bodyStatsFrom(S.goals.profile||{}, goalWeight()); }
-const BMI_PILL = {under:["Underweight","#1767a8","#e8f3fe"], healthy:["Healthy","#146c3f","#e6f6ec"], over:["Overweight","#8f5200","#fdf3e2"],
-  ob1:["Obesity","#b42318","#fdecec"], ob2:["Obesity","#b42318","#fdecec"], ob3:["Obesity","#b42318","#fdecec"], ob:["Obesity","#b42318","#fdecec"], sev:["Obesity","#b42318","#fdecec"]};
-const BMI_ZONE_CLR = {under:"#2f9df0", healthy:"#2fbf71", over:"#f0a02f", ob:"#ff5c5c", ob2:"#e5484d", ob3:"#c9383d"};
+/* 2026.12.02-s: the shared scale. Healthy is green; under- and overweight are yellow (medium);
+   obesity is red, deepening with each class. */
+const BMI_PILL = {under:["Underweight","#8a5d00","#fdf3d6"], healthy:["Healthy","#0e7a4a","#e5f6ec"], over:["Overweight","#8a5d00","#fdf3d6"],
+  ob1:["Obesity","#c02c33","#fdeaea"], ob2:["Obesity","#c02c33","#fdeaea"], ob3:["Obesity","#c02c33","#fdeaea"], ob:["Obesity","#c02c33","#fdeaea"], sev:["Obesity","#c02c33","#fdeaea"]};
+const BMI_ZONE_CLR = {under:"#f2b200", healthy:"#22b573", over:"#f2b200", ob:"#e8484d", ob2:"#d43a40", ob3:"#b8262d"};
 function ordinal(n){ n = Math.round(n); const s = ["th","st","nd","rd"], v = n%100; return n+(s[(v-20)%10]||s[v]||s[0]); }
 /* the scale under the number: zones and labels drawn where the boundaries really are */
 function paintBmiScale(bs){
@@ -1810,7 +1812,9 @@ function paintBmiScale(bs){
     stops = [[0,BMI_ZONE_CLR.under],[at(c[0]),BMI_ZONE_CLR.healthy],[at(c[1]),BMI_ZONE_CLR.over],[at(c[2]),BMI_ZONE_CLR.ob],[at(c[3]),BMI_ZONE_CLR.ob2],[Math.min(100,at(c[4])),BMI_ZONE_CLR.ob3],[100]];
     labels = c.filter(v=>v<hi).map(v=>[at(v), String(v)]);
   }
-  const g = []; for(let i=0;i<stops.length-1;i++){ if(!stops[i][1]) continue; g.push(stops[i][1]+" "+stops[i][0].toFixed(2)+"%", stops[i][1]+" "+stops[i+1][0].toFixed(2)+"%"); }
+  /* each zone holds its colour through its middle and blends into the next at the edges */
+  const g = []; for(let i=0;i<stops.length-1;i++){ if(!stops[i][1]) continue; const a = stops[i][0], w = stops[i+1][0]-a;
+    g.push(stops[i][1]+" "+(a+w*.2).toFixed(2)+"%", stops[i][1]+" "+(a+w*.8).toFixed(2)+"%"); }
   bar.style.background = "linear-gradient(90deg,"+g.join(",")+")";
   lbls.innerHTML = labels.map(l=>'<span style="left:'+l[0].toFixed(2)+'%">'+l[1]+'</span>').join("");
   mark.style.display = ""; mark.style.left = pos.toFixed(1)+"%";
@@ -2321,8 +2325,8 @@ function wtStatusText(){
 let dbOffset = 0;
 const DB_METRICS = {
   crb: { unit:"g", get:t=>t.c, has:t=>t.foodLogged, fmt:v=>String(Math.round(v)), tot:v=>Math.round(v).toLocaleString(), grad:"", gradT:"background:linear-gradient(var(--acc),var(--acc-deep));" },
-  wtr: { get unit(){ return waterUnit(); }, get:t=>waterMet() ? t.fluidOz*ML_PER_FLOZ : t.fluidOz, has:t=>t.fluidOz>0, fmt:v=>String(waterMet() ? Math.round(v/10)*10 : Math.round(v)), tot:v=>Math.round(v).toLocaleString(), grad:"background:linear-gradient(#6fc3f7,#2f8fe8);", gradT:"background:linear-gradient(#2f8fe8,#1f6fc4);" },
-  sod: { unit:"mg", get:t=>t.sodium, has:t=>t.foodLogged, fmt:v=>v>=1000?((v/1000).toFixed(1).replace(/\.0$/,"")+"k"):String(Math.round(v)), tot:v=>Math.round(v).toLocaleString(), grad:"background:linear-gradient(#bcbcd8,#8383a8);", gradT:"background:linear-gradient(#8383a8,#5f5f86);" }
+  wtr: { get unit(){ return waterUnit(); }, get:t=>waterMet() ? t.fluidOz*ML_PER_FLOZ : t.fluidOz, has:t=>t.fluidOz>0, fmt:v=>String(waterMet() ? Math.round(v/10)*10 : Math.round(v)), tot:v=>Math.round(v).toLocaleString(), grad:"", gradT:"background:linear-gradient(var(--acc),var(--acc-deep));" },
+  sod: { unit:"mg", get:t=>t.sodium, has:t=>t.foodLogged, fmt:v=>v>=1000?((v/1000).toFixed(1).replace(/\.0$/,"")+"k"):String(Math.round(v)), tot:v=>Math.round(v).toLocaleString(), grad:"", gradT:"background:linear-gradient(var(--acc),var(--acc-deep));" }
 };
 /* Bar columns for This week + Day by day (2026.11.25-e). The bar lives in its
    own area so a dashed goal line can sit at the true goal height across all
@@ -2369,7 +2373,7 @@ function paintDayCharts(){
     const hit = !isLimit && goal>0 && r.has && r.v>=goal*0.9, over = isLimit && r.has && r.v>goal;
     c.className = "bcol"+(isWorkDayAuto(r.k)?" work":"")+(isT?" today":"")+(r.future?" future":"")+(hit?" hit":"")+(over?" over":"")+(r.locked?" locked":"");
     c.innerHTML = barColHTML({val: r.has?m.fmt(r.v):"–", pct: r.v/max*100, goalPct: goal>0 ? goal/max*100 : 0,
-      style: isT ? m.gradT : "", wd: dt.toLocaleDateString(undefined,{weekday:"short"}), dn: dt.getDate()});
+      style: isT && !hit && !over ? m.gradT : "", wd: dt.toLocaleDateString(undefined,{weekday:"short"}), dn: dt.getDate()});
     box.appendChild(c);
   });
   const dk = $("dbKey");
@@ -2419,7 +2423,7 @@ function renderProgress(){
     const hit = dayGoal(x.k)>0 && x.logged && !x.locked && x.cal>=dayGoal(x.k)*0.9;
     c.className = "bcol"+(isWorkDayAuto(x.k)?" work":"")+(isT?" today":"")+(x.future?" future":"")+(hit?" hit":"")+(x.locked?" locked":"");
     c.innerHTML = barColHTML({val: x.logged?Math.round(x.cal).toLocaleString():"–", pct: x.cal/max*100, goalPct: wkGoal>0 ? wkGoal/max*100 : 0,
-      style: isT ? "background:linear-gradient(var(--acc),var(--acc-deep));" : "", wd: dt.toLocaleDateString(undefined,{weekday:"short"}), dn: dt.getDate()});
+      style: isT && !hit ? "background:linear-gradient(var(--acc),var(--acc-deep));" : "", wd: dt.toLocaleDateString(undefined,{weekday:"short"}), dn: dt.getDate()});
     bb.appendChild(c);
   });
   const wk = $("bars7Key");
@@ -2460,9 +2464,9 @@ function renderProgress(){
   days.forEach(x=>{
     const tot = x.c+x.p+x.f, col = document.createElement("div"); col.className = "mscol";
     col.innerHTML = '<div class="msbar" style="height:'+Math.max(tot/maxG*100,3)+'%">'
-      +'<i style="height:'+(tot?x.f/tot*100:0)+'%;background:#fb6f84"></i>'
-      +'<i style="height:'+(tot?x.p/tot*100:0)+'%;background:#12cfae"></i>'
-      +'<i style="height:'+(tot?x.c/tot*100:0)+'%;background:#7e7ef2"></i></div>'; /* 2026.11.25-e: same carbs/protein/fat colours as the rest of the app */
+      +'<i style="height:'+(tot?x.f/tot*100:0)+'%;background:var(--fat)"></i>'
+      +'<i style="height:'+(tot?x.p/tot*100:0)+'%;background:var(--pro)"></i>'
+      +'<i style="height:'+(tot?x.c/tot*100:0)+'%;background:var(--carb)"></i></div>'; /* same carbs/protein/fat greys as the rest of the app (2026.12.02-s) */
     ms.appendChild(col);
     const lb = document.createElement("span"); lb.textContent = x.label; ml.appendChild(lb);
   });
@@ -3426,9 +3430,9 @@ function infoContent(k){
   if(k==="bloat") return {t:"Bloat", b: bloatSectionHTML()};
   if(k==="badges") return {t:"Food badges", b:
     `<div class="irow">The three dots under every food name say what the food is good for — a colored dot means yes, gray means no.</div>
-     <div class="irow"><b style="color:#22c55e">●</b> <b>Bulk</b> — energy-dense food that helps you hit your surplus (under 35% of its calories from protein).</div>
-     <div class="irow"><b style="color:#3b82f6">●</b> <b>Lean</b> — protein-forward (30%+ of calories from protein, under 35% from fat).</div>
-     <div class="irow"><b style="color:#f59e0b">●</b> <b>Fiber</b> — 3g+ fiber per serving, keeps digestion moving on a bulk.</div>`};
+     <div class="irow"><b style="color:#232329">●</b> <b>Bulk</b> — energy-dense food that helps you hit your surplus (under 35% of its calories from protein).</div>
+     <div class="irow"><b style="color:#6c6c76">●</b> <b>Lean</b> — protein-forward (30%+ of calories from protein, under 35% from fat).</div>
+     <div class="irow"><b style="color:#a9a9b3">●</b> <b>Fiber</b> — 3g+ fiber per serving, keeps digestion moving on a bulk.</div>`};
   if(k==="schedule") return {t:"Work schedule", b:
     `<div class="irow"><b>Settings › Work schedule</b> sets which weekdays are work days — tap a day to select it, flip the switch to mark it work or off. Meal times are learned <b>separately</b> for work days and days off, so your "usual lunch" follows the right schedule.</div>
      <div class="irow">Past meal times keep the schedule they were learned under. The Work day / Day off pill on the diary is a one-day override — it never changes the weekly schedule.</div>
@@ -3463,48 +3467,48 @@ function infoContent(k){
      <div class="irow"><b>Raises it today:</b> 8 oz per fiber-supplement dose or supplement flagged <b>"needs extra water"</b> (FDA psyllium label rule), about 5 oz per alcoholic drink (Eggleton 1942), and a high-protein or salty day (up to 32 oz) so your kidneys can clear the extra urea and salt. Creatine needs no extra water (ISSN 2017). Open the water card to see today's breakdown.</div>`};
   if(k==="streakinfo") return {t:"Streaks", b:
     `<div class="irow">Tap a circle to set the <b>last day</b> you vaped or drank — the count is full days since that date, figured from the real calendar.</div>
-     <div class="irow">The ring <b>fills toward 30 days clean</b> — its color blends smoothly through the phases as you build the streak: <b style="color:#ef4444">red</b> → <b style="color:#f97316">orange</b> → <b style="color:#eab308">yellow</b> → <b style="color:#3b82f6">blue</b> → <b style="color:#22c55e">green</b> (nicotine) or <b style="color:#14b8a6">teal</b> → <b style="color:#10b981">emerald</b> → <b style="color:#15803d">deep green</b> (alcohol).</div>
+     <div class="irow">The ring <b>fills toward 30 days clean</b> — its color blends smoothly through the phases as you build the streak: <b style="color:#c02c33">red</b> → <b style="color:#a5470f">orange</b> → <b style="color:#8a5d00">yellow</b> → <b style="color:#5a7d1a">yellow-green</b> → <b style="color:#0e7a4a">green</b> (nicotine) or <b style="color:#5a7d1a">yellow-green</b> → <b style="color:#0e7a4a">green</b> → <b style="color:#0a5c37">deep green</b> (alcohol).</div>
      <div class="irow">Slipped? Reset that streak below — the count just restarts.</div>
      <div class="slipline"><b>Nicotine</b><button class="slipbtn" data-slip="nicotine">Log a slip</button></div>
      <div class="slipline"><b>Alcohol</b><button class="slipbtn" data-slip="alcohol">Log a slip</button></div>`};
   if(k==="nicphase") return {t:"Nicotine phases", b:
-    `<div class="irow phrow"><span class="pdot" style="background:#ef4444"></span><span><b>The first 3 days · Peak withdrawal</b><span>Nicotine fully leaves your body (~72h). Cravings hit hardest around day 2–3 — the worst of it, and the shortest part (Cleveland Clinic; NCI).</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#f97316"></span><span><b>Days 4–14 · Easing off</b><span>Physical symptoms fade over 1–2 weeks. Cravings still come in waves, but each one passes in minutes whether you act on it or not.</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#eab308"></span><span><b>Days 15–30 · Rewiring</b><span>Most symptoms gone. Your brain is relearning routines — coffee, breaks, stress — without nicotine.</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#22c55e"></span><span><b>Day 31+ · New normal</b><span>Cravings rare and brief. Sleep looks like a never-smoker's again. Typical timeline — everyone differs.</span></span></div>`};
+    `<div class="irow phrow"><span class="pdot" style="background:#e8484d"></span><span><b>The first 3 days · Peak withdrawal</b><span>Nicotine fully leaves your body (~72h). Cravings hit hardest around day 2–3 — the worst of it, and the shortest part (Cleveland Clinic; NCI).</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#ed7d27"></span><span><b>Days 4–14 · Easing off</b><span>Physical symptoms fade over 1–2 weeks. Cravings still come in waves, but each one passes in minutes whether you act on it or not.</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#f2b200"></span><span><b>Days 15–30 · Rewiring</b><span>Most symptoms gone. Your brain is relearning routines — coffee, breaks, stress — without nicotine.</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#22b573"></span><span><b>Day 31+ · New normal</b><span>Cravings rare and brief. Sleep looks like a never-smoker's again. Typical timeline — everyone differs.</span></span></div>`};
   if(k==="alcphase") return {t:"Alcohol phases", b:
-    `<div class="irow phrow"><span class="pdot" style="background:#ef4444"></span><span><b>The first 2 days · Clearing out</b><span>Hangover fades as your body clears the alcohol and rehydrates. Rough, but it's short.</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#f97316"></span><span><b>Days 3–7 · Recalibrating</b><span>Sleep architecture resets — vivid dreams are normal (REM rebound). Digestion and hydration settle.</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#eab308"></span><span><b>Days 8–30 · Repairing</b><span>Sleep quality climbs, liver fat drops, skin clears, energy steadies. Mornings start feeling different.</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#22c55e"></span><span><b>Day 31+ · Thriving</b><span>Blood pressure eases down. Clear mornings become the baseline, not the exception. Typical timeline — everyone differs.</span></span></div>`};
+    `<div class="irow phrow"><span class="pdot" style="background:#e8484d"></span><span><b>The first 2 days · Clearing out</b><span>Hangover fades as your body clears the alcohol and rehydrates. Rough, but it's short.</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#ed7d27"></span><span><b>Days 3–7 · Recalibrating</b><span>Sleep architecture resets — vivid dreams are normal (REM rebound). Digestion and hydration settle.</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#f2b200"></span><span><b>Days 8–30 · Repairing</b><span>Sleep quality climbs, liver fat drops, skin clears, energy steadies. Mornings start feeling different.</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#22b573"></span><span><b>Day 31+ · Thriving</b><span>Blood pressure eases down. Clear mornings become the baseline, not the exception. Typical timeline — everyone differs.</span></span></div>`};
   if(k==="quitnic") return {t:"Nicotine phases", b:
-    `<div class="irow phrow"><span class="pdot" style="background:#ef4444"></span><span><b>First 24 hours · Onset</b><span>Blood nicotine halves in ~2 hours; heart rate and blood pressure begin settling. First urges within 1–2 hours.</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#f97316"></span><span><b>Days 2–3 · The Peak</b><span>Strongest cravings; nicotine fully clears by ~72h. Day 3 is widely the single hardest day.</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#eab308"></span><span><b>Days 4–7 · Wind-down</b><span>Cravings shorter and less frequent. Watch the day 7–8 overconfidence trap (“just one”).</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#3b82f6"></span><span><b>Weeks 2–4 · Easing</b><span>Physical symptoms mostly gone; circulation matches a nonsmoker by 2 weeks. Week 3 is the thought-trigger danger zone.</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#22c55e"></span><span><b>Days 30–90 · Consolidation</b><span>Rare, brief cue-triggered cravings. Dopamine function normalizes by ~3 months. Month-3 “blahs” can ambush.</span></span></div>
+    `<div class="irow phrow"><span class="pdot" style="background:#e8484d"></span><span><b>First 24 hours · Onset</b><span>Blood nicotine halves in ~2 hours; heart rate and blood pressure begin settling. First urges within 1–2 hours.</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#ed7d27"></span><span><b>Days 2–3 · The Peak</b><span>Strongest cravings; nicotine fully clears by ~72h. Day 3 is widely the single hardest day.</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#f2b200"></span><span><b>Days 4–7 · Wind-down</b><span>Cravings shorter and less frequent. Watch the day 7–8 overconfidence trap (“just one”).</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#8ab43c"></span><span><b>Weeks 2–4 · Easing</b><span>Physical symptoms mostly gone; circulation matches a nonsmoker by 2 weeks. Week 3 is the thought-trigger danger zone.</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#22b573"></span><span><b>Days 30–90 · Consolidation</b><span>Rare, brief cue-triggered cravings. Dopamine function normalizes by ~3 months. Month-3 “blahs” can ambush.</span></span></div>
      <div class="irow">Full detail per phase lives in <b>Quit tracker › Timeline</b>.</div>`};
   if(k==="quitlung") return {t:"Lung healing", b:
     `<div class="irow">Your lungs' progress toward fully healed — the small ring on your nicotine circle. 100% = 90 days: lung function substantially recovered, cilia restored.</div>
-     <div class="irow phrow"><span class="pdot" style="background:#fca5a5"></span><span><b>12 hours · 10%</b><span>Carbon monoxide back to normal.</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#f87171"></span><span><b>3 days · 20%</b><span>Cilia starting to regrow; breathing eases.</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#dc2626"></span><span><b>2 weeks · 40%</b><span>Lung function measurably improving.</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#b91c1c"></span><span><b>1 month · 60%</b><span>Healing well underway.</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#15803d"></span><span><b>6 weeks · 75%</b><span>Coughing and wheezing fading.</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#16a34a"></span><span><b>2 months · 88%</b><span>Almost there.</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#86efac"></span><span><b>90 days · 100%</b><span>Lung function substantially recovered, cilia restored. Typical timeline — everyone differs.</span></span></div>`};
+     <div class="irow phrow"><span class="pdot" style="background:#ea5d3e"></span><span><b>12 hours · 10%</b><span>Carbon monoxide back to normal.</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#ec722e"></span><span><b>3 days · 20%</b><span>Cilia starting to regrow; breathing eases.</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#f09d0f"></span><span><b>2 weeks · 40%</b><span>Lung function measurably improving.</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#c8b317"></span><span><b>1 month · 60%</b><span>Healing well underway.</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#8ab43a"></span><span><b>6 weeks · 75%</b><span>Coughing and wheezing fading.</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#54b457"></span><span><b>2 months · 88%</b><span>Almost there.</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#22b573"></span><span><b>90 days · 100%</b><span>Lung function substantially recovered, cilia restored. Typical timeline — everyone differs.</span></span></div>`};
   if(k==="quitliver") return {t:"Liver healing", b:
     `<div class="irow">Your liver's progress toward fully healed — the small ring on your alcohol circle. For a social drinker: 100% = 90 days.</div>
-     <div class="irow phrow"><span class="pdot" style="background:#fca5a5"></span><span><b>Day 1 · 10%</b><span>Liver inflammation dropping; body rehydrating.</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#f87171"></span><span><b>Day 7 · 25%</b><span>Sleep improving; mornings getting better.</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#dc2626"></span><span><b>Day 14 · 45%</b><span>Liver enzymes normalizing.</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#15803d"></span><span><b>Day 30 · 65%</b><span>Liver fat down; weight dropping.</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#16a34a"></span><span><b>Day 42 · 80%</b><span>Repair well underway.</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#86efac"></span><span><b>Day 90 · 100%</b><span>Liver substantially repaired. Typical timeline — everyone differs.</span></span></div>`};
+     <div class="irow phrow"><span class="pdot" style="background:#ea5d3e"></span><span><b>Day 1 · 10%</b><span>Liver inflammation dropping; body rehydrating.</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#ed7d26"></span><span><b>Day 7 · 25%</b><span>Sleep improving; mornings getting better.</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#f1a708"></span><span><b>Day 14 · 45%</b><span>Liver enzymes normalizing.</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#b4b323"></span><span><b>Day 30 · 65%</b><span>Liver fat down; weight dropping.</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#75b445"></span><span><b>Day 42 · 80%</b><span>Repair well underway.</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#22b573"></span><span><b>Day 90 · 100%</b><span>Liver substantially repaired. Typical timeline — everyone differs.</span></span></div>`};
   if(k==="quitalc") return {t:"Alcohol-free phases", b:
-    `<div class="irow phrow"><span class="pdot" style="background:#14b8a6"></span><span><b>Days 1–7 · Reset</b><span>Liver inflammation drops within 24h; body rehydrates. Sleep briefly unsettled, then better mornings.</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#10b981"></span><span><b>Days 8–30 · Visible repair</b><span>REM sleep normalizes; liver enzymes normalize ~2 weeks; sharper thinking ~18 days. One month off: weight −1.5%, insulin resistance −25.9% (Mehta 2018).</span></span></div>
-     <div class="irow phrow"><span class="pdot" style="background:#15803d"></span><span><b>Days 31–90 · Deep healing</b><span>Deeper sleep, steadier energy, dopamine systems recover, fatty liver keeps reversing.</span></span></div>
+    `<div class="irow phrow"><span class="pdot" style="background:#8ab43c"></span><span><b>Days 1–7 · Reset</b><span>Liver inflammation drops within 24h; body rehydrates. Sleep briefly unsettled, then better mornings.</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#22b573"></span><span><b>Days 8–30 · Visible repair</b><span>REM sleep normalizes; liver enzymes normalize ~2 weeks; sharper thinking ~18 days. One month off: weight −1.5%, insulin resistance −25.9% (Mehta 2018).</span></span></div>
+     <div class="irow phrow"><span class="pdot" style="background:#0e7a4a"></span><span><b>Days 31–90 · Deep healing</b><span>Deeper sleep, steadier energy, dopamine systems recover, fatty liver keeps reversing.</span></span></div>
      <div class="irow">Full detail per phase lives in <b>Quit tracker › Timeline</b>.</div>`};
   if(k==="nutrients") return {t:"Nutrient targets", b:
     `<div class="irow">Combined from everything logged today. Tap a nutrient to set your own daily target.</div>

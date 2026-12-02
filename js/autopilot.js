@@ -121,7 +121,7 @@ function paintAutoZone(){
   for(var cix = 0; cix < feed.length; cix++){ if(feed[cix].t.indexOf("Maintenance ") === 0){ curIx = cix; break; } }
   var maintVal = function(t){ var m = /→\s*([\d,]+)\s*kcal/.exec(t); return m ? parseInt(m[1].replace(/,/g, ""), 10) : null; };
   var fmtD = function(ds){ var p = String(ds || "").split("-"); if(p.length !== 3) return ds || ""; var mo = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]; return (mo[parseInt(p[1], 10) - 1] || "") + " " + parseInt(p[2], 10); };
-  var pill = ' <span style="display:inline-block;font-size:10px;font-weight:800;letter-spacing:.6px;color:#0b7a4b;background:#e2f4e9;border-radius:3px;padding:2px 8px;margin-left:2px;vertical-align:3px">CURRENT</span>';
+  var pill = ' <span style="display:inline-block;font-size:10px;font-weight:800;letter-spacing:.6px;color:var(--acc);background:var(--acc-soft);border-radius:3px;padding:2px 8px;margin-left:2px;vertical-align:3px">CURRENT</span>';
   if(feed.length){
     html += feed.map(function(f, ix){
       var v = maintVal(f.t);
@@ -135,7 +135,7 @@ function paintAutoZone(){
         var older = null;
         for(var k = ix + 1; k < feed.length; k++){ var ov = maintVal(feed[k].t); if(ov != null){ older = ov; break; } }
         var dHtml = "";
-        if(older != null && v !== older){ var dv = v - older; dHtml = ' <span style="font-size:11.5px;font-weight:700;color:' + (dv > 0 ? "#0b7a4b" : "#c0392b") + '">' + (dv > 0 ? "+" : "\u2212") + Math.abs(dv).toLocaleString() + '</span>'; }
+        if(older != null && v !== older){ var dv = v - older; dHtml = ' <span style="font-size:11.5px;font-weight:700;color:' + "var(--muted)" /* 2026.12.02-s: a new maintenance estimate is neither good nor bad */ + '">' + (dv > 0 ? "+" : "\u2212") + Math.abs(dv).toLocaleString() + '</span>'; }
         return '<div style="display:flex;align-items:baseline;gap:6px;font-size:13px;padding:6px 0;border-top:1px solid var(--line)"><b>' + v.toLocaleString() + '</b><span style="color:var(--muted)">kcal</span>' + dHtml + '<span style="margin-left:auto;color:var(--muted);font-size:12px">' + fmtD(f.d) + '</span></div>';
       }
       return '<div style="font-size:12.5px;color:var(--muted);padding:6px 0;border-top:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(f.t) + ' <span style="font-size:11.5px">\u00b7 ' + fmtD(f.d) + '</span></div>';
@@ -199,27 +199,27 @@ function autoPilot(){
    Start dates live under their own keys (fuel.quit.<nicotine|alcohol>.v1) —
    fuel.v1 is never touched here. */
 var QT_NIC = [
- {id:"onset",name:"Onset",range:"First 24 hours",color:"#ef4444",d1:0,
+ {id:"onset",name:"Onset",range:"First 24 hours",color:"#e8484d",d1:0,
   happening:"Blood nicotine halves within ~2 hours. Heart rate and blood pressure begin settling toward baseline, and the brain\u2019s nicotine receptors go quiet as withdrawal begins. A 2025 study found modern disposables deliver nicotine essentially like cigarettes \u2014 same dependence, not weaker.",
   expect:["First urges within 1\u20132 hours, building through the day \u2014 each lasts only minutes","Grazing all day with no break points makes the first 24\u201348h feel like a harder cliff","Restlessness","Appetite starts rising","Edgy, low mood, hard to focus, mild anxiety"],
   tips:["Pre-plan distractions for the 2-hour craving waves","Stay hydrated","Avoid pairing routines (coffee, alcohol) that cue use"],
   danger:null},
- {id:"peak",name:"The Peak",range:"Days 2\u20133",color:"#f97316",d1:2,
+ {id:"peak",name:"The Peak",range:"Days 2\u20133",color:"#ed7d27",d1:2,
   happening:"Nicotine fully clears by ~72 hours. Receptors are at their sharpest point of recalibration and dopamine production hits a low point.",
   expect:["Strongest, most frequent cravings \u2014 each still lasts minutes","Same withdrawal syndrome as cigarettes \u2014 same symptoms, same day 2\u20133 peak","Headaches as nicotine leaves the system","Poor sleep / insomnia","Fatigue and possible quitters\u2019 cough","Peak irritability, anxiety, restlessness, trouble concentrating","Constipation can begin"],
   tips:["Expect one genuinely hard day \u2014 treat everything after as downhill","Eat 5 small meals a day to separate hunger from cravings","Lots of water; limit caffeine near bedtime","Short walks; a long evening walk helps insomnia","Breathe through cravings; nap or go to bed early"],
   danger:"Day 3 is widely reported as the single hardest day."},
- {id:"winddown",name:"Wind-down",range:"Days 4\u20137",color:"#eab308",d1:6,
+ {id:"winddown",name:"Wind-down",range:"Days 4\u20137",color:"#f2b200",d1:6,
   happening:"Taste and smell nerve endings begin regenerating \u2014 breathing gets easier. Receptor density starts declining and sleep architecture normalizes.",
   expect:["Cravings still frequent but shorter and arriving less often","Headaches mostly resolving","Sleep starting to settle; fatigue common","Anxiety and restlessness persist but the constant background discomfort eases"],
   tips:["Keep routines; light exercise; consistent bedtime","Keep a ritual replacement (mints, water, walks) \u2014 losing the hand-to-mouth habit itself worsens withdrawal (VCU research)","Give yourself concentration breaks \u2014 brain fog is temporary","Celebrate the 1-week mark: reaching it predicts long-term success"],
   danger:"Overconfidence trap (~days 7\u20138): feeling \u201ccured\u201d and rationalizing \u201cjust one.\u201d Most relapses happen after physical withdrawal passes, not during it."},
- {id:"easing",name:"Easing",range:"Weeks 2\u20134",color:"#3b82f6",d1:29,
+ {id:"easing",name:"Easing",range:"Weeks 2\u20134",color:"#8ab43c",d1:29,
   happening:"Circulation (gums/teeth) matches a nonsmoker by 2 weeks and lung function is improving. Dopamine production climbs back; natural reward function stabilizes.",
   expect:["Cravings much less frequent \u2014 mostly cue-triggered, 2\u201310 minutes each","Most physical symptoms gone; insomnia eased","Appetite still elevated","Withdrawal irritability/anxiety largely gone by ~2 weeks \u2014 but thought-triggered cravings can feel like square one"],
   tips:["Map your top-3 triggers and pre-decide replacements (walk, water, 2-minute game)","Use H.A.L.T.: hungry, angry, lonely, tired","Keep a written reasons-to-quit list and revisit it","Redirect romanticized thoughts; lean on support"],
   danger:"Week 3 (\u201cicky three #2\u201d): motivation wears off and cravings return through thought triggers. Stress and social situations are classic cues."},
- {id:"consol",name:"Consolidation",range:"Days 30\u201390",color:"#22c55e",d1:90,
+ {id:"consol",name:"Consolidation",range:"Days 30\u201390",color:"#22b573",d1:90,
   happening:"Receptors keep normalizing. PET research shows dopamine-production deficits return to normal after ~3 months \u2014 matching never-smokers. Lung function measurably improved; heart-attack risk dropping.",
   expect:["Cravings rare and brief, tied to old cues \u2014 each one survived weakens the habit loop","Appetite settling","Cough and shortness of breath decreasing","Mood generally stable; occasional \u201cblahs\u201d"],
   tips:["Use the five Ds: delay, distract, drink water, deep breathing, discuss","Plan ahead for surprise cravings at month 3 rather than being ambushed","Positive self-talk: feelings are temporary","Celebrate milestones"],
@@ -233,17 +233,17 @@ var QT_NIC_MILES = [
  {d:90,label:"3 months \u2014 dopamine back to normal (Rademacher 2016)"}
 ];
 var QT_ALC = [
- {id:"reset",name:"Reset",range:"Days 1\u20137",color:"#14b8a6",d1:6,
+ {id:"reset",name:"Reset",range:"Days 1\u20137",color:"#8ab43c",d1:6,
   happening:"The liver starts reducing inflammation within 24 hours and clears the toxin backlog. The body rehydrates as alcohol\u2019s diuretic effect ends.",
   expect:["Sleep briefly unsettled, then improving \u2014 better mornings by week\u2019s end","Mild grumpiness for a day or two (habit interruption, not withdrawal)","Digestion improving within days","Reduced facial puffiness may begin"],
   tips:["Hydrate deliberately","Keep sleep routines","Plan social situations: alternate drinks, mocktails","The first-days\u2019 irritability is temporary"],
   danger:null},
- {id:"repair",name:"Visible repair",range:"Days 8\u201330",color:"#10b981",d1:29,
+ {id:"repair",name:"Visible repair",range:"Days 8\u201330",color:"#22b573",d1:29,
   happening:"REM sleep normalizes. Liver enzymes (ALT/AST) typically normalize around 2 weeks; liver fat drops up to ~20% by 1 month. In a controlled study of regular drinkers (Mehta et al. 2018, BMJ Open), one month off meant weight \u22121.5%, insulin resistance \u221225.9%, systolic BP \u22126.6%.",
   expect:["Sleep quality improves dramatically","Skin: less puffiness, more even tone, redness fading","Weight loss often begins as empty alcohol calories disappear","Sharper thinking (~18 days); mood evens out","Sugar cravings in weeks 2\u20133, then fade","Gut symptoms resolve within 4 weeks"],
   tips:["Have low-calorie snacks ready for the sugar cravings","Exercise to support mood and weight","Track weight and sleep to make the gains visible","Plan for weekend and social triggers"],
   danger:"Social occasions, weekends, celebrations (\u201cI\u2019ve earned one\u201d) and habit cues like after-work drinks are the classic trip points."},
- {id:"healing",name:"Deep healing",range:"Days 31\u201390",color:"#15803d",d1:90,
+ {id:"healing",name:"Deep healing",range:"Days 31\u201390",color:"#0e7a4a",d1:90,
   happening:"Sleep becomes deeper and more consistent. Dopamine systems blunted by regular drinking recover. Fatty liver keeps reversing, cardiovascular risk trends down, and immune response strengthens.",
   expect:["Steadier daytime energy, fewer afternoon slumps","Anxiety and low mood tied to drinking ease","Continued gradual weight loss; leaner appearance","Stronger hair and nails with better nutrient absorption","Any urges are social/habit cues \u2014 easier to ride out than week 1"],
   tips:["Rebuild social rituals that don\u2019t center on alcohol","Keep tracking to lock in the habit","Benefits compound \u2014 long-term research finds former drinkers\u2019 health comparable to lifetime abstainers"],

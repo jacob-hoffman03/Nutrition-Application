@@ -2466,14 +2466,15 @@ body{letter-spacing:-.005em;}
    Two full circles. Outer: calories to maintenance over the top, the calorie zone under the bottom.
    Inner: the surplus over the top, Fatigue, Bloat and Adherence under the bottom, names curved along
    each arc. The numbers sit big in the middle (sized to the dial, so they shrink on narrow phones). */
-.prog-main.dial{display:block; position:relative; width:min(100%, 320px); aspect-ratio:320 / 330; margin:4px auto 0; z-index:1; container-type:inline-size;}
+.prog-main.dial{display:block; position:relative; width:min(100%, 272px); aspect-ratio:320 / 330; margin:2px auto 0; z-index:1; container-type:inline-size;} /* 2026.12.02-s: smaller, so the intake card stays compact */
 .prog-main.dial .ring{position:absolute; left:16.875%; top:17.5758%; width:66.25% !important; height:auto !important; aspect-ratio:1;}
 .dialarcs{position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; z-index:2;}
 .dial .ring .center{gap:2px;}
-.dial .ring .center .ctitle{font-size:12.5px; font-size:3.9cqw; letter-spacing:.02em;}
-.dial .ring .center b{font-size:46px; font-size:14.4cqw; letter-spacing:-1px; line-height:1.05;}
-.dial .flagkc{font-size:15px !important; font-size:4.6cqw !important; margin-top:2px;}
-.dial .flagsur{font-size:13px !important; font-size:4cqw !important;}
+.dial .ring .center .ctitle{font-size:10.5px; font-size:3.9cqw; letter-spacing:.02em;}
+.dial .ring .center b{font-size:35px; font-size:12.9cqw; letter-spacing:-.8px; line-height:1.05;}
+.dial .flagkc{font-size:12px !important; font-size:4.4cqw !important; margin-top:1px;}
+.dial .flagsur{font-size:10.5px !important; font-size:3.9cqw !important;}
+.progcard .dial + .pinlink{margin-top:2px;}
 .dial .aiface{left:19%; top:19%; width:62%; height:62%; margin:0;}
 .darc{cursor:pointer; outline:none; -webkit-tap-highlight-color:transparent;}
 .darc .dtrack, .darc .dfill{fill:none; stroke-linecap:round; stroke-width:8;}
@@ -2484,12 +2485,129 @@ body{letter-spacing:-.005em;}
 .dzone .dmark{stroke:rgba(255,255,255,.9); stroke-width:2.5; stroke-linecap:round;}
 .darc .dhit{fill:none; stroke:transparent; stroke-width:28; pointer-events:stroke;}
 .dlbl{font-family:var(--font-ui); pointer-events:none;}
-.dlbl .dk{font-size:8px; font-weight:600; letter-spacing:.12em; fill:rgba(255,255,255,.72);}
-.dlbl .dv{font-size:12.5px; font-weight:700; fill:#fff; font-variant-numeric:tabular-nums;}
-.dzone .dlbl .dk{font-size:8.5px;}
-.dzone .dlbl .dv{font-size:12px;}
+.dlbl .dk{font-size:9.2px; font-weight:600; letter-spacing:.12em; fill:rgba(255,255,255,.72);} /* sizes are in dial units: the dial is drawn at ~85%, so these read as 8 and 12 px */
+.dlbl .dv{font-size:14px; font-weight:700; fill:#fff; font-variant-numeric:tabular-nums;}
+.dzone .dlbl .dk{font-size:9.6px;}
+.dzone .dlbl .dv{font-size:13.5px;}
 .dzone .dlbl .dz{fill:#fff; font-weight:700;}
 .darc:active .dtrack{stroke:rgba(255,255,255,.32);}
 .darc:focus-visible .dtrack{stroke:rgba(255,255,255,.45);}
 @media (prefers-reduced-motion:reduce){ .darc .dfill{transition:none;} }
 .dzone .dfill{stroke:url(#zoneGrad);}
+
+/* ============ ONE COLOR SYSTEM (2026.12.02-s) ============
+   Every bar, ring, line and coloured number that gives a verdict uses one scale: green good,
+   yellow medium, red bad (flipped where high is bad: fatigue, bloat, sodium). Fills are soft
+   gradients from a lighter shade into the colour; coloured text uses the darker "ink" of the same
+   colour so it reads on white. Progress with no verdict (water, medals, the road to your goal)
+   uses the theme colour; the calorie and surplus arcs stay white and grey. Macros run black →
+   light grey; meals run orange → pale yellow. js/core.js keeps the same values in CLR,
+   MAC_COLOR and MEAL_COLOR. */
+:root{
+  --good:#22b573; --good-2:#6fd6a0; --good-ink:#0e7a4a; --good-soft:#e5f6ec;
+  --mid:#f2b200;  --mid-2:#ffd766;  --mid-ink:#8a5d00;  --mid-soft:#fdf3d6;
+  --bad:#e8484d;  --bad-2:#ff8f86;  --bad-ink:#c02c33;  --bad-soft:#fdeaea;
+  --g-good:linear-gradient(90deg,var(--good-2),var(--good));
+  --g-mid:linear-gradient(90deg,var(--mid-2),var(--mid));
+  --g-bad:linear-gradient(90deg,var(--bad-2),var(--bad));
+  --carb:#232329; --pro:#5c5c66; --fat:#9797a1; --fib:#c4c4cc;
+  --g-carb:linear-gradient(90deg,#4c4c55,#232329); --g-pro:linear-gradient(90deg,#82828c,#5c5c66);
+  --g-fat:linear-gradient(90deg,#b6b6bf,#9797a1); --g-fib:linear-gradient(90deg,#dcdce2,#c4c4cc);
+  --m-breakfast:#ff8a3d; --m-lunch:#ffc94d; --m-dinner:#ffe6a1; --m-snacks:#ffa95c; --m-supplements:#ffd89c;
+  --m-workout:#f07424; --m-workout-soft:#fde6d4; --m-ink:#3a2508;
+  /* the older names follow the scale */
+  --green:var(--good); --orange:var(--mid); --red:var(--bad); --red-ink:var(--bad-ink);
+  --fit-good:var(--good); --fit-ok:var(--mid); --fit-low:var(--bad);
+}
+
+/* --- verdict numbers: squares, tiles, scores --- */
+.wosc.hi, .wostat b.hi, .wotile b.hi, .wosq > b.hi{color:var(--good-ink);}
+.wosc.mid, .wostat b.mid, .wotile b.mid, .wosq > b.mid{color:var(--mid-ink);}
+.wosc.lo, .wostat b.lo, .wotile b.lo, .wosq > b.lo{color:var(--bad-ink);}
+/* --- verdict bars: a lighter start blending into the colour --- */
+.wostat u.hi, .sqbar u, .wobar i, .wf-bar i{background:var(--g-good);}
+.wostat u.mid, .sqbar u.mid, .wobar i.mid, .wf-half .wf-bar i, .wf-pend .wf-bar i{background:var(--g-mid);}
+.wostat u.lo, .sqbar u.lo, .wobar i.lo, .wf-low .wf-bar i{background:var(--g-bad);}
+/* day charts: reached the target green, over a limit red, the rest a plain grey (today in the theme) */
+.bars7 .bcol.hit .bar, #dbBars.m-wtr .bcol.hit .bar{background:linear-gradient(var(--good-2),var(--good));}
+.bars7 .bcol.over .bar{background:linear-gradient(var(--bad-2),var(--bad));}
+.bkey-sw.hit{background:var(--good);} .bkey-sw.over{background:var(--bad);}
+.chal-day.hit .chal-dot{background:var(--good); border-color:var(--good);}
+/* BMI: yellow, green, yellow, red, blended at the edges (js paints the real boundaries) */
+.bmibar{background:linear-gradient(90deg,var(--mid) 0%,var(--mid) 16%,var(--good) 28%,var(--good) 50%,var(--mid) 60%,var(--mid) 74%,var(--bad) 86%,var(--bad) 100%);}
+
+/* --- workouts: fuel around a workout, muscles, the week --- */
+#wOutlook{--wf:var(--mid); --wfr:242,178,0;}
+#wOutlook.fuel-short{--wf:var(--bad); --wfr:232,72,77;}
+#wOutlook.fuel-ok{--wf:var(--good); --wfr:34,181,115;}
+.wf-z.wo{background:var(--g-good); box-shadow:0 1px 4px rgba(34,181,115,.35);}
+.wf-z.post{background:color-mix(in srgb, var(--wf, var(--good)) 20%, transparent);}
+.wf-dot{background:var(--good);}
+.wofuel.wof-due{background:var(--mid-soft); color:var(--mid-ink); --wfr:242,178,0;}
+.wo-warn{background:var(--mid-soft); color:var(--mid-ink);}
+.wf-due .wf-tip, .womsq b.wotime{color:var(--mid-ink);}
+.wf-short .wf-tip, .wf-mini.bad em, .wopen{color:var(--bad-ink);}
+.wf-ok .wf-tip, .wf-mini em, .wf .wf-tip.wf-tip-ok{color:var(--good-ink);}
+.womus span.ok, .womsq.ok{background:var(--good-soft);}
+.womus span.ok, .womus span.ok b, .womsq.ok b{color:var(--good-ink);}
+.womus span.sore, .womsq.sore{background:var(--mid-soft);}
+.womus span.sore, .womus span.sore b{color:var(--mid-ink);}
+.woweek span.on, .wopr{background:var(--good);}
+/* the workout's own colour is the deepest orange of the meal ramp */
+.worow .woth, .wohlt .woth{background:var(--m-workout-soft);}
+.wosrc{color:var(--muted); background:var(--fill-2);}
+@keyframes woNew{0%{background:rgba(240,116,36,.2); box-shadow:inset 3px 0 0 var(--m-workout);} 70%{background:rgba(240,116,36,.07); box-shadow:inset 3px 0 0 var(--m-workout);} 100%{background:transparent; box-shadow:inset 3px 0 0 rgba(240,116,36,0);}}
+/* gain or lose: coloured by whether it's the way your plan goes */
+.wout[data-tone="good"]{--wo:var(--good-ink);}
+.wout[data-tone="mid"]{--wo:var(--mid-ink);}
+.wout[data-tone="bad"]{--wo:var(--bad-ink);}
+
+/* --- coloured text and chips elsewhere --- */
+.nhead b i.met, .closerow .cstat.met, .sgn-pos, .pf-streak .sgn-pos, .wtcircle .sgn-pos, .pg-duo .xrow .sgn-pos, .hl-tline.t-up{color:var(--good-ink);}
+.closerow .cstat.close, .fixtag, .hl-tline.t-down, .hl-err svg{color:var(--mid-ink);}
+.nhead b i.lim, .srow.danger, .sgn-neg, .pf-streak .sgn-neg, .wtcircle .sgn-neg, .pg-duo .xrow .sgn-neg{color:var(--bad-ink);}
+.flagsur.on{color:var(--good-ink) !important;}
+.ana-chip.ok, .verfd{background:var(--good-soft); color:var(--good-ink);}
+.ana-chip.over{background:var(--mid-soft); color:var(--mid-ink);}
+.s-good .hl-chico, .pfh-status.s-good, .hl-fico.s-good, .hl-fsev.s-good, .hl-ok{background:var(--good-soft); color:var(--good-ink);}
+.s-watch .hl-chico, .pfh-status.s-watch, .hl-fico.s-watch, .hl-fsev.s-watch{background:var(--mid-soft); color:var(--mid-ink);}
+.s-doctor .hl-chico, .pfh-status.s-doctor, .hl-fico.s-doctor, .hl-fsev.s-doctor{background:var(--bad-soft); color:var(--bad-ink);}
+.s-info .hl-chico, .pfh-status.s-info, .hl-fico.s-info, .hl-fsev.s-info{background:var(--acc-soft); color:var(--acc);}
+.mcheck, .sp-ok{color:var(--good);}
+.qt-mdot.done, .qt-mdot2.done{background:var(--good); border-color:var(--good);}
+.slipbtn{border-color:#f3b4b6; background:var(--bad-soft); color:var(--bad-ink);}
+.qt-danger{background:var(--bad-soft); border-color:#f6c6c8; color:#7a1d22;}
+.trayico b{background:var(--bad);}
+.botdel{color:var(--bad);}
+/* quit tracker: the phases run red → yellow → green */
+.streakcircle.ph-red{background:var(--bad-soft); box-shadow:0 0 0 5px rgba(232,72,77,.08);}
+.streakcircle.ph-orange{background:#fff0e3; box-shadow:0 0 0 5px rgba(237,125,39,.09);}
+.streakcircle.ph-yellow{background:var(--mid-soft); box-shadow:0 0 0 5px rgba(242,178,0,.12);}
+.streakcircle.ph-green{background:var(--good-soft); box-shadow:0 0 0 5px rgba(34,181,115,.1);}
+.qt-start{background:var(--acc);}
+
+/* --- plain progress, no verdict: the theme --- */
+.wfill, .road-pfill, .mprogbar i{background:linear-gradient(90deg,rgba(var(--acc-rgb),.6),var(--acc));}
+.bodycard .road-pfill{background:#fff;}
+.wday .wdot.now{background:var(--acc);}
+input[type=range]{background:linear-gradient(90deg,rgba(var(--acc-rgb),.45),var(--acc));}
+input[type=range]::-webkit-slider-thumb{border-color:var(--acc);}
+input[type=range]::-moz-range-thumb{border-color:var(--acc);}
+
+/* --- macros: black → light grey --- */
+.m3.c::before{background:var(--carb);} .m3.p::before{background:var(--pro);} .m3.f::before{background:var(--fat);}
+.fb.b-bulk{background:#232329;} .fb.b-lean{background:#6c6c76;} .fb.b-fiber{background:#a9a9b3;}
+
+/* --- meals: each icon sits on its meal colour --- */
+.mico svg, .micoi svg{color:var(--m-ink);}
+.micoi{display:flex; width:32px; height:32px; border-radius:50%; align-items:center; justify-content:center;}
+.micon .micoi svg{width:18px; height:18px;}
+
+/* 2026.12.02-s: meal titles take a light warm tone of their meal colour (the dark ink read heavy);
+   the icon ink is a lighter brown to match. Readable on the white card. */
+.mrow .mname.mname-breakfast{color:#e0701f;}
+.mrow .mname.mname-lunch{color:#c9921a;}
+.mrow .mname.mname-dinner{color:#b8922e;}
+.mrow .mname.mname-snacks{color:#d9722e;}
+.mrow .mname.mname-supplements{color:#b8891f;}
+.mico svg, .micoi svg{color:#8a5a1f;}

@@ -11,18 +11,23 @@ const DEFAULT_BOTTLES = [{"id":"b0","name":"Glass","oz":8}];
 const DEFAULT_PROFILE = {name:"", img:"", theme:"#5b5bf0"};
 const MEAL_LABEL = {breakfast:"Breakfast", lunch:"Lunch", dinner:"Dinner", snacks:"Snacks", supplements:"Supplements"};
 const MEAL_ICON = {
-  breakfast:'<svg viewBox="0 0 24 24" fill="none" stroke="#ff9f43" stroke-width="2" stroke-linecap="round"><path d="M12 3v3M5.6 5.6l2.1 2.1M18.4 5.6l-2.1 2.1"/><path d="M7 15a5 5 0 0 1 10 0"/><path d="M3 15h18M6 18.5h12"/></svg>',
-  lunch:'<svg viewBox="0 0 24 24" fill="none" stroke="#ff9f43" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>',
-  dinner:'<svg viewBox="0 0 24 24" fill="none" stroke="#7e7ef2" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>',
-  snacks:'<svg viewBox="0 0 24 24" fill="none" stroke="#b07d4f" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="9.5" cy="10" r="1" fill="#b07d4f" stroke="none"/><circle cx="14.5" cy="9" r="1" fill="#b07d4f" stroke="none"/><circle cx="11" cy="14.5" r="1" fill="#b07d4f" stroke="none"/><circle cx="15" cy="14" r="1" fill="#b07d4f" stroke="none"/></svg>',
-  supplements:'<svg viewBox="0 0 24 24" fill="none" style="stroke:var(--acc)" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="9" width="17" height="7" rx="3.5" transform="rotate(-35 12 12.5)"/><line x1="10.2" y1="7.4" x2="13.8" y2="17.6"/></svg>'
+  breakfast:'<svg viewBox="0 0 24 24" fill="none" stroke="#8a5a1f" stroke-width="2" stroke-linecap="round"><path d="M12 3v3M5.6 5.6l2.1 2.1M18.4 5.6l-2.1 2.1"/><path d="M7 15a5 5 0 0 1 10 0"/><path d="M3 15h18M6 18.5h12"/></svg>',
+  lunch:'<svg viewBox="0 0 24 24" fill="none" stroke="#8a5a1f" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>',
+  dinner:'<svg viewBox="0 0 24 24" fill="none" stroke="#8a5a1f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>',
+  snacks:'<svg viewBox="0 0 24 24" fill="none" stroke="#8a5a1f" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="9.5" cy="10" r="1" fill="#8a5a1f" stroke="none"/><circle cx="14.5" cy="9" r="1" fill="#8a5a1f" stroke="none"/><circle cx="11" cy="14.5" r="1" fill="#8a5a1f" stroke="none"/><circle cx="15" cy="14" r="1" fill="#8a5a1f" stroke="none"/></svg>',
+  supplements:'<svg viewBox="0 0 24 24" fill="none" stroke="#8a5a1f" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="9" width="17" height="7" rx="3.5" transform="rotate(-35 12 12.5)"/><line x1="10.2" y1="7.4" x2="13.8" y2="17.6"/></svg>'
 };
-const MEAL_TINT = {breakfast:"#fff3e2", lunch:"#fff3e2", dinner:"#eeeef1", snacks:"#f3e9dc", supplements:"#eeeef1"};
+/* 2026.12.02-s: meals run orange → pale yellow (breakfast orange, lunch light yellow, dinner white-yellow;
+   snacks and supplements sit between, the workout is the deepest orange). The icons are drawn in one dark
+   warm ink so they read on every tile. --m-* in styles.css match. */
+const MEAL_COLOR = {breakfast:"#ff8a3d", lunch:"#ffc94d", dinner:"#ffe6a1", snacks:"#ffa95c", supplements:"#ffd89c", workout:"#f07424"};
+const MEAL_INK = "#3a2508";
+const MEAL_TINT = MEAL_COLOR;
+/* a supplement food's thumbnail keeps the theme colour, like every other food thumbnail */
+const SUPP_ICON = '<svg viewBox="0 0 24 24" fill="none" style="stroke:var(--acc)" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="9" width="17" height="7" rx="3.5" transform="rotate(-35 12 12.5)"/><line x1="10.2" y1="7.4" x2="13.8" y2="17.6"/></svg>';
 const FOOD_ICON = '<svg viewBox="0 0 24 24" fill="none" style="stroke:var(--acc)" stroke-width="2" stroke-linecap="round"><path d="M4 16.5h16"/><path d="M6.5 16.5a5.5 5.5 0 0 1 11 0"/><path d="M12 8.5v2"/><circle cx="12" cy="7" r="1.1" style="fill:var(--acc)" stroke="none"/></svg>';
-/* 2026.11.30-h: one distinct hue per meal (validated: normal-vision and colour-blind separation between
-   neighbours; always shown with a text label). The old four oranges were hard to tell apart. */
-const MEAL_SEG = {breakfast:"#eda100", lunch:"#1baf7a", dinner:"#2a78d6", snacks:"#eb6834", supplements:"#6250d6"};
-const STAR_ON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="#e8a013"><path d="M12 2.6l2.9 5.9 6.5 1-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-1z"/></svg>';
+const MEAL_SEG = {breakfast:MEAL_COLOR.breakfast, lunch:MEAL_COLOR.lunch, dinner:MEAL_COLOR.dinner, snacks:MEAL_COLOR.snacks, supplements:MEAL_COLOR.supplements}; /* Nutrition Analysis: calories by meal (the workout is not a meal) */
+const STAR_ON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="#f2b200"><path d="M12 2.6l2.9 5.9 6.5 1-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-1z"/></svg>';
 const STAR_OFF = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#aeb9c4" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2.6l2.9 5.9 6.5 1-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-1z"/></svg>';
 const ICONS = {
   warn:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 2.8 19.5h18.4L12 3.5z"/><line x1="12" y1="9.5" x2="12" y2="13.8"/><circle cx="12" cy="16.8" r="1.1" fill="currentColor" stroke="none"/></svg>',
@@ -185,7 +190,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.02-r";
+const APP_VERSION = "2026.12.02-t";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -476,6 +481,20 @@ function applyTheme(hex){
   const m = document.querySelector('meta[name="theme-color"]');
   if(m) m.setAttribute("content", hex);
 }
+/* ============ ONE COLOR SYSTEM (2026.12.02-s) ============
+   Every bar, ring, line and coloured number that gives a verdict uses one scale: green good,
+   yellow medium, red bad, blended smoothly in between (flipped where high is bad: fatigue,
+   bloat, sodium). Progress with no verdict uses your theme colour; the calorie and surplus
+   arcs stay white and grey. Macros run black → light grey; meals orange → pale yellow (MEAL_COLOR, top of file).
+   The same values live in styles.css as --good/--mid/--bad (keep them in step). */
+const CLR = {good:"#22b573", mid:"#f2b200", bad:"#e8484d", goodInk:"#0e7a4a", midInk:"#8a5d00", badInk:"#c02c33", none:"#d7d7de"};
+function mixHex(a, b, t){ return scLerpColor([a, b], t); }
+/* 0 = bad (red) · .5 = medium (yellow) · 1 = good (green), smooth in between; ink = the text shade */
+function statusColor(frac, ink){
+  return scLerpColor(ink ? [CLR.badInk, CLR.midInk, CLR.goodInk] : [CLR.bad, CLR.mid, CLR.good], +frac||0);
+}
+/* a bar's fill: the status colour, lighter at its start */
+function statusFill(frac, dir){ const c = statusColor(frac); return "linear-gradient("+(dir||"90deg")+","+mixHex(c, "#ffffff", .38)+","+c+")"; }
 const THEME_PRESETS = ["#5b5bf0","#6f63f6","#2f8bff","#12cfae","#fb6f84","#ff9f43"];
 function renderThemePicker(){
   const row = document.getElementById("themeRow");
@@ -1221,19 +1240,19 @@ function statusInfo(){
   const pAte = Math.round(t.p||0), pGoal = g.protein||0, lowP = pGoal>0 && pAte < pGoal*0.8;
   let cls,title,det,grad;
   if(mCal<=0){ /* blank slate: no maintenance yet — never claim "on track" on an empty diary */
-    cls="unset"; title="Set your goals"; grad="linear-gradient(90deg,#8a8aa3,#b9b9d6)";
+    cls="unset"; title="Set your goals"; grad="linear-gradient(90deg,#9a9aa6,#c8c8d0)";
     det = "Add your profile in Goals to get a maintenance target — then this bar tracks your zone.";
   }else if(eCal < mCal){
-    cls="deficit"; title="Calorie deficit"; grad="linear-gradient(90deg,#ff3b30,#ff8a5c)";
+    cls="deficit"; title="Calorie deficit"; grad="linear-gradient(90deg,"+CLR.bad+","+mixHex(CLR.bad, CLR.mid, .45)+")"; /* 2026.12.02-s: red, blending toward yellow */
     const tier = defc>=500 ? "deep enough to stall muscle gain" : defc>=250 ? "big enough to slow gains if it keeps up" : "small gap — closable with a snack";
     det = defc.toLocaleString()+" cal under maintenance ("+dpct+"%) — "+tier;
     if(lowP) det += ". Protein only "+pAte+"g of "+pGoal+"g — low protein makes a deficit cost more muscle";
   }else if(eCal < tCal){
-    cls="surplus"; title="Past maintenance"; grad="linear-gradient(90deg,#ff9f43,#ffd23d)";
+    cls="surplus"; title="Past maintenance"; grad="linear-gradient(90deg,"+mixHex(CLR.bad, CLR.mid, .6)+","+CLR.mid+")"; /* medium: orange into yellow */
     det = Math.round(tCal-eCal).toLocaleString()+" cal to your daily target";
     if(lowP) det += " · protein "+pAte+"g of "+pGoal+"g";
   }else{
-    cls="ontrack"; title="On track"; grad="linear-gradient(90deg,#1faa5c,#66e39a)";
+    cls="ontrack"; title="On track"; grad="linear-gradient(90deg,"+mixHex(CLR.mid, CLR.good, .55)+","+CLR.good+")"; /* good: yellow-green into green */
     det = "+"+Math.round(eCal-mCal).toLocaleString()+" over maintenance — gaining zone";
   }
   return {cls,title,det,grad,eCal,mCal,tCal};
@@ -1245,11 +1264,11 @@ function renderZoneSheet(){
   const st = statusInfo();
   $("zoneBody").innerHTML =
     `<div class="zonenow"><b>${st.title}</b><p>${st.det}</p></div>` +
-    zrow("#ff5c5c", ICONS.warn, "Deficit", "under "+Math.round(m).toLocaleString()+" cal",
+    zrow(CLR.bad, ICONS.warn, "Deficit", "under "+Math.round(m).toLocaleString()+" cal",
       "Below maintenance. Research: a sustained deficit around 500 cal/day can prevent lean mass gains, and undereating brings fatigue, worse sleep and stalled lifts.") +
-    zrow("#ff9f43", ICONS.up, "Building", Math.round(m).toLocaleString()+" – "+Math.round(tc).toLocaleString()+" cal",
+    zrow(CLR.mid, ICONS.up, "Building", Math.round(m).toLocaleString()+" – "+Math.round(tc).toLocaleString()+" cal",
       "Past maintenance. You're in surplus territory — close the gap to hit your full gaining target.") +
-    zrow("#2fbf71", ICONS.check, "On track", Math.round(tc).toLocaleString()+"+ cal",
+    zrow(CLR.good, ICONS.check, "On track", Math.round(tc).toLocaleString()+"+ cal",
       "Daily target hit: maintenance covered plus your full surplus, for growth.") +
     `<div class="zonefoot">Zones come from your goals: ${Math.round(m).toLocaleString()} maintenance + ${Math.round(g.surplus>0?g.surplus:0).toLocaleString()} surplus. The bar fills with the color of your current zone; the tick marks maintenance.<br><br>General nutrition research, not medical advice.</div>`;
 }
@@ -1537,7 +1556,13 @@ function paintOutlook(){
   /* lb in, your unit out, with a sign; today's number gets 2 decimals (0.05 lb is real at noon) */
   const W = (lb, dp) => { const v = Math.abs(unit==="kg" ? lb*KG_PER_LB : lb); return (lb>=0 ? "+" : "−") + v.toFixed(dp==null ? 1 : dp) + " " + unit; };
   const K = v => (v>=0 ? "+" : "−") + Math.abs(Math.round(v)).toLocaleString();
-  const set = (dir, head, val, html)=>{ box.dataset.dir = dir; ic.innerHTML = WO_ICON[dir] || WO_ICON.none; hd.textContent = head; vl.textContent = val; body.innerHTML = html; };
+  /* 2026.12.02-s: the colour is the verdict against your plan, on the shared scale: moving the way
+     your plan does is green, holding steady when you plan to move (or drifting when you plan to hold)
+     is yellow, moving the wrong way is red */
+  const planDir = o.plan>0 ? "gain" : o.plan<0 ? "lose" : "even";
+  const set = (dir, head, val, html)=>{ box.dataset.dir = dir;
+    box.dataset.tone = dir==="none" ? "" : dir===planDir ? "good" : (dir==="even" || planDir==="even") ? "mid" : "bad";
+    ic.innerHTML = WO_ICON[dir] || WO_ICON.none; hd.textContent = head; vl.textContent = val; body.innerHTML = html; };
   if(o.need==="maint"){
     set("none", "Gain or lose", "Set up", '<div class="wo-sub">Set your maintenance calories on the Goals page and this shows what today’s food does to your weight.</div>');
     return;
@@ -1622,7 +1647,7 @@ function renderDiary(){
     const items = d.meals[m]||[];
     const mc = items.reduce((a,e)=>a+(+e.cal||0),0); /* 2026.10.21-e (audit): NaN guard, matches totals() */
     const mp = items.reduce((a,e)=>a+(e.p||0),0); /* per-meal protein subtotal (2026.09.24-u) */
-    let html = `<div class="mrow${mi===grp.length-1 && !items.length ? "" : " noborder"}"><span class="mico" style="background:${MEAL_TINT[m]}">${MEAL_ICON[m]}</span><span class="mname">${MEAL_LABEL[m]}</span><span class="mkcal">${Math.round(mc)} kcal${mp>0.5 ? " · "+Math.round(mp)+"g P" : ""}</span><button class="mcopy" data-copy="${m}" aria-label="Copy ${MEAL_LABEL[m]} from another day">⧉</button><button class="madd" data-add="${m}" aria-label="Add to ${MEAL_LABEL[m]}">+</button></div>`;
+    let html = `<div class="mrow${mi===grp.length-1 && !items.length ? "" : " noborder"}"><span class="mico" style="background:${MEAL_TINT[m]}">${MEAL_ICON[m]}</span><span class="mname mname-${m}">${MEAL_LABEL[m]}</span><span class="mkcal">${Math.round(mc)} kcal${mp>0.5 ? " · "+Math.round(mp)+"g P" : ""}</span><button class="mcopy" data-copy="${m}" aria-label="Copy ${MEAL_LABEL[m]} from another day">⧉</button><button class="madd" data-add="${m}" aria-label="Add to ${MEAL_LABEL[m]}">+</button></div>`;
     if(m==="supplements" && typeof suppDueHtml==="function") html += suppDueHtml(viewDate()); /* 2026.12.01-l */
     html += items.length ? items.map(e=>{ const im = entryImg(e);
       const eqty = (e.qty==null||isNaN(e.qty)) ? 1 : e.qty; /* 2026.10.09-f: old/seed entries may lack qty/s */
@@ -1787,7 +1812,8 @@ function streakPhase(key, days, started){
   if(days<=lim[2]) return "yellow";
   return "green";
 }
-const PHASE_COLOR = {red:"#ef4444", orange:"#f97316", yellow:"#ca8a04", green:"#16a34a"};
+const PHASE_COLOR = {red:"#e8484d", orange:"#ed7d27", yellow:"#f2b200", green:"#22b573"}; /* 2026.12.02-s: the shared scale (CLR is declared above) */
+const PHASE_INK = {red:"#c02c33", orange:"#a5470f", yellow:"#8a5d00", green:"#0e7a4a"};
 const PHASE_NAME = {
   nicotine:{red:"Peak withdrawal", orange:"Easing off", yellow:"Rewiring", green:"New normal"},
   alcohol:{red:"Clearing out", orange:"Recalibrating", yellow:"Repairing", green:"Thriving"}
@@ -1816,8 +1842,8 @@ function scPaintRing(key, days, started){
   /* phase colors mirror the quit tracker's QT_NIC/QT_ALC arrays (declared in a later
      script block, so literals here keep first paint correct) */
   const stops = key==="nicotine"
-    ? ["#ef4444","#f97316","#eab308","#3b82f6","#22c55e"]
-    : ["#14b8a6","#10b981","#15803d"];
+    ? [CLR.bad, mixHex(CLR.bad, CLR.mid, .5), CLR.mid, mixHex(CLR.mid, CLR.good, .5), CLR.good] /* red → yellow → green */
+    : [mixHex(CLR.mid, CLR.good, .55), CLR.good, CLR.goodInk];
   ring.style.strokeDasharray = SC_CIRC.toFixed(2);
   ring.style.strokeDashoffset = (SC_CIRC*(1-frac)).toFixed(2);
   ring.style.stroke = started ? scLerpColor(stops, frac) : "#d7d7de";
@@ -1826,7 +1852,7 @@ function scPaintRing(key, days, started){
    Lungs: 100% = 90 days (lung function substantially recovered, cilia restored). Liver: 100% = 90 days (social drinker). */
 const OH_LUNGS=[[12,10],[72,20],[336,40],[720,60],[1008,75],[1440,88],[2160,100]]; /* [hours,pct] */
 const OH_LIVER=[[1,10],[7,25],[14,45],[30,65],[42,80],[90,100]]; /* [days,pct] */
-const OH_STOPS=["#fca5a5","#dc2626","#15803d","#86efac"]; /* light red -> dark red -> dark green -> light green */
+const OH_STOPS=["#e8484d","#f2b200","#22b573"]; /* 2026.12.02-s: healing % on the shared scale, red → yellow → green */
 const OH_R=15.5, OH_CIRC=2*Math.PI*OH_R;
 function ohProgress(miles,x){
   if(!(x>0)) return 0;
@@ -1881,7 +1907,7 @@ function renderStreaks(){
     ohPaint(key);
     const pl=$(c[4]);
     if(!started){ pl.textContent=""; }
-    else { pl.textContent=PHASE_NAME[key][ph]; pl.style.color=PHASE_COLOR[ph]; }
+    else { pl.textContent=PHASE_NAME[key][ph]; pl.style.color=PHASE_INK[ph]; } /* text takes the darker shade, readable on white */
   });
 }
 /* ---- date picker sheet ---- */
@@ -2601,6 +2627,12 @@ function adhSectionHTML(){
   return h;
 }
 const fatTone = lv => lv<=2 ? "hi" : lv===3 ? "mid" : "lo";
+/* a 0–100 "goodness" value → 0..1 on the colour scale, so a smooth colour never crosses its square's
+   band: under lo stays red to orange, lo–hi yellow, hi and up green (uiTone uses 50 and 75) */
+function toneFrac(v, lo, hi){
+  v = Math.max(0, Math.min(100, +v||0));
+  return v>=hi ? .8 + .2*(v-hi)/Math.max(1, 100-hi) : v>=lo ? .42 + .33*(v-lo)/Math.max(1, hi-lo) : .35*v/Math.max(1, lo);
+}
 const bloatTone = s => s==null ? "" : s<=25 ? "hi" : s<=50 ? "mid" : "lo";
 function fatigueSectionHTML(ds){
   ds = ds || viewDate();
@@ -2654,9 +2686,11 @@ function paintWheel(arcId, numId, frac, color, label){
 }
 function paintScoreWheel(){
   const ds = viewDate(), a = adherenceStats(), t = tiredLevel(ds), b = bloatScore(ds); /* the arcs follow the day you're viewing (2026.12.02-h) */
-  paintWheel("adhArcH","adhNumH", a.pct===null ? null : Math.min(a.pct,100)/100, "#ffffff", a.pct===null ? "–" : a.pct+"%");
-  paintWheel("tiredArcH","tiredNumH", t.level/5, t.level<=2?"#2fe3b6":t.level===3?"#ffffff":t.level===4?"#ffd23d":"#ff8a9d", t.level+"/5");
-  paintWheel("bloatArcH","bloatNumH", b.score===null ? null : b.score/100, "#ffffff", b.score===null ? "–" : b.score+"%");
+  /* 2026.12.02-s: each arc takes the shared scale (green good → yellow → red bad), blended to the
+     exact value and lined up with the Day scores squares; fatigue and bloat are good when low */
+  paintWheel("adhArcH","adhNumH", a.pct===null ? null : Math.min(a.pct,100)/100, statusColor(toneFrac(a.pct, 50, 75)), a.pct===null ? "–" : a.pct+"%");
+  paintWheel("tiredArcH","tiredNumH", t.level/5, statusColor(toneFrac(100 - (t.level-1)*25, 50, 75)), t.level+"/5");
+  paintWheel("bloatArcH","bloatNumH", b.score===null ? null : b.score/100, statusColor(toneFrac(100 - (b.score||0), 50, 75)), b.score===null ? "–" : b.score+"%");
 }
 /* the outer circle's bottom half: the calorie zone, filled to what you've eaten of your goal,
    with a tick at maintenance. Same arc as the path in index.html: r 139 around (160, 164), 176° → 4°. */
@@ -2810,13 +2844,12 @@ let ncatCollapsed = {};
 try{ ncatCollapsed = JSON.parse(localStorage.getItem("fuel_ncat_collapsed")||"{}")||{}; }catch(e){ ncatCollapsed = {}; }
 function saveNcatCollapsed(){ try{ localStorage.setItem("fuel_ncat_collapsed", JSON.stringify(ncatCollapsed)); }catch(e){} }
 /* Nutrient bar color: gray when just starting → dark blue midway → pastel green at target */
-function nbarColor(p){
-  p = Math.max(0, Math.min(100, p==null?0:p))/100;
-  const GRAY=[154,161,171], BLUE=[29,78,216], GREEN=[126,212,150];
-  let a,b,t;
-  if(p<=0.5){ a=GRAY; b=BLUE; t=p/0.5; } else { a=BLUE; b=GREEN; t=(p-0.5)/0.5; }
-  const c = a.map((v,i)=>Math.round(v+(b[i]-v)*t));
-  return "rgb("+c[0]+","+c[1]+","+c[2]+")";
+/* 2026.12.02-s: nutrient bars on the shared scale. A target: 90%+ green, 50–89% yellow, less red.
+   A limit (sodium, sugar, saturated fat): well under green, 80–99% yellow, at or over red. */
+function nbarColor(p, limit){
+  p = Math.max(0, p==null?0:p);
+  if(limit) return statusFill(p>=100 ? .04 : p>=80 ? .42 + .33*(100-p)/20 : .8 + .2*(80-p)/80);
+  return statusFill(toneFrac(Math.min(p,100), 50, 90));
 }
 function nutrRowHtml(r){
   const vs = r1(r.val);
@@ -2824,7 +2857,7 @@ function nutrRowHtml(r){
   const right = r.target!=null
     ? `<b><i class="${r.pct>=100&&!r.limit?"met":""}${overLim?" lim":""}">${vs}</i> / ${r1(r.target)}</b>`
     : `<b>${vs}</b>`;
-  const bar = r.pct!=null ? `<div class="nbar"><i style="width:${Math.min(r.pct,100)}%;background:${overLim?"#ff5c5c":nbarColor(r.pct)}"></i></div>` : "";
+  const bar = r.pct!=null ? `<div class="nbar"><i style="width:${Math.min(r.pct,100)}%;background:${nbarColor(r.pct, r.limit)}"></i></div>` : "";
   return `<div class="nrow" data-n="${esc(r.disp)}"><div class="nhead"><span>${esc(r.disp)} (${r.unit})${r.custom?' <span class="diy">MY TARGET</span>':""}</span>${right}</div>${bar}</div>`;
 }
 function nutrMet(r){ return r.pct!=null && (r.limit ? r.pct<100 : r.pct>=100); }
@@ -3040,7 +3073,7 @@ document.getElementById("nutrResetAll").onclick = ()=>{
    2. Macros: a progress ring per macro (grams vs target), then where today's calories
       came from (protein / carbs / fat) against the split your goal is built on, and fiber.
    3. Biggest contributors: the foods that brought the most calories today. */
-const MAC_COLOR = {p:"#12cfae", c:"#7e7ef2", f:"#fb6f84", fi:"#a78bfa"};
+const MAC_COLOR = {c:"#232329", p:"#5c5c66", f:"#9797a1", fi:"#c4c4cc"}; /* 2026.12.02-s: black → light grey, like --carb/--pro/--fat/--fib */
 function anaRing(v, tgt, color, label, past){
   const R = 22, C = 2*Math.PI*R, pct = tgt>0 ? v/tgt : 0, fr = Math.min(1, pct);
   return '<div class="ana-mac"><div class="ana-ring"><svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="'+R+'" fill="none" stroke="var(--fill-2)" stroke-width="6"/>'+
