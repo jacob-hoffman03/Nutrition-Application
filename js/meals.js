@@ -343,11 +343,11 @@ function mbRoundServ(f, v){
 const DP_ALTS = 4;
 /* nudge one plate's portions to land near kcal: the food that suits the goal best grows,
    the one that suits it least shrinks; vegetables and sauces stay as they are */
-function mbFitPlate(items, kcal, mode){
+function mbFitPlate(items, kcal, mode, slot){
   if(!(kcal>0)) return;
   const kc = ()=>items.reduce((a,it)=>a+it.f.cal*it.serv,0);
   const adj = items.filter(it=>it.role!=="veg" && it.role!=="sauce");
-  const st = it=>mbStep(it.f, it.serv), hi = it=>it.u*3, lo = it=>Math.max(it.u*0.5, Math.min(it.u, 1), st(it)===1 ? 1 : 0.25);
+  const st = it=>mbStep(it.f, it.serv), hi = it=>it.u*(slot==="snacks" ? 2 : 3), lo = it=>Math.max(it.u*0.5, Math.min(it.u, 1), st(it)===1 ? 1 : 0.25);
   for(let n=0; n<40 && kc()<kcal*0.93; n++){
     const c = sortByGoal(adj.filter(it=>it.serv+st(it)<=hi(it)+1e-9).map(it=>it.f), mode)[0]; if(!c) break;
     const it = adj.find(x=>x.f===c); it.serv = round2(it.serv + st(it));
@@ -421,8 +421,25 @@ function dayPlan(ds){
     const items = [];
     const add = (f, role)=>{ if(f && !items.some(x=>x.f.n===f.n)){ const u = usualOf(f, M); items.push({f, role, u, serv:u}); used.add(f.n); } };
     if(M==="snacks"){
-      const sn = pool.filter(f=>["protein","carb","side","drink","fat","veg"].indexOf(roleOf(f))>=0);
-      add(pickBest(sn.filter(mainOk), M, used), "snack");
+      /* 2026.12.02-e: a snack is a small pairing you'd actually eat: yogurt + banana,
+         apple + peanut butter, eggs + toast. One food sized up to fill the calories gave
+         "2½ containers of yogurt" or "3 tbsp of peanut butter" on its own. The main is the
+         best snack food for your goal; the partner comes from the other side (protein
+         with a carb or fruit, a carb or fruit with protein or fat), preferring a pairing
+         you already eat together, and only when there's room for it. */
+      const sn = pool.filter(f=>["protein","carb","side","drink","fat","veg"].indexOf(roleOf(f))>=0 && +f.cal<=450);
+      const main = pickBest(sn.filter(mainOk), M, used);
+      add(main, "snack");
+      if(main && main.cal*usualOf(main, M) < Km*0.75){
+        const mr = roleOf(main);
+        const want = mr==="protein" ? ["carb","veg","side"] : mr==="fat" ? ["carb","veg"] : ["protein","fat","side","drink"];
+        const partners = sn.filter(f=>f.n!==main.n && want.indexOf(roleOf(f))>=0 && f.cal*usualOf(f, M) <= Km*0.6);
+        if(partners.length){
+          const co = f=>{ try { return mbCo(st, main.n, f.n); } catch(e){ return 0; } };
+          const habit = partners.filter(f=>co(f)>=2).sort((a,b)=>co(b)-co(a))[0];
+          add(habit || pickBest(partners, M, used), "side");
+        }
+      }
     } else {
       const main = pickBest(byRole("protein").concat(byRole("meal")).filter(mainOk), M, used);
       add(main, main ? roleOf(main) : null);
@@ -434,7 +451,8 @@ function dayPlan(ds){
     }
     if(!items.length) return null;
     /* portions: protein to the meal's protein share, carbs/fats/snacks fill the calories */
-    const lo = it=>Math.max(it.u*0.5, Math.min(it.u, 1)), hi = it=>it.u*3; /* never under one serving unless you usually have less */
+    const lo = it=>Math.max(it.u*0.5, Math.min(it.u, 1));
+    const hi = it=>it.u*(M==="snacks" ? 2 : 3); /* never under one serving unless you usually have less; a snack stays snack-sized */
     const clampServ = (it, v)=>mbRoundServ(it.f, Math.max(lo(it), Math.min(hi(it), v)));
     const pr = items.find(it=>it.role==="protein");
     if(pr && Pm>0 && pr.f.p>0){
@@ -461,7 +479,8 @@ function dayPlan(ds){
   const all = [].concat.apply([], meals.map(m=>m.items));
   const sum = k=>all.reduce((a,it)=>a+(k==="kcal" ? it.f.cal : (it.f[k]||0))*it.serv,0);
   const stepOf = it=>mbStep(it.f, it.serv);
-  const hiOf = it=>it.u*3, loOf = it=>Math.max(it.u*0.5, Math.min(it.u, 1), stepOf(it)===1 ? 1 : 0.25);
+  const snackIt = new Set([].concat.apply([], meals.filter(m=>m.slot==="snacks").map(m=>m.items)));
+  const hiOf = it=>it.u*(snackIt.has(it) || it.role==="snack" ? 2 : 3), loOf = it=>Math.max(it.u*0.5, Math.min(it.u, 1), stepOf(it)===1 ? 1 : 0.25);
   const prots = all.filter(it=>it.role==="protein" && it.f.p>0);
   for(let n=0; n<30 && P>0 && sum("p")<P*0.92; n++){
     const c = prots.filter(it=>it.serv+stepOf(it)<=hiOf(it)+1e-9).sort((a,b)=>b.f.p/b.f.cal - a.f.p/a.f.cal)[0];
@@ -481,10 +500,13 @@ function dayPlan(ds){
   /* every portion maxed and still short: add your next-best food for the goal as a snack */
   for(let n=0; n<4 && sum("kcal")<K*loK; n++){
     const inPlan = new Set(all.map(it=>it.f.n));
-    const f = sortByGoal(foods.filter(x=>!inPlan.has(x.n) && fits(x, "snacks")), mode)[0] || sortByGoal(foods.filter(x=>!inPlan.has(x.n)), mode)[0];
-    if(!f) break;
     let sm = meals.find(m=>m.slot==="snacks");
     if(!sm){ if(slots.indexOf("snacks")<0 && !meals.length) break; sm = meals[meals.length-1]; }
+    /* 2026.12.02-e: only snack foods go to snacks (no plain rice as a snack), and 3 at most */
+    const f = sm.slot==="snacks"
+      ? sortByGoal(foods.filter(x=>!inPlan.has(x.n) && fits(x, "snacks") && +x.cal<=450), mode)[0]
+      : sortByGoal(foods.filter(x=>!inPlan.has(x.n) && fits(x, sm.slot)), mode)[0];
+    if(!f || (sm.slot==="snacks" && sm.items.length>=3)) break;
     const u = usualOf(f, sm.slot), it = {f, role:"snack", u, serv:mbRoundServ(f, u)};
     sm.items.push(it); all.push(it); adj.push(it);
     grow();
@@ -515,7 +537,7 @@ function dayPlan(ds){
       const pm = plate(m.slot, o.kcal, o.p, new Set(avoid), skip);
       if(!pm || skip.has(pm.main)) break; /* no other main food left for this meal */
       skip.add(pm.main); pm.items.forEach(it=>avoid.add(it.f.n));
-      mbFitPlate(pm.items, o.kcal, mode);
+      mbFitPlate(pm.items, o.kcal, mode, m.slot);
       const ao = toOut(pm, true);
       if(keys.has(ao.key)) continue;
       const dk = Math.round(ao.kcal - o.kcal); /* say how it compares, honestly */

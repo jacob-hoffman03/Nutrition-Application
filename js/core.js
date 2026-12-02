@@ -173,7 +173,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.02-d";
+const APP_VERSION = "2026.12.02-e";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -983,8 +983,7 @@ function entryAmount(e){
 function fmtAmount(f, serv, opts){
   serv = +serv || 0;
   const trim = v => String(Math.round(v*100)/100);
-  const frac = v => { const w = Math.floor(v+1e-9), r = Math.round((v-w)*100)/100, g = {0.25:"¼", 0.5:"½", 0.75:"¾", 0.33:"⅓", 0.67:"⅔"}[r];
-    return r===0 ? String(w) : g ? (w ? w+g : g) : trim(v); };
+  const frac = v => fracTxt(v); /* 2026.12.02-e: eighths too, so 1½ × ¼ cup reads "⅜ cup", not "0.38 cup" */
   const s = String((f && f.s) || "");
   /* opts.noLast: a logged entry shows its own amount, not the unit you last used for this food */
   const ls = !(opts && opts.noLast) && f && S.lastServ && S.lastServ[f.n];

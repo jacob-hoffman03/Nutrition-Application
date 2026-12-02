@@ -318,7 +318,8 @@ function aiQuickLog(q, meal, ds, name, photo){
 function aiAfterLog(ds){
   const goal = goalTotal(); if(!(goal>0)) return "";
   const left = goal - totals(ds).cal, when = ds===todayStr() ? " today" : "";
-  return left>=0 ? aiN(left)+" kcal left"+when+"." : aiN(-left)+" kcal over"+when+".";
+  const cheer = typeof talkCheer==="function" ? talkCheer(ds) : ""; /* 🎉 when a log crosses a goal (js/talk.js) */
+  return (left>=0 ? aiN(left)+" kcal left"+when+"." : aiN(-left)+" kcal over"+when+".")+(cheer ? " "+cheer : "");
 }
 function aiUndo(rec){
   const a = rec || aiLast; if(!a || a.undone) return null;
@@ -1145,6 +1146,7 @@ function aiHello(){
 function aiChat(p){
   const words = p.split(" ").length;
   if(/^(hi|hello|hey|yo|sup|hiya|howdy|good (morning|afternoon|evening)|what is up|whats up)\b/.test(p) && words<=5){
+    if(typeof talkGreet==="function") return talkGreet(p); /* 2026.12.02-e: warmer, checks back on last time */
     const s = aiDaySummary(todayStr());
     return {t:aiHello()+" "+(goalTotal()>0 ? s.t : "What can I help with?"), mood:"happy"};
   }
@@ -1160,7 +1162,7 @@ function aiChat(p){
     return {t:"Sorry about that. Try asking it another way, or use one of the buttons below. I do best with specific questions like “protein left today”.", mood:"sad"};
   if(/\bi (ate|had) (way )?too much\b|\bi overate\b|\bbinge|\bi blew it\b|\bi messed up\b/.test(p)){
     const goal = goalTotal(), t = totals(todayStr());
-    return {t:(goal>0 && t.cal>goal ? "You're "+aiN(t.cal-goal)+" kcal over today. " : "")+"One day doesn't make a trend. Your goal is set from your weigh-in average, so a single big day barely moves anything. Log it honestly and carry on tomorrow.", mood:"idle"};
+    return {t:(goal>0 && t.cal>goal ? "You're "+aiN(t.cal-goal)+" kcal over today. " : "")+"Hey, be kind to yourself. One day doesn't make a trend, and a single big day barely moves your weight. Logging it honestly is the hard part, and you did it. Tomorrow's a fresh start, and I'm here for it.", mood:"idle"};
   }
   let dm = p.match(/\b(long|rough|hard|tough|bad|busy|stressful|good|great|awesome|nice|productive) (day|week|night|shift)\b/);
   if(dm){
@@ -1282,6 +1284,9 @@ function aiAnswer(raw){
   const n = aiNorm(raw), p = aiPlain(n);
   if(!p) return {t:"Ask me anything about your food, goals or health, or tell me what you ate."};
   const isQ = aiIsQ(p, raw);
+  /* 2026.12.02-e: safety first on every message (js/talk.js), even mid-question */
+  const safe = typeof talkSafety==="function" ? talkSafety(p) : null;
+  if(safe){ aiPend = null; return safe; }
   if(aiPend){
     const r = aiOnPend(p, n);
     if(r) return r;
@@ -1294,6 +1299,8 @@ function aiAnswer(raw){
   let m = p.match(/^(?:my name is|call me|i go by)\s+([a-z][a-z'-]{0,20})(?:\s+[a-z][a-z'-]{0,20})?$/);
   if(m){ AIM.facts.name = m[1].charAt(0).toUpperCase()+m[1].slice(1); aiSaveMem(); return {t:"Nice to meet you, "+esc(AIM.facts.name)+". I'll remember that.", mood:"happy"}; }
   if(/^(hi|hello|hey|yo|sup|hiya|howdy|good (morning|afternoon|evening))\b/.test(p) && p.split(" ").length<=4){ const r = aiChat(p); if(r) return r; }
+  /* wins, a day wrap-up, how you're feeling, a conversation in progress (js/talk.js) */
+  if(typeof talkFirst==="function"){ const r = talkFirst(p, raw, isQ); if(r) return r; }
   if(aiCtx && /^(and|what about|how about|same for|now)\b/.test(p) && p.split(" ").length<=6){ const r = aiFollow(p); if(r) return r; }
   let r = aiGoalSay(p, n, isQ); if(r) return r;
   /* 2026.12.01-k: "what supplements should I take now?" — from your saved supplements only */
@@ -1325,7 +1332,8 @@ function aiAnswer(raw){
     }
   }
   /* a short phrase that isn't anything else is probably a food you haven't saved */
-  if(!isQ && /^[a-z][a-z' -]*$/.test(p) && p.split(" ").length<=4 && !/^(yes|no|ok|okay|hm+|lol|what|why|huh)\b/.test(p)) return aiNoFood(p, null, viewDate());
+  if(!isQ && /^[a-z][a-z' -]*$/.test(p) && p.split(" ").length<=4 && !/^(yes|no|ok|okay|hm+|lol|what|why|huh)\b/.test(p) && !(typeof talkPersonal==="function" && talkPersonal(p))) return aiNoFood(p, null, viewDate());
+  if(typeof talkFallback==="function") return talkFallback(p, isQ);
   if(isQ) return {t:"I don't have the data to answer that, so more data is needed. I can answer from your food log, goals, weigh-ins and Apple Health import, or explain basics like protein, fiber and water.", opts:["What can you do?","Calories left","How am I doing?"], mood:"sad"};
   return {t:"I didn't catch that. Try “log 2 eggs”, “calories left” or “set up my goal”.", opts:["What can you do?","Log food","Calories left"], mood:"sad"};
 }
