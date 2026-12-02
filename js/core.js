@@ -191,7 +191,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.02-w";
+const APP_VERSION = "2026.12.02-x";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -1440,7 +1440,7 @@ function ringPaint(eCal, mCal, tCal){
   dialFill($("ringMaint"), mFrac);
   const surp = $("ringSurp");
   dialFill(surp, sFrac);
-  surp.style.stroke = hasSur && eCal >= tCal ? "#2fbf71" : "#d5d5e0"; /* --green: surplus hit = green, never red */
+  surp.style.stroke = hasSur && eCal >= tCal ? CLR.good : CLR.mid; /* the surplus laid over maintenance: yellow while it fills, green at the goal (2026.12.02-x) */
   /* on a bulk the outer arc stops at maintenance and the rest shows as surplus; maintaining, maintenance is the whole goal */
   const mPct = mCal>0 ? Math.round((hasSur ? Math.min(mFrac,1) : mFrac)*100) : null;
   const mp = $("maintPctH"); if(mp) mp.textContent = mPct===null ? "–" : mPct+"%";
@@ -2732,9 +2732,20 @@ function wireDialArc(id, fn){
   el.addEventListener("click", fn);
   el.addEventListener("keydown", e=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); fn(); } });
 }
-wireDialArc("adhWheelH", ()=>openDayScores("adh"));
-wireDialArc("tiredWheelH", ()=>openDayScores("fatigue"));
-wireDialArc("bloatWheelH", ()=>openDayScores("bloat"));
+/* 2026.12.02-x: the score arcs show their value only; a tap shows the full name for a moment,
+   and a tap on that name opens Day scores at its tab */
+const DIAL_TIP_NAME = {adh:"Adherence", fatigue:"Fatigue", bloat:"Bloat"};
+let dialTipTimer = null;
+function dialTip(tab){
+  const t = document.getElementById("dtip"); if(!t) return;
+  t.textContent = DIAL_TIP_NAME[tab]; t.dataset.tab = tab; t.classList.add("on");
+  clearTimeout(dialTipTimer); dialTipTimer = setTimeout(()=>t.classList.remove("on"), 1800);
+}
+wireDialArc("adhWheelH", ()=>dialTip("adh"));
+wireDialArc("tiredWheelH", ()=>dialTip("fatigue"));
+wireDialArc("bloatWheelH", ()=>dialTip("bloat"));
+{ const t = document.getElementById("dtip");
+  if(t) t.addEventListener("click", ()=>{ if(t.classList.contains("on") && t.dataset.tab){ t.classList.remove("on"); openDayScores(t.dataset.tab); } }); }
 wireDialArc("calArcs", ()=>openInfo("goaldetail")); /* the top half: maintenance + surplus */
 
 /* ============ PROGRESS PHOTOS ============ */

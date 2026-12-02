@@ -2470,10 +2470,13 @@ body{letter-spacing:-.005em;}
 .prog-main.dial .ring{position:absolute; left:16.875%; top:17.5758%; width:66.25% !important; height:auto !important; aspect-ratio:1;}
 .dialarcs{position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; z-index:2;}
 .dial .ring .center{gap:2px;}
-.dial .ring .center .ctitle{font-size:10.5px; font-size:3.9cqw; letter-spacing:.02em;}
-.dial .ring .center b{font-size:35px; font-size:12.9cqw; letter-spacing:-.8px; line-height:1.05;}
-.dial .flagkc{font-size:12px !important; font-size:4.4cqw !important; margin-top:1px;}
-.dial .flagsur{font-size:10.5px !important; font-size:3.9cqw !important;}
+.dial .ring .center .ctitle{font-size:12px; font-size:4.4cqw; letter-spacing:.02em;}
+.dial .ring .center b{font-size:44px; font-size:16cqw; letter-spacing:-.9px; line-height:1.05;}
+.dial .flagkc{font-size:13.5px !important; font-size:5cqw !important; margin-top:1px;}
+.dial .flagsur{font-size:12px !important; font-size:4.4cqw !important;}
+/* the name of a score, shown on tap (2026.12.02-x) */
+.dtip{position:absolute; left:50%; top:74%; transform:translate(-50%,-50%); background:#fff; color:#1b1b1f; font-size:13px; font-weight:700; padding:6px 12px; border-radius:8px; white-space:nowrap; opacity:0; pointer-events:none; transition:opacity .2s ease; z-index:3; box-shadow:0 4px 14px rgba(0,0,0,.18);}
+.dtip.on{opacity:1; pointer-events:auto; cursor:pointer;}
 .progcard .dial + .pinlink{margin-top:2px;}
 .dial .aiface{left:19%; top:19%; width:62%; height:62%; margin:0;}
 .darc{cursor:pointer; outline:none; -webkit-tap-highlight-color:transparent;}
@@ -2481,7 +2484,9 @@ body{letter-spacing:-.005em;}
 .darc .dtrack{stroke:rgba(255,255,255,.2);}
 .darc .dfill{stroke:#fff; transition:stroke-dasharray .5s ease, stroke .3s;}
 .darc .dfill.dnone{opacity:0;}
-.darc .dout{stroke-width:14;} /* the outer circle: maintenance on top, the zone below (2026.12.02-w: thicker, the key line) */
+.darc .dout{stroke-width:18;} /* the maintenance line is the key line on the dial (2026.12.02-x) */
+.darc .dzout{stroke-width:14;} /* the zone line below */
+.darc .dover{stroke-linecap:round;} /* the surplus lies over the maintenance line, same size */
 .darc .dsur{stroke-width:10;} /* the surplus sits right against the maintenance line */
 .dzone .dmark{stroke:rgba(255,255,255,.9); stroke-width:2.5; stroke-linecap:round;}
 .darc .dhit{fill:none; stroke:transparent; stroke-width:28; pointer-events:stroke;}
