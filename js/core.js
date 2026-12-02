@@ -173,7 +173,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.01-o";
+const APP_VERSION = "2026.12.01-p";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -923,7 +923,7 @@ function foodIssues(f){
   if(!f || f.kind==="supp") return [];
   const out = [], g = +f.g>0 ? +f.g : 0, cal = +f.cal||0, p = +f.p||0, c = +f.c||0, fat = +f.f||0;
   if(!(g>0)) out.push("needs grams per serving");
-  if(!(cal>0)) out.push("no calories");
+  if(!(cal>0) && p+c+fat>0) out.push("no calories"); /* 0 kcal with no macros is a real zero-calorie food (2026.12.01-p) */
   if(g>0 && p+c+fat > g*1.05) out.push("macros weigh more than the serving");
   if(g>0 && cal/g > 9.5) out.push("over 9 kcal per gram");
   const exp = 4*p+4*c+9*fat;

@@ -940,7 +940,8 @@ document.getElementById("cSave").onclick = ()=>{
   if(!n){ alert("Give it a name."); return; }
   const isSupp = cKind==="supp";
   const cal = parseFloat(document.getElementById("cCal").value)||0;
-  if(!isSupp && !(cal>0)){ alert("Enter calories for the food."); return; }
+  /* 2026.12.01-o: 0 kcal is a real answer (black coffee, water, diet drinks). Only a blank box is refused. */
+  if(!isSupp && document.getElementById("cCal").value.trim()===""){ alert("Enter the calories. Black coffee, water and diet drinks are 0 — type 0."); return; }
   const num = id => parseFloat(document.getElementById(id).value) || 0;
   const sTxt = document.getElementById("cServ").value.trim() || (isSupp ? "1 "+cUnit : "");
   /* a food needs a real serving size: an amount, then a unit ("1 cup", "1/2 cup", "100 g", "1 serving") */
@@ -1123,7 +1124,7 @@ function paintCGrams(){
   const mv = massVolume(sTxt), liquidName = !!liquidDensity(document.getElementById("cName").value);
   /* only when the volume is clearly a liquid: a named drink ("Whole milk", "Coffee") or an explicit mL / fl oz / L serving.
      "1 cup oats" stays a weight question. */
-  if(!cLiqTouched && !mg && mv>0 && cKind!=="supp" && (liquidName || /\b(ml|fl\.?\s?oz|l)\b/i.test(sTxt))){ cLiq = true; document.getElementById("cMl").value = mv; if(!document.getElementById("cDens").value) document.getElementById("cDens").value = (liquidDensity(document.getElementById("cName").value)||{d:1}).d; paintCLiq(); }
+  if(!cLiqTouched && !mg && mv>0 && cKind!=="supp" && (liquidName || /\b(ml|fl\.?\s?oz|l)\b/i.test(sTxt))){ cLiq = true; setCMl(mv); if(!document.getElementById("cDens").value) document.getElementById("cDens").value = (liquidDensity(document.getElementById("cName").value)||{d:1}).d; paintCLiq(); }
   if(cLiq){ syncLiquidGrams(); return; }
   if(!gEl.dataset.dirty) gEl.value = mg>0 ? mg : "";
   const p = parseServQty(sTxt), w = p ? (p.rest.replace(/\(.*$/,"").trim().toLowerCase().split(/\s+/)[0]||"") : "";
@@ -1146,6 +1147,12 @@ document.getElementById("cName").addEventListener("input", ()=>{ if(cKind==="sup
 /* ---- liquids (2026.12.01-d) ---- */
 let cLiq = false, cLiqTouched = false, cMlUnit = "ml";
 const DENS_PRESETS = [["Water",1.00],["Milk",1.03],["Juice",1.04],["Oil",0.91],["Syrup",1.33],["Honey",1.42]];
+/* write a volume into the mL/fl oz box in the unit the box is showing (2026.12.01-o: an mL value was
+   read back as fl oz after the unit had been switched, so a 1 tbsp coffee showed as 177 mL) */
+function setCMl(mL){
+  const box = document.getElementById("cMl");
+  box.value = cMlUnit==="floz" ? Math.round(mL/29.5735*100)/100 : Math.round(mL*10)/10;
+}
 function syncLiquidGrams(){
   const v = parseFloat(document.getElementById("cMl").value) || 0, d = parseFloat(document.getElementById("cDens").value) || 1;
   const ml = cMlUnit==="floz" ? v*29.5735 : v;
