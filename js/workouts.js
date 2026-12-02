@@ -1,0 +1,878 @@
+"use strict";
+/* ============ WORKOUTS (2026.12.02-i) ============
+   The diary's third panel, under Snacks and Supplements. You log an exercise the way you
+   log a food: pick it from your own list or the starter list (machine, barbell, dumbbell,
+   cable…), then sets × reps × weight and how hard it was (reps left in the tank), or
+   minutes and distance for cardio. A photo you add stays with that exercise everywhere.
+   Apple Health workouts you import land on their day too, with calories and heart rate,
+   and the exercises you log during one sit under it.
+
+   Three scores. Each uses only data it has: a part with no data is left out, never
+   counted as zero.
+   - Growth (0–100): did this week's training and this day's eating support muscle growth?
+       hard sets per muscle in the last 7 days, 10+ grows more (Schoenfeld et al. 2017,
+         J Sports Sci); muscles that also worked count half (Pelland et al. 2024); sets
+         stopped 5+ reps short count half (Robinson et al. 2024, Sports Med)            35
+       each muscle trained on 2+ days a week (Schoenfeld, Ogborn & Krieger 2016)        10
+       protein 1.6 g/kg a day (Morton et al. 2018, Br J Sports Med)                     20
+       protein around the workout: 0.25 g/kg (20–40 g) from 3 h before to 2 h after;
+         half credit within 6 h (Kerksick et al. 2017 ISSN; Aragon & Schoenfeld 2013)   15
+       eating at least 90% of the day's calorie goal (an energy deficit lowers muscle
+         protein synthesis ~27%, Areta et al. 2014)                                     10
+       sleep the night before, 7 h+ (one night without sleep: −18% muscle protein
+         synthesis, Lamon et al. 2021)                                                  10
+       minus heavy drinking: 0.5 / 1 / 1.5 g alcohol per kg → −5 / −10 / −15
+         (1.5 g/kg after training cut muscle building 24–37%, Parr et al. 2014)
+   - Recovery (0–100): ready to train again?
+       training each muscle still carries: fractional sets fading to zero over 72 h,
+         a muscle is "ready" 48 h after a hard session (NSCA)                           35
+       last night's sleep                                                               25
+       HRV: 7-day average vs your own 30-day normal, flagged below −0.5 SD
+         (Plews et al. 2013; Australian Institute of Sport HRV guide)                   15
+       resting heart rate vs your normal (+5 bpm = strained)                            10
+       yesterday's protein and calories                                                 15
+       minus yesterday's heavy drinking, as above
+   - Adherence: training days over the last 4 weeks vs your weekly target (from your
+     activity level, or set your own), plus protein hit on training days.
+
+   Calories burned are an estimate (MET × kg × hours; Compendium of Physical Activities,
+   Herrmann et al. 2024; ACSM running and walking equations). They're shown, never added
+   to your calorie goal: your activity level already counts your training.
+   1-rep max: Epley, weight × (1 + reps/30).
+   Storage: S.exercises (your exercise list, with photos); S.days[ds].workouts (logged
+   entries: weights in lb, distance in miles); S.days[ds].woHide (Health workouts you
+   removed from that day); S.goals.woPerWk (your weekly target, optional). */
+
+const WO_MUS = ["chest","back","shoulders","biceps","triceps","forearms","abs","quads","hamstrings","glutes","calves"];
+const WO_MUS_LABEL = {chest:"Chest", back:"Back", shoulders:"Shoulders", biceps:"Biceps", triceps:"Triceps", forearms:"Forearms", abs:"Core", quads:"Quads", hamstrings:"Hamstrings", glutes:"Glutes", calves:"Calves"};
+const WO_EQ_LABEL = {machine:"Machine", barbell:"Barbell", dumbbell:"Dumbbell", cable:"Cable", bodyweight:"Bodyweight", kettlebell:"Kettlebell", band:"Band", cardio:"Cardio machine", other:"Other"};
+const WO_EQ = Object.keys(WO_EQ_LABEL);
+const WO_RIR = [{v:0, l:"Failure"}, {v:1.5, l:"1–2 left"}, {v:3.5, l:"3–4 left"}, {v:5, l:"5+ left"}];
+const WO_SET_TARGET = 10;
+const WO_TINT = "#e2f5ec";
+const WK_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="#14a06f" stroke-width="2.2" stroke-linecap="round"><path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></svg>';
+const WK_CARDIO_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="#14a06f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2.5-5 4 10 2.5-5H21"/></svg>';
+
+/* Starter list. [name, equipment, main muscles, also worked, MET]; cardio: [name, equipment, MET, pace formula]. */
+const WO_CAT = (function(){
+  const st = [
+    ["Bench press","barbell","chest","triceps shoulders",5],
+    ["Incline dumbbell press","dumbbell","chest","shoulders triceps",5],
+    ["Chest press machine","machine","chest","triceps shoulders",3.5],
+    ["Pec deck fly","machine","chest","",3.5],
+    ["Cable fly","cable","chest","",3.5],
+    ["Push-up","bodyweight","chest","triceps shoulders abs",3.8],
+    ["Dips","bodyweight","triceps chest","shoulders",5],
+    ["Overhead press","barbell","shoulders","triceps",5],
+    ["Shoulder press machine","machine","shoulders","triceps",3.5],
+    ["Lateral raise","dumbbell","shoulders","",3.5],
+    ["Rear delt fly","machine","shoulders","back",3.5],
+    ["Face pull","cable","shoulders","back",3.5],
+    ["Pull-up","bodyweight","back","biceps forearms",5],
+    ["Lat pulldown","machine","back","biceps",3.5],
+    ["Seated cable row","cable","back","biceps",3.5],
+    ["Barbell row","barbell","back","biceps forearms",5],
+    ["Dumbbell row","dumbbell","back","biceps",3.5],
+    ["Shrug","dumbbell","back","forearms",3.5],
+    ["Deadlift","barbell","hamstrings glutes back","quads forearms",6],
+    ["Romanian deadlift","barbell","hamstrings glutes","back",5],
+    ["Back squat","barbell","quads glutes","hamstrings abs",5],
+    ["Goblet squat","kettlebell","quads glutes","abs",5],
+    ["Leg press","machine","quads glutes","hamstrings",5],
+    ["Hack squat","machine","quads glutes","",5],
+    ["Bulgarian split squat","dumbbell","quads glutes","hamstrings",5],
+    ["Walking lunge","dumbbell","quads glutes","hamstrings",5],
+    ["Leg extension","machine","quads","",3.5],
+    ["Leg curl","machine","hamstrings","",3.5],
+    ["Hip thrust","barbell","glutes","hamstrings",5],
+    ["Kettlebell swing","kettlebell","glutes hamstrings","back abs",6],
+    ["Calf raise","machine","calves","",3.5],
+    ["Bicep curl","dumbbell","biceps","forearms",3.5],
+    ["Hammer curl","dumbbell","biceps forearms","",3.5],
+    ["Preacher curl","machine","biceps","",3.5],
+    ["Triceps pushdown","cable","triceps","",3.5],
+    ["Overhead triceps extension","cable","triceps","",3.5],
+    ["Skull crusher","barbell","triceps","",3.5],
+    ["Cable crunch","cable","abs","",3.5],
+    ["Hanging leg raise","bodyweight","abs","forearms",3.5]
+  ];
+  const ca = [
+    ["Running","other",9.8,"run"], ["Treadmill run","cardio",9.8,"run"], ["Walking","other",3.5,"walk"],
+    ["Incline walk","cardio",6,""], ["Cycling","other",7,""], ["Stationary bike","cardio",6.8,""],
+    ["Elliptical","cardio",5,""], ["Rowing machine","cardio",7,""], ["Stair climber","cardio",9,""],
+    ["Swimming","other",5.8,""], ["HIIT","bodyweight",8,""], ["Jump rope","other",11.8,""],
+    ["Hiking","other",6,""], ["Yoga","bodyweight",2.5,""]
+  ];
+  return st.map(a=>({n:a[0], k:"s", eq:a[1], p:a[2].split(" "), s:a[3] ? a[3].split(" ") : [], met:a[4]}))
+    .concat(ca.map(a=>({n:a[0], k:"c", eq:a[1], p:[], s:[], met:a[2], pace:a[3]})));
+})();
+
+/* ---------- small helpers ---------- */
+const woKey = n => String(n||"").trim().toLowerCase();
+const woMin = t => { const m = /^(\d{1,2}):(\d{2})/.exec(t||""); return m ? (+m[1])*60 + (+m[2]) : null; };
+const woHHMM = mins => { const m = ((Math.round(mins)%1440)+1440)%1440; return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"); };
+const woNowMin = () => { const n = new Date(); return n.getHours()*60+n.getMinutes(); };
+const woTone = v => v>=75 ? "hi" : v>=50 ? "mid" : "lo";
+function woLib(){ if(!Array.isArray(S.exercises)) S.exercises = []; return S.exercises; }
+function woFind(n){ const k = woKey(n); return woLib().find(x=>woKey(x.n)===k) || WO_CAT.find(x=>woKey(x.n)===k) || null; }
+function woImg(n){ const k = woKey(n), x = woLib().find(y=>woKey(y.n)===k); return (x && x.img) || ""; }
+function woDayList(ds){ const d = S.days && S.days[ds]; return d && Array.isArray(d.workouts) ? d.workouts : []; }
+function woSetsDone(e){ return (e.sets||[]).filter(s=>+s.r>0); }
+/* reps left in the tank → how much a set counts: 0–2 left full, 3–4 left 0.85, 5+ left half (Robinson et al. 2024) */
+function woEffort(rir){ return rir==null || rir==="" || isNaN(rir) ? 1 : rir<=2 ? 1 : rir<5 ? 0.85 : 0.5; }
+function woHard(e){ return e.k==="c" ? 0 : woSetsDone(e).length*woEffort(e.rir); }
+function woE1(w, r){ return w>0 && r>0 ? (r===1 ? w : w*(1+r/30)) : 0; }
+function woBestE1(e){ return woSetsDone(e).reduce((b,s)=>Math.max(b, woE1(+s.w||0, +s.r)), 0); }
+function woEntryMins(e){ return e.k==="c" ? (+e.dur||0) : (+e.dur>0 ? +e.dur : woSetsDone(e).length*2.5); }
+function woWDisp(lb){ return typeof wDisp==="function" ? wDisp(lb) : Math.round(lb*10)/10; }
+function woWUnit(){ return typeof wUnit==="function" ? wUnit() : "lb"; }
+const woMet = () => typeof wIsMet==="function" && wIsMet();
+const woDistDisp = mi => woMet() ? Math.round(mi*1.609344*100)/100 : Math.round(mi*100)/100;
+const woDistUnit = () => woMet() ? "km" : "mi";
+function woMET(e){
+  const c = woFind(e.n) || {};
+  let met = +e.met || +c.met || (e.k==="c" ? 6 : 3.5);
+  const pace = e.pace || c.pace;
+  if(e.k==="c" && pace && e.dur>0 && e.dist>0){
+    const mpm = e.dist*1609.344/e.dur; /* metres per minute; ACSM: VO2 = 0.2·speed + 3.5 running, 0.1·speed + 3.5 walking */
+    met = Math.max(2, Math.min(20, ((pace==="run" ? 0.2 : 0.1)*mpm + 3.5)/3.5));
+  }
+  if(e.k!=="c" && e.rir!=null && e.rir!=="" && +e.rir<=2 && met<6) met = 6; /* near failure = vigorous lifting */
+  return met;
+}
+function woKcal(e){
+  const kg = scoreBodyKg(), mins = woEntryMins(e);
+  return kg>0 && mins>0 ? woMET(e)*kg*mins/60 : 0;
+}
+function woSummary(e){
+  if(e.k==="c"){
+    const a = [];
+    if(+e.dur>0) a.push(Math.round(e.dur)+" min");
+    if(+e.dist>0) a.push(woDistDisp(+e.dist)+" "+woDistUnit());
+    if(+e.hr>0) a.push(Math.round(e.hr)+" bpm");
+    return a.join(" · ") || "cardio";
+  }
+  const s = woSetsDone(e); if(!s.length) return "no sets";
+  const same = s.every(x=>+x.r===+s[0].r && +(x.w||0)===+(s[0].w||0));
+  const top = Math.max.apply(null, s.map(x=>+x.w||0));
+  const wt = top>0 ? woWDisp(top)+" "+woWUnit() : (e.eq==="bodyweight" ? "bodyweight" : "");
+  return (same ? s.length+" × "+s[0].r : s.map(x=>x.r).join(", ")+" reps")+(wt ? " · "+wt : "");
+}
+
+/* ---------- Apple Health workouts (cached: the import is parsed once per change) ---------- */
+let woHlRaw, woHlObj = null, woHlIdx = {};
+const WO_HL_STRENGTH = /strength|core training|cross training/i;
+function woHealth(){
+  let raw = null;
+  try{ raw = localStorage.getItem(typeof HL_KEY!=="undefined" ? HL_KEY : "fuel.health.v1"); }catch(e){}
+  if(raw!==woHlRaw){
+    woHlRaw = raw; woHlIdx = {};
+    woHlObj = raw && typeof hlLoad==="function" ? hlLoad() : null;
+    ((woHlObj && woHlObj.workouts) || []).forEach(w=>{ if(w && w.d) (woHlIdx[w.d.slice(0,10)] || (woHlIdx[w.d.slice(0,10)] = [])).push(w); });
+  }
+  return woHlObj;
+}
+function woHlDay(ds){
+  woHealth();
+  const hide = ((S.days && S.days[ds]) || {}).woHide || [];
+  return (woHlIdx[ds] || []).filter(w=>hide.indexOf(w.d)<0).map(w=>{
+    const st = woMin(w.d.slice(11,16)) || 0, m = +w.m || 0;
+    return {key:w.d, n:w.t || "Workout", start:st, end:st+m, m, kcal:+w.k||0, hr:+w.h||0, km:+w.km||0, strength:WO_HL_STRENGTH.test(w.t||"")};
+  });
+}
+
+/* ---------- sessions: Health workouts plus the exercises you logged during them ---------- */
+function woSessions(ds){
+  const hl = woHlDay(ds), ses = hl.map(w=>({start:w.start, end:w.end, hl:w, items:[], strength:w.strength})), loose = [];
+  woDayList(ds).forEach(e=>{
+    const t = woMin(e.t);
+    const s = t!=null ? ses.find(x=>x.hl && t>=x.start-30 && t<=x.end+60) : (hl.length===1 ? ses[0] : null);
+    if(s){ s.items.push(e); if(e.k!=="c") s.strength = true; } else loose.push(e);
+  });
+  let cur = null;
+  loose.filter(e=>woMin(e.t)!=null).sort((a,b)=>woMin(a.t)-woMin(b.t)).forEach(e=>{
+    const t = woMin(e.t), st = Math.max(0, t-woEntryMins(e));
+    if(cur && st-cur.end<=90){ cur.items.push(e); cur.end = Math.max(cur.end, t); }
+    else{ cur = {start:st, end:t, hl:null, items:[e], strength:false}; ses.push(cur); }
+    if(e.k!=="c") cur.strength = true;
+  });
+  const un = loose.filter(e=>woMin(e.t)==null);
+  if(un.length) ses.push({start:null, end:null, hl:null, items:un, strength:un.some(e=>e.k!=="c")});
+  return ses.sort((a,b)=>(a.start==null ? 1e4 : a.start)-(b.start==null ? 1e4 : b.start));
+}
+function woDayHas(ds){ return woDayList(ds).length>0 || woHlDay(ds).length>0; }
+function woTrainDays(ds, n){ const out = []; for(let i=0;i<n;i++){ const k = addDays(ds,-i); if(woDayHas(k)) out.push(k); } return out; }
+function woWeekStart(ds){ return addDays(ds, -((new Date(ds+"T12:00:00").getDay()+6)%7)); }
+function woTarget(){
+  const g = (S.goals||{});
+  if(+g.woPerWk>0) return Math.min(7, Math.round(+g.woPerWk));
+  /* from your activity level; 2 days a week is the floor for muscle-strengthening work (WHO 2020) */
+  return {sedentary:2, light:2, moderate:4, active:4, very:6, extra:6}[(g.profile||{}).activityKey] || 3;
+}
+function woWeek(ds){
+  const ws = woWeekStart(ds), days = [];
+  for(let i=0;i<7;i++){ const k = addDays(ws,i); if(k>ds) break; if(woDayHas(k)) days.push(k); }
+  return {ws, days, done:days.length, target:woTarget()};
+}
+/* weekly fractional hard sets per muscle (direct 1, also-worked 0.5), and the days each muscle was hit directly */
+function woMuscleWeek(ds){
+  const sets = {}, days = {};
+  for(let i=0;i<7;i++){
+    const k = addDays(ds,-i);
+    woDayList(k).forEach(e=>{
+      const h = woHard(e); if(!(h>0)) return;
+      const p = e.p||[];
+      p.forEach(m=>{ sets[m] = (sets[m]||0)+h; (days[m] || (days[m] = {}))[k] = 1; });
+      (e.s||[]).forEach(m=>{ if(p.indexOf(m)<0) sets[m] = (sets[m]||0)+h*0.5; });
+    });
+  }
+  return {sets, days};
+}
+function woProtTarget(ds){
+  const kg = scoreBodyKg();
+  if(kg>0) return {g:1.6*kg, kg};
+  const p = dayMacGoals(ds).p;
+  return p>0 ? {g:p, kg:0} : null;
+}
+/* when food was eaten: the log time when it's the same day and fits the meal, else your usual meal time */
+const WO_MEAL_WIN = {breakfast:[240,690], lunch:[600,960], dinner:[900,1439], snacks:[0,1439], supplements:[0,1439]};
+const WO_MEAL_DEF = {breakfast:480, lunch:750, dinner:1110};
+function woEatMin(e, ds, m){
+  const ts = parseInt(String(e.id||"").slice(0,8), 36);
+  if(ts>1.4e12 && ts<4.1e12){
+    const dt = new Date(ts);
+    if(dstr(dt)===ds){ const t = dt.getHours()*60+dt.getMinutes(), w = WO_MEAL_WIN[m] || [0,1439]; if(t>=w[0] && t<=w[1]) return t; }
+  }
+  return WO_MEAL_DEF[m]==null ? null : woUsualMeal(m);
+}
+function woEats(ds){
+  const d = S.days && S.days[ds], out = []; if(!d) return out;
+  MEALS.forEach(m=>(d.meals[m]||[]).forEach(e=>{ if(!e || !(+e.p>0)) return; const t = woEatMin(e, ds, m); if(t!=null) out.push({t, p:+e.p}); }));
+  return out;
+}
+function woPeri(ds, ses, kg){
+  const timed = ses.filter(s=>s.start!=null); if(!timed.length) return null;
+  const need = Math.min(40, Math.max(20, kg>0 ? 0.25*kg : 20));
+  const eats = woEats(ds), live = ds===todayStr(), now = live ? woNowMin() : 1e4;
+  const sum = (a, b) => eats.filter(x=>x.t>=a && x.t<=b).reduce((s,x)=>s+x.p, 0);
+  const res = timed.map(s=>{
+    const near = sum(s.start-180, s.end+120), wide = sum(s.start-360, s.end+360);
+    if(near>=need) return {got:1, s, near};
+    if(live && now<s.end+120) return {got:null, s, near, by:s.end+120};
+    if(wide>=need) return {got:0.5, s, near};
+    if(live && now<s.end+360) return {got:null, s, near:wide, by:s.end+360, late:true};
+    return {got:0, s, near};
+  });
+  const known = res.filter(r=>r.got!=null);
+  const got = known.length ? known.reduce((a,r)=>a+r.got,0)/known.length : null;
+  const pend = res.find(r=>r.got==null);
+  const r0 = known[known.length-1];
+  const why = pend ? (pend.late ? "Missed the 2-hour window. About "+Math.round(need-pend.near)+" g protein by "+fmtClock(pend.by)+" still counts half."
+      : "Get about "+Math.round(need-pend.near)+" g protein in by "+fmtClock(pend.by)+" ("+Math.round(need)+" g around a workout).")
+    : r0.got===1 ? Math.round(r0.near)+" g protein within 3 h before to 2 h after — "+Math.round(need)+" g needed ✓"
+    : r0.got===0.5 ? "Protein came, but 4–6 h from the workout. Aim for "+Math.round(need)+" g within 2 h after."
+    : "No "+Math.round(need)+" g protein dose near the workout.";
+  return {got, why, need, pending:!!pend};
+}
+function woAlcPen(ds, kg){
+  const d = S.days && S.days[ds]; if(!d) return {pts:0};
+  const std = alcData(d).std; if(!(std>0)) return {pts:0};
+  const gkg = std*14/(kg>0 ? kg : 80); /* one US standard drink = 14 g alcohol */
+  const pts = gkg>=1.5 ? 15 : gkg>=1 ? 10 : gkg>=0.5 ? 5 : 0;
+  return {pts, std, gkg};
+}
+function woTotal(parts, pen){
+  let got = 0, max = 0, pot = 0;
+  parts.forEach(p=>{ if(p.got==null) return; max += p.max; got += p.got*p.max; pot += (p.live ? 1 : p.got)*p.max; });
+  if(max<20) return null;
+  const cl = v => Math.max(0, Math.min(100, Math.round(v)));
+  return {score:cl(100*got/max - pen.pts), pot:cl(100*pot/max - pen.pts), max};
+}
+
+/* ---------- Growth ---------- */
+function woGrowth(ds){
+  ds = ds || viewDate();
+  if(!woTrainDays(ds, 7).length) return null;
+  const live = ds===todayStr() && !dayDone(ds), kg = scoreBodyKg(), parts = [], mw = woMuscleWeek(ds);
+  /* muscles you trained directly; sets they got as a helper still add to their total */
+  const trained = Object.keys(mw.sets).filter(m=>mw.days[m] && mw.sets[m]>=1).sort((a,b)=>mw.sets[b]-mw.sets[a]);
+  if(trained.length){
+    const got = trained.reduce((a,m)=>a+Math.min(1, mw.sets[m]/WO_SET_TARGET), 0)/trained.length;
+    const short = trained.filter(m=>mw.sets[m]<WO_SET_TARGET);
+    parts.push({k:"stim", label:"Hard sets per muscle, 7 days", max:35, got,
+      why: short.length ? short.slice(0,4).map(m=>WO_MUS_LABEL[m]+" "+r1(mw.sets[m])+"/"+WO_SET_TARGET).join(" · ")+(short.length>4 ? " …" : "")
+        : "Every muscle you trained has "+WO_SET_TARGET+"+ hard sets this week ✓"});
+    const two = trained.filter(m=>Object.keys(mw.days[m]).length>=2);
+    parts.push({k:"freq", label:"Each muscle twice a week", max:10, got:two.length/trained.length,
+      why: two.length===trained.length ? "Every muscle trained on 2+ days ✓" : "Once so far: "+trained.filter(m=>two.indexOf(m)<0).map(m=>WO_MUS_LABEL[m]).join(", ")});
+  } else parts.push({k:"stim", label:"Hard sets per muscle, 7 days", max:35, got:null, why:"Log exercises with sets and muscles and this counts each muscle's weekly sets."});
+  /* today's food is judged against where you'd be by now (your usual breakfast to dinner),
+     so the score doesn't sit low all morning; once the day is over it's the full target */
+  const t = totals(ds), pt = woProtTarget(ds), frac = live ? woPaceFrac() : 1;
+  if(pt && (t.cal>0 || live)){
+    if(live && frac<0.15) parts.push({k:"prot", label:"Protein, 1.6 g/kg", max:20, got:null, pend:true, why:Math.round(pt.g)+" g to get today."});
+    else{
+      const got = Math.min(1, t.p/(pt.g*frac)), behind = pt.g*frac-t.p;
+      parts.push({k:"prot", label:"Protein, 1.6 g/kg", max:20, got, live: live && t.p<pt.g,
+        why: Math.round(t.p)+" of "+Math.round(pt.g)+" g"+(t.p>=pt.g ? " ✓" : live ? (behind>2 ? " — "+Math.round(behind)+" g behind pace for this time" : " — on pace") : "")});
+    }
+  }
+  const ses = woSessions(ds);
+  if(ses.length){
+    const pr = woPeri(ds, ses, kg);
+    parts.push({k:"peri", label:"Protein around the workout", max:15, got: pr ? pr.got : null, pend: pr && pr.pending,
+      why: pr ? pr.why : "Add the time you trained to check protein around it."});
+  }
+  const g = dayGoal(ds);
+  if(g>0 && (t.cal>0 || live) && !(live && frac<0.15)){
+    const r = t.cal/(g*frac), got = r>=0.9 ? 1 : r>=0.75 ? 0.5 : 0;
+    parts.push({k:"energy", label:"Enough calories", max:10, got, live: live && t.cal<0.9*g,
+      why: Math.round(t.cal).toLocaleString()+" of "+Math.round(g).toLocaleString()+" kcal"+(t.cal>=0.9*g ? " ✓" : live ? (got>=1 ? " — on pace" : " — behind pace for this time") : "")});
+  }
+  const h = woHealth(), sd = h && h.days && h.days[ds];
+  if(sd && sd.slp>0) parts.push({k:"sleep", label:"Sleep last night", max:10, got: sd.slp>=7 ? 1 : sd.slp>=6 ? 0.5 : 0, why:woHrs(sd.slp)+(sd.slp>=7 ? " ✓" : " — 7 h+ is the line")});
+  else parts.push({k:"sleep", label:"Sleep last night", max:10, got:null, why: h ? "Not in your Apple Health import yet." : "Import Apple Health to add sleep."});
+  const pen = woAlcPen(ds, kg), tot = woTotal(parts, pen);
+  return tot ? Object.assign(tot, {parts, pen, live, trained, sets:mw.sets}) : null;
+}
+/* share of today's eating that's usually done by now: your usual breakfast (−30 min) to dinner (+1 h) */
+function woUsualMeal(m){
+  /* your learned time once it's real (3+ logs, inside that meal's normal hours), else a typical one */
+  const st = typeof mealTimeStats==="function" ? mealTimeStats(m, null) : null, w = WO_MEAL_WIN[m];
+  return st && st.n>=3 && st.avg>=w[0] && st.avg<=w[1] ? st.avg : WO_MEAL_DEF[m];
+}
+function woPaceFrac(){
+  let a = woUsualMeal("breakfast")-30, b = woUsualMeal("dinner")+60;
+  if(b-a<360){ a = WO_MEAL_DEF.breakfast-30; b = WO_MEAL_DEF.dinner+60; }
+  return Math.max(0, Math.min(1, (woNowMin()-a)/(b-a)));
+}
+const woHrs = v => { const m = Math.round(v*60); return Math.floor(m/60)+" h "+String(m%60).padStart(2,"0")+" min"; };
+
+/* ---------- Recovery ---------- */
+function woRecovery(ds){
+  ds = ds || viewDate();
+  if(!woTrainDays(ds, 14).length) return null;
+  const isToday = ds===todayStr(), nowMs = isToday ? Date.now() : new Date(ds+"T09:00:00").getTime();
+  const kg = scoreBodyKg(), parts = [], load = {}, last = {};
+  let anyMus = false;
+  for(let i=0;i<14;i++){
+    const k = addDays(ds,-i);
+    woDayList(k).forEach(e=>{
+      const hs = woHard(e); if(!(hs>0) || !(e.p||[]).length) return;
+      anyMus = true; if(i>3) return;
+      const tm = woMin(e.t), at = new Date(k+"T"+woHHMM(tm!=null ? tm : (k===todayStr() ? woNowMin() : 1080))+":00").getTime();
+      const hrs = (nowMs-at)/3.6e6; if(hrs<0) return;
+      const dec = Math.max(0, 1-hrs/72);
+      const add = (m, f) => { load[m] = (load[m]||0)+hs*f*dec; const L = last[m]; if(!L || at>L.at+6*3.6e6) last[m] = {at, sets:hs*f}; else if(Math.abs(at-L.at)<=6*3.6e6){ L.sets += hs*f; L.at = Math.max(L.at, at); } };
+      (e.p||[]).forEach(m=>add(m, 1));
+      (e.s||[]).forEach(m=>{ if((e.p||[]).indexOf(m)<0) add(m, 0.5); });
+    });
+  }
+  const mus = Object.keys(last).filter(m=>last[m].sets>=1).map(m=>{
+    const ready = last[m].at + (last[m].sets>=4 ? 48 : 24)*3.6e6;
+    return {m, load:load[m]||0, ready, ok: ready<=nowMs, fresh:1-Math.min(1, (load[m]||0)/WO_SET_TARGET)};
+  }).sort((a,b)=>a.fresh-b.fresh);
+  if(anyMus){
+    const loaded = mus.filter(x=>x.load>0.5);
+    const got = loaded.length ? loaded.reduce((a,x)=>a+x.fresh, 0)/loaded.length : 1;
+    const sore = mus.filter(x=>!x.ok);
+    parts.push({k:"fresh", label:"Muscles recovered", max:35, got,
+      why: sore.length ? sore.slice(0,3).map(x=>WO_MUS_LABEL[x.m]+" ready "+woWhen(x.ready, nowMs)).join(" · ") : "Every muscle is past 48 h since its last hard session ✓"});
+  }
+  const h = woHealth(), hd = (h && h.days) || {}, sd = hd[ds];
+  if(sd && sd.slp>0) parts.push({k:"sleep", label:"Sleep last night", max:25, got: sd.slp>=7 ? 1 : sd.slp>=6 ? 0.5 : 0, why:woHrs(sd.slp)});
+  else if(h) parts.push({k:"sleep", label:"Sleep last night", max:25, got:null, why:"Not in your Apple Health import yet."});
+  if(h){
+    const vals = (key, a, b) => { const o = []; for(let i=a;i<=b;i++){ const v = (hd[addDays(ds,-i)]||{})[key]; if(v>0) o.push(v); } return o; };
+    const mean = a => a.reduce((s,v)=>s+v,0)/a.length;
+    const roll = vals("hrv", 0, 6), base = vals("hrv", 7, 36);
+    if(roll.length>=3 && base.length>=10){
+      const mb = mean(base), sdv = Math.sqrt(base.reduce((s,v)=>s+(v-mb)*(v-mb),0)/(base.length-1)) || 1, z = (mean(roll)-mb)/sdv;
+      parts.push({k:"hrv", label:"HRV vs your normal", max:15, got: z>=-0.5 ? 1 : z>=-1 ? 0.5 : 0,
+        why: Math.round(mean(roll))+" ms 7-day average vs "+Math.round(mb)+" ms normal"+(z>=-0.5 ? " ✓" : " — below your normal range")});
+    }
+    const cur = (hd[ds]||{}).rhr || (hd[addDays(ds,-1)]||{}).rhr, rb = vals("rhr", 7, 36);
+    if(cur>0 && rb.length>=10){
+      const diff = cur-mean(rb);
+      parts.push({k:"rhr", label:"Resting heart rate", max:10, got: diff<=2 ? 1 : diff<=5 ? 0.5 : 0,
+        why: Math.round(cur)+" bpm vs "+Math.round(mean(rb))+" normal"+(diff<=2 ? " ✓" : " — up "+Math.round(diff)+" bpm")});
+    }
+  }
+  const y = addDays(ds,-1), ty = totals(y);
+  if(ty.cal>0){
+    const pt = woProtTarget(y), g = dayGoal(y), a = [];
+    if(pt) a.push(Math.min(1, ty.p/pt.g));
+    if(g>0){ const r = ty.cal/g; a.push(r>=0.9 ? 1 : r>=0.75 ? 0.5 : 0); }
+    if(a.length) parts.push({k:"fuel", label:"Yesterday's food", max:15, got:a.reduce((s,v)=>s+v,0)/a.length,
+      why: Math.round(ty.p)+" g protein"+(pt ? " of "+Math.round(pt.g) : "")+" · "+Math.round(ty.cal).toLocaleString()+(g>0 ? " of "+Math.round(g).toLocaleString() : "")+" kcal"});
+  }
+  const pen = woAlcPen(y, kg), tot = woTotal(parts, pen);
+  let note = "";
+  if(h && h.lastFull && h.lastFull<y) note = "Your Apple Health import runs through "+new Date(h.lastFull+"T12:00:00").toLocaleDateString(undefined,{weekday:"short", month:"short", day:"numeric"})+". Import again to add the nights since.";
+  else if(!h) note = "Import Apple Health to add sleep, HRV and resting heart rate.";
+  return tot ? Object.assign(tot, {parts, pen, mus, note}) : (mus.length ? {score:null, parts, pen, mus, note} : null);
+}
+function woWhen(ms, nowMs){
+  const d = new Date(ms), n = new Date(nowMs);
+  const sameDay = dstr(d)===dstr(n);
+  return (sameDay ? "" : d.toLocaleDateString(undefined,{weekday:"short"})+" ")+fmtClock(d.getHours()*60+d.getMinutes());
+}
+
+/* ---------- Adherence (4 weeks, from your first logged workout if that's sooner) ---------- */
+function woAdherence(ds){
+  ds = ds || viewDate();
+  const days = woTrainDays(ds, 28); if(!days.length) return null;
+  const first = days[days.length-1];
+  const span = Math.max(7, Math.round((new Date(ds+"T12:00:00")-new Date(first+"T12:00:00"))/864e5)+1);
+  const target = woTarget(), expect = target*span/7, freq = Math.min(1, days.length/expect);
+  const pDays = days.filter(k=>dayDone(k) && totals(k).cal>0);
+  const pHit = pDays.filter(k=>{ const pt = woProtTarget(k); return pt && totals(k).p>=0.9*pt.g; }).length;
+  const score = Math.round(100*(pDays.length ? 0.7*freq + 0.3*pHit/pDays.length : freq));
+  return {score, target, done:days.length, span, expect, pHit, pN:pDays.length, week:woWeek(ds)};
+}
+
+/* ---------- the diary panel ---------- */
+function woRowsHTML(ds){
+  const ses = woSessions(ds), prs = woPRs();
+  let html = "";
+  ses.forEach(s=>{
+    if(s.hl){
+      const w = s.hl, sub = [fmtClock(w.start), w.m ? w.m+" min" : "", w.kcal ? w.kcal+" kcal" : "", w.km ? woDistDisp(w.km/1.609344)+" "+woDistUnit() : "", w.hr ? w.hr+" bpm avg" : ""].filter(Boolean).join(" · ");
+      html += `<div class="logrow worow wohl" data-wohl="${esc(w.key)}" role="button" tabindex="0"><span class="lthumb woth">${w.strength ? WK_ICON : WK_CARDIO_ICON}</span><span class="nm"><span class="nmt">${esc(w.n)}</span><span class="nmline"><span class="nmsub">${esc(sub)}</span><span class="wosrc">Health</span></span></span><span class="kc">${w.m ? w.m+" min" : ""}</span><button class="logdel" data-wohide="${esc(w.key)}" aria-label="Remove ${esc(w.n)} from this day">×</button></div>`;
+    }
+    s.items.forEach(e=>{
+      const im = woImg(e.n), pr = !!prs[e.id];
+      const kcal = e.k==="c" ? woKcal(e) : 0;
+      const sub = e.k==="c"
+        ? [+e.dist>0 && +e.dur>0 ? woDistDisp(+e.dist)+" "+woDistUnit() : "", +e.hr>0 ? Math.round(e.hr)+" bpm" : "", kcal>0 ? "~"+Math.round(kcal)+" kcal" : "", WO_EQ_LABEL[e.eq] && e.eq!=="other" ? WO_EQ_LABEL[e.eq] : ""].filter(Boolean).join(" · ") || "Cardio"
+        : woSummary(e)+(e.eq && WO_EQ_LABEL[e.eq] ? " · "+WO_EQ_LABEL[e.eq] : "");
+      const kc = e.k==="c" ? (+e.dur>0 ? Math.round(e.dur)+" min" : woDistDisp(+e.dist||0)+" "+woDistUnit()) : woSetsDone(e).length+" set"+(woSetsDone(e).length===1 ? "" : "s");
+      html += `<div class="logrow worow${s.hl ? " woin" : ""}" data-woid="${esc(e.id)}" role="button" tabindex="0">${im ? `<span class="lthumb"><img src="${im}" alt=""></span>` : ""}<span class="nm"><span class="nmt">${esc(e.n)}</span><span class="nmline"><span class="nmsub">${esc(sub)}</span>${pr ? '<span class="wopr">PR</span>' : ""}</span></span><span class="kc">${kc}</span><button class="logdel" data-wodel="${esc(e.id)}" aria-label="Remove ${esc(e.n)}">×</button></div>`;
+    });
+  });
+  return {html, n:ses.length};
+}
+/* entries that beat every earlier log of the same exercise (estimated 1-rep max) when they happened */
+function woPRs(){
+  const best = {}, out = {};
+  Object.keys(S.days||{}).sort().forEach(k=>woDayList(k).slice().sort((a,b)=>(woMin(a.t)||0)-(woMin(b.t)||0)).forEach(e=>{
+    if(e.k==="c") return;
+    const key = woKey(e.n), b = woBestE1(e);
+    if(best[key]>0 && b>best[key]+0.01) out[e.id] = true;
+    if(b>(best[key]||0)) best[key] = b;
+  }));
+  return out;
+}
+function woRemove(ds, id){
+  const d = S.days[ds]; if(!d || !d.workouts) return;
+  const ix = d.workouts.findIndex(e=>e.id===id); if(ix<0) return;
+  const gone = d.workouts.splice(ix, 1)[0];
+  save(); renderDiary();
+  showToast("Removed "+gone.n, "Undo", ()=>{ const d2 = S.days[ds]; if(!d2) return; const a = d2.workouts || (d2.workouts = []); if(a.some(e=>e.id===gone.id)) return; a.splice(Math.min(ix, a.length), 0, gone); save(); renderDiary(); });
+}
+function woCardEl(ds){
+  ds = ds || viewDate();
+  const card = document.createElement("div");
+  card.className = "card mealcard wocard"; card.id = "woCard";
+  const rows = woRowsHTML(ds), n = rows.n;
+  const gr = woGrowth(ds), rc = woRecovery(ds), ad = woAdherence(ds);
+  const rcs = rc && rc.score!=null ? rc.score : null;
+  const head = n && gr ? {l:"growth", v:gr.score} : rcs!=null ? {l:"recovery", v:rcs} : gr ? {l:"growth", v:gr.score} : null;
+  const kc = n+" workout"+(n===1 ? "" : "s")+(head ? ` · <b class="wosc ${woTone(head.v)}">${head.v}</b> ${head.l}` : "");
+  let html = `<div class="mrow noborder"><span class="mico" style="background:${WO_TINT}">${WK_ICON}</span><span class="mname">Workout</span><span class="mkcal">${kc}</span><button class="mcopy" data-wocopy="1" aria-label="Repeat a past workout">⧉</button><button class="madd" data-woadd="1" aria-label="Add a workout">+</button></div>`;
+  if(gr || rcs!=null || ad){
+    const chip = (l, v, txt) => `<span class="wochip"><span>${l}</span><b class="${v==null ? "" : woTone(v)}">${txt}</b></span>`;
+    html += `<div class="wostrip" data-woinfo="1" role="button" tabindex="0" aria-label="Growth, recovery and adherence details">`
+      + (gr ? chip("Growth", gr.score, gr.score) : "")
+      + (rcs!=null ? chip("Recovery", rcs, rcs) : "")
+      + (ad ? chip("This week", Math.min(100, Math.round(ad.week.done/ad.week.target*100)), ad.week.done+"/"+ad.week.target) : "")
+      + `<span class="chev2">›</span></div>`;
+  } else if(ds===todayStr() && !n){
+    html += `<div class="wostrip wohint" data-woinfo="1" role="button" tabindex="0">Log a workout with + for growth, recovery and adherence scores<span class="chev2">›</span></div>`;
+  }
+  html += rows.html;
+  card.innerHTML = html;
+  const q = s => card.querySelectorAll(s);
+  q("[data-woadd]").forEach(b=>b.onclick = ()=>woOpen({ds}));
+  q("[data-wocopy]").forEach(b=>b.onclick = ()=>woOpen({ds, view:"repeat"}));
+  q("[data-woinfo]").forEach(b=>{ b.onclick = ()=>woOpenInfo(ds); b.onkeydown = ev=>{ if(ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); b.click(); } }; });
+  q(".worow").forEach(r=>{
+    r.onclick = ev=>{
+      if(ev.target.closest(".logdel")) return;
+      if(r.dataset.woid) woOpen({ds, editId:r.dataset.woid});
+      else{ const w = woHlDay(ds).find(x=>x.key===r.dataset.wohl); woOpen({ds, t: w ? woHHMM(w.end) : ""}); }
+    };
+    r.onkeydown = ev=>{ if(ev.target===r && (ev.key==="Enter"||ev.key===" ")){ ev.preventDefault(); r.click(); } };
+  });
+  q("[data-wodel]").forEach(b=>b.onclick = ()=>woRemove(ds, b.dataset.wodel));
+  q("[data-wohide]").forEach(b=>b.onclick = ()=>{
+    const d = S.days[ds] || (S.days[ds] = emptyDay()), key = b.dataset.wohide;
+    (d.woHide || (d.woHide = [])).push(key);
+    save(); renderDiary();
+    showToast("Removed from this day", "Undo", ()=>{ const d2 = S.days[ds]; if(!d2 || !d2.woHide) return; d2.woHide = d2.woHide.filter(x=>x!==key); save(); renderDiary(); });
+  });
+  return card;
+}
+
+/* ---------- Training sheet (growth, recovery, adherence explained) ---------- */
+function woPartsHTML(parts){
+  return parts.map(p=>{
+    const pct = p.got==null ? 0 : Math.round(p.got*100);
+    const pts = p.got==null ? (p.pend ? "pending" : "no data") : Math.round(p.got*p.max)+"/"+p.max;
+    return `<div class="wopart${p.got==null ? " wonone" : ""}"><div class="wopt"><b>${esc(p.label)}</b><span>${pts}</span></div><div class="wobar"><i class="${woTone(pct)}" style="width:${pct}%"></i></div><div class="wowhy">${esc(p.why||"")}</div></div>`;
+  }).join("");
+}
+function woInfoHTML(ds){
+  ds = ds || viewDate();
+  const gr = woGrowth(ds), rc = woRecovery(ds), ad = woAdherence(ds), kg = scoreBodyKg();
+  const tile = (l, v, sub) => `<div class="wotile"><span>${l}</span><b class="${v==null ? "" : woTone(typeof v==="number" ? v : 100)}">${v==null ? "–" : v}</b><small>${sub||""}</small></div>`;
+  let h = `<div class="wotiles">`
+    + tile("Growth", gr ? gr.score : null, gr ? (gr.live && gr.pot>gr.score ? "can reach "+gr.pot+" today" : "this week + "+(ds===todayStr() ? "today" : "this day")) : "needs a workout in 7 days")
+    + tile("Recovery", rc && rc.score!=null ? rc.score : null, rc ? "ready to train?" : "needs a workout in 14 days")
+    + tile("Adherence", ad ? ad.score : null, ad ? ad.week.done+" of "+ad.week.target+" this week" : "log workouts")
+    + `</div>`;
+  if(gr){
+    h += `<div class="irow sc-sub"><b>Muscle growth</b></div>` + woPartsHTML(gr.parts);
+    if(gr.pen.pts) h += `<div class="irow wopen">− ${gr.pen.pts}: ${r1(gr.pen.std)} drinks (${gr.pen.gkg.toFixed(1)} g alcohol per kg). Heavy drinking after training cut muscle building 24–37% (Parr et al. 2014).</div>`;
+    const ms = Object.keys(gr.sets).filter(m=>gr.sets[m]>=0.5).sort((a,b)=>gr.sets[b]-gr.sets[a]);
+    if(ms.length) h += `<div class="womus">`+ms.map(m=>`<span class="${gr.sets[m]>=WO_SET_TARGET ? "ok" : ""}">${WO_MUS_LABEL[m]} <b>${r1(gr.sets[m])}</b></span>`).join("")+`</div><div class="wowhy" style="margin:-2px 0 6px">Hard sets per muscle, last 7 days (aim ${WO_SET_TARGET}+; muscles that also worked count ½).</div>`;
+  }
+  if(rc){
+    h += `<div class="irow sc-sub"><b>Recovery</b></div>` + woPartsHTML(rc.parts);
+    if(rc.pen.pts) h += `<div class="irow wopen">− ${rc.pen.pts}: ${r1(rc.pen.std)} drinks yesterday.</div>`;
+    if(rc.mus.length){
+      h += `<div class="womus">`+rc.mus.map(x=>`<span class="${x.ok ? "ok" : "sore"}">${WO_MUS_LABEL[x.m]} <b>${x.ok ? "ready" : woWhen(x.ready, ds===todayStr() ? Date.now() : new Date(ds+"T09:00:00").getTime())}</b></span>`).join("")+`</div>`;
+    }
+    if(rc.note) h += `<div class="wowhy" style="margin:2px 0 6px">${esc(rc.note)}</div>`;
+  }
+  const wk = woWeek(ds);
+  h += `<div class="irow sc-sub"><b>Adherence</b></div>`;
+  h += `<div class="wostep"><button type="button" data-wot="-1" aria-label="Fewer workouts a week">−</button><span><b>${wk.target}</b> workouts a week${+(S.goals||{}).woPerWk>0 ? "" : " (from your activity level)"}</span><button type="button" data-wot="1" aria-label="More workouts a week">+</button></div>`;
+  const wd = []; for(let i=0;i<7;i++){ const k = addDays(wk.ws, i); wd.push(`<span class="${wk.days.indexOf(k)>=0 ? "on" : k>ds ? "fut" : ""}">${new Date(k+"T12:00:00").toLocaleDateString(undefined,{weekday:"narrow"})}</span>`); }
+  h += `<div class="woweek">${wd.join("")}</div>`;
+  if(ad) h += `<div class="irow">${ad.done} training day${ad.done===1 ? "" : "s"} in the last ${ad.span} days vs ${r1(ad.expect)} planned`+(ad.pN ? ` · protein hit on ${ad.pHit} of ${ad.pN} training days` : "")+`.</div>`;
+  /* a Health workout's own calories win; exercises logged outside one are estimated */
+  const sesD = woSessions(ds);
+  const hlK = sesD.reduce((a,s)=>a+(s.hl ? s.hl.kcal : 0), 0);
+  const manK = sesD.reduce((a,s)=>a+(s.hl && s.hl.kcal ? 0 : s.items.reduce((b,e)=>b+woKcal(e), 0)), 0);
+  if(hlK+manK>0) h += `<div class="irow sc-sub"><b>Calories burned</b></div><div class="irow">About <b>${Math.round(hlK+manK).toLocaleString()} kcal</b>${hlK>0 && manK>0 ? " (Apple Health "+Math.round(hlK)+" + estimate "+Math.round(manK)+")" : hlK>0 ? " (Apple Health)" : " (estimate: MET × your weight × time)"}. Not added to your calorie goal: your activity level already counts your training.</div>`;
+  else if(woDayList(ds).length && !(kg>0)) h += `<div class="irow sc-sub"><b>Calories burned</b></div><div class="irow">Add your weight in Your stats and Fuel estimates what each workout burned.</div>`;
+  h += `<div class="irow sc-sub"><b>Where the numbers come from</b></div>
+    <div class="irow wosrcs">10+ hard sets per muscle a week grows more (Schoenfeld et al. 2017); muscles that also worked count half a set (Pelland et al. 2024); sets taken closer to failure grow more (Robinson et al. 2024); each muscle twice a week (Schoenfeld, Ogborn &amp; Krieger 2016). Protein 1.6 g/kg a day (Morton et al. 2018) and 0.25 g/kg (20–40 g) from about 3 h before to 2 h after training (ISSN, Kerksick et al. 2017; Aragon &amp; Schoenfeld 2013). An energy deficit lowers muscle building (Areta et al. 2014); one night without sleep cut it 18% (Lamon et al. 2021). Recovery: a hard session's load fades over about 72 h, 48 h before the same muscle goes hard again (NSCA); HRV 7-day average vs your normal, flagged below −0.5 SD (Plews et al. 2013). Calories: Compendium of Physical Activities (Herrmann et al. 2024) and ACSM's running and walking equations; 1-rep max: Epley. Scores are estimates from your log, not medical advice.</div>`;
+  return h;
+}
+function woInfoContent(){ return {t:"Training", b:woInfoHTML(viewDate())}; }
+function woOpenInfo(ds){
+  woInfoDs = ds || viewDate();
+  document.querySelectorAll(".sheet.open").forEach(x=>x.classList.remove("open"));
+  document.getElementById("infoTitle").textContent = "Training";
+  document.getElementById("infoBody").innerHTML = woInfoHTML(woInfoDs);
+  document.getElementById("infoSheet").classList.add("open");
+}
+let woInfoDs = null;
+(function(){
+  const ib = document.getElementById("infoBody"); if(!ib) return;
+  ib.addEventListener("click", ev=>{
+    const b = ev.target.closest("[data-wot]"); if(!b) return;
+    const g = S.goals || (S.goals = {});
+    g.woPerWk = Math.max(1, Math.min(7, woTarget()+(+b.dataset.wot)));
+    save(); haptic();
+    ib.innerHTML = woInfoHTML(woInfoDs || viewDate());
+    if(typeof renderDiary==="function") renderDiary();
+  });
+})();
+
+/* ---------- Add / edit workout sheet ---------- */
+const WS = {ds:null, view:"list", tab:"recent", q:"", draft:null, editId:null, t:"", showDet:false};
+const woSheetEl = () => document.getElementById("wkSheet");
+const woBodyEl = () => document.getElementById("wkBody");
+function woOpen(o){
+  o = o || {};
+  WS.ds = o.ds || viewDate(); WS.q = ""; WS.t = o.t || ""; WS.editId = o.editId || null; WS.draft = null;
+  WS.tab = woRecent().length ? "recent" : "strength";
+  document.querySelectorAll(".sheet.open").forEach(x=>x.classList.remove("open"));
+  if(o.editId){
+    const e = woDayList(WS.ds).find(x=>x.id===o.editId);
+    if(!e) return;
+    woDetail(e.n, e);
+  } else if(o.view==="repeat") woRepeatView();
+  else woListView();
+  woSheetEl().classList.add("open");
+  woBodyEl().scrollTop = 0;
+}
+function woClose(){ woSheetEl().classList.remove("open"); }
+/* most recent logged entry for each exercise name, newest first */
+function woRecent(){
+  const seen = {}, out = [];
+  Object.keys(S.days||{}).sort().reverse().forEach(k=>woDayList(k).slice().reverse().forEach(e=>{
+    const key = woKey(e.n); if(seen[key]) return; seen[key] = 1; out.push({ds:k, e});
+  }));
+  return out;
+}
+function woLast(n, beforeDs){
+  const key = woKey(n), ks = Object.keys(S.days||{}).sort().reverse();
+  for(const k of ks){
+    if(beforeDs && k>beforeDs) continue;
+    const a = woDayList(k);
+    for(let i=a.length-1;i>=0;i--) if(woKey(a[i].n)===key && a[i].id!==WS.editId) return {ds:k, e:a[i]};
+  }
+  return null;
+}
+function woAll(){
+  const seen = {}, out = [];
+  woLib().concat(WO_CAT).forEach(x=>{ const k = woKey(x.n); if(seen[k]) return; seen[k] = 1; out.push(x); });
+  return out;
+}
+function woThumbHTML(x){ const im = woImg(x.n); return im ? `<img src="${im}" alt="">` : (x.k==="c" ? WK_CARDIO_ICON : WK_ICON); }
+function woResultRow(x, last){
+  const what = x.k==="c" ? "Cardio" : (x.p||[]).map(m=>WO_MUS_LABEL[m]).join(", ");
+  const sub = [WO_EQ_LABEL[x.eq] && x.eq!=="other" ? WO_EQ_LABEL[x.eq] : "", what].filter(Boolean).join(" · ") + (last ? " · last "+woSummary(last.e) : "");
+  return `<div class="arow2" data-won="${esc(x.n)}" role="button" tabindex="0"><span class="athumb woath">${woThumbHTML(x)}</span><span class="anm"><b>${esc(x.n)}</b><span>${esc(sub)}</span></span><button class="aplus" aria-label="Log ${esc(x.n)}">+</button></div>`;
+}
+function woListView(){
+  WS.view = "list";
+  document.getElementById("wkTitle").textContent = "Add workout";
+  const tabs = [["recent","Recent"],["mine","Mine"],["strength","Strength"],["cardio","Cardio"]];
+  woBodyEl().innerHTML = `<div class="shead"><input class="searchinput" id="woSearch" placeholder="Search exercises, muscles, machines" autocomplete="off" style="margin-bottom:8px"><div class="segtabs" id="woTabs">${tabs.map(t=>`<button class="segtab${WS.tab===t[0] ? " sel" : ""}" data-wt="${t[0]}">${t[1]}</button>`).join("")}</div><button class="bigbtn" id="woCreate" style="margin:10px 0 4px">+ Create new exercise</button></div><div id="woResults"></div>`;
+  const si = document.getElementById("woSearch");
+  si.value = WS.q;
+  si.oninput = ()=>{ WS.q = si.value; woPaintResults(); };
+  document.querySelectorAll("#woTabs .segtab").forEach(b=>b.onclick = ()=>{ WS.tab = b.dataset.wt; WS.q = ""; si.value = ""; document.querySelectorAll("#woTabs .segtab").forEach(x=>x.classList.toggle("sel", x===b)); woPaintResults(); });
+  document.getElementById("woCreate").onclick = ()=>woDetail(WS.q.trim(), null, true);
+  woPaintResults();
+}
+function woPaintResults(){
+  const box = document.getElementById("woResults"); if(!box) return;
+  const q = woKey(WS.q), recent = woRecent(), lastOf = {};
+  recent.forEach(r=>{ lastOf[woKey(r.e.n)] = r; });
+  let html = "";
+  if(q){
+    const words = q.split(/\s+/).filter(Boolean);
+    const hay = x => woKey(x.n+" "+(WO_EQ_LABEL[x.eq]||"")+" "+(x.k==="c" ? "cardio" : "strength")+" "+(x.p||[]).concat(x.s||[]).map(m=>WO_MUS_LABEL[m]+" "+m).join(" "));
+    const hits = woAll().filter(x=>words.every(w=>hay(x).indexOf(w)>=0));
+    html = hits.length ? hits.slice(0,40).map(x=>woResultRow(x, lastOf[woKey(x.n)])).join("")
+      : `<div class="empty">Nothing called “${esc(WS.q)}”. Tap <b>+ Create new exercise</b> to add it.</div>`;
+  } else if(WS.tab==="recent"){
+    html = recent.length ? recent.slice(0,30).map(r=>woResultRow(woFind(r.e.n) || r.e, r)).join("")
+      : `<div class="empty">No workouts logged yet. Pick one under <b>Strength</b> or <b>Cardio</b>, or create your own.</div>`;
+  } else if(WS.tab==="mine"){
+    const lib = woLib().slice().sort((a,b)=>a.n.localeCompare(b.n));
+    html = lib.length ? lib.map(x=>woResultRow(x, lastOf[woKey(x.n)])).join("")
+      : `<div class="empty">Exercises you log or create are kept here, with their photos.</div>`;
+  } else if(WS.tab==="strength"){
+    const all = woAll().filter(x=>x.k!=="c");
+    WO_MUS.forEach(m=>{
+      const g = all.filter(x=>(x.p||[])[0]===m);
+      if(g.length) html += `<div class="fhead"><span class="flabel">${WO_MUS_LABEL[m]}</span></div>`+g.map(x=>woResultRow(x, lastOf[woKey(x.n)])).join("");
+    });
+    const other = all.filter(x=>!(x.p||[]).length);
+    if(other.length) html += `<div class="fhead"><span class="flabel">Other</span></div>`+other.map(x=>woResultRow(x, lastOf[woKey(x.n)])).join("");
+  } else {
+    html = woAll().filter(x=>x.k==="c").map(x=>woResultRow(x, lastOf[woKey(x.n)])).join("");
+  }
+  box.innerHTML = html;
+  box.querySelectorAll("[data-won]").forEach(r=>{
+    r.onclick = ()=>woDetail(r.dataset.won);
+    r.onkeydown = ev=>{ if(ev.key==="Enter"){ ev.preventDefault(); r.click(); } };
+  });
+}
+function woDraftFrom(n, entry){
+  const x = woFind(n) || {}, last = entry ? null : woLast(n);
+  const src = entry || (last && last.e) || null;
+  const isToday = WS.ds===todayStr();
+  return {
+    id: entry ? entry.id : null,
+    n: (entry && entry.n) || x.n || n || "",
+    k: (src && src.k) || x.k || "s",
+    eq: (src && src.eq) || x.eq || "machine",
+    p: ((src && src.p) || x.p || []).slice(),
+    s: ((src && src.s) || x.s || []).slice(),
+    sets: src && src.k!=="c" && (src.sets||[]).length ? src.sets.map(s=>({r:s.r, w:s.w})) : [{r:"", w:""},{r:"", w:""},{r:"", w:""}],
+    rir: src && src.rir!=null ? src.rir : null,
+    dur: src && src.k==="c" ? src.dur||"" : "",
+    dist: src && src.k==="c" ? src.dist||"" : "",
+    hr: entry ? entry.hr||"" : "",
+    t: entry ? (entry.t||"") : (WS.t || (isToday ? woHHMM(woNowMin()) : "")),
+    note: entry ? entry.note||"" : "",
+    img: woImg((entry && entry.n) || x.n || n),
+    known: !!(woFind(n)) && !!n,
+    last
+  };
+}
+function woDetail(n, entry, isNew){
+  WS.view = "detail";
+  const dr = WS.draft = woDraftFrom(n, entry);
+  WS.showDet = !dr.known || !!isNew;
+  document.getElementById("wkTitle").textContent = entry ? "Edit workout" : "Log workout";
+  woPaintDetail();
+  woBodyEl().scrollTop = 0;
+  if(!dr.n){ const ni = document.getElementById("woName"); if(ni) ni.focus(); }
+}
+function woPaintDetail(){
+  const dr = WS.draft, met = woMet(), wu = woWUnit(), du = woDistUnit();
+  const chips = (arr, sel, attr) => arr.map(a=>`<button type="button" class="chip${sel(a[0]) ? " sel" : ""}" data-${attr}="${a[0]}">${a[1]}</button>`).join("");
+  const musChip = m => { const st = dr.p.indexOf(m)>=0 ? "sel" : dr.s.indexOf(m)>=0 ? "half" : ""; return `<button type="button" class="chip ${st}" data-wm="${m}">${WO_MUS_LABEL[m]}${st==="half" ? " ½" : ""}</button>`; };
+  const sub = (dr.k==="c" ? "Cardio" : dr.p.map(m=>WO_MUS_LABEL[m]).join(", ") || "Strength")+(WO_EQ_LABEL[dr.eq] && dr.eq!=="other" ? " · "+WO_EQ_LABEL[dr.eq] : "");
+  let h = `<div class="dtop"><button class="dthumb wodthumb" id="woThumb" type="button" aria-label="Add a photo of this exercise" style="position:relative">${dr.img ? `<img src="${dr.img}" alt="">` : (dr.k==="c" ? WK_CARDIO_ICON : WK_ICON)}<span class="dcam">${typeof CAM_SVG!=="undefined" ? CAM_SVG : "📷"}</span></button><input type="file" id="woPhoto" accept="image/*" hidden>
+    <div class="wonmw"><input class="woname" id="woName" value="${esc(dr.n)}" placeholder="Exercise name" autocomplete="off" aria-label="Exercise name"><span id="woSub">${esc(sub)}</span></div></div>`;
+  h += `<button type="button" class="wodettgl" id="woDetTgl">${WS.showDet ? "Hide type, equipment, muscles ‹" : "Type, equipment, muscles ›"}</button>`;
+  if(WS.showDet){
+    h += `<div class="card"><div class="dlabel">Type</div><div class="chips" id="woKind">${chips([["s","Strength"],["c","Cardio"]], v=>v===dr.k, "wk")}</div>
+      <div class="dlabel" style="margin-top:12px">Equipment</div><div class="chips" id="woEq">${chips(WO_EQ.map(e=>[e, WO_EQ_LABEL[e]]), v=>v===dr.eq, "we")}</div>
+      ${dr.k==="c" ? "" : `<div class="dlabel" style="margin-top:12px">Muscles <span class="wohintin">tap: main → also worked (½) → off</span></div><div class="chips" id="woMus">${WO_MUS.map(musChip).join("")}</div>`}</div>`;
+  }
+  if(dr.k==="c"){
+    h += `<div class="card"><div class="dlabel">Cardio</div><div class="wogrid">
+      <label>Minutes<input id="woDur" type="number" inputmode="decimal" min="0" value="${dr.dur!=="" && dr.dur!=null ? r1(+dr.dur) : ""}"></label>
+      <label>Distance (${du})<input id="woDist" type="number" inputmode="decimal" min="0" value="${+dr.dist>0 ? woDistDisp(+dr.dist) : ""}"></label>
+      <label>Avg heart rate<input id="woHr" type="number" inputmode="numeric" min="0" value="${+dr.hr>0 ? Math.round(dr.hr) : ""}"></label></div>
+      <div class="wonote" id="woCalc"></div></div>`;
+  } else {
+    h += `<div class="card"><div class="dlabel">Sets</div><div class="wosets" id="woSets"><div class="wosrow wohdr"><span>Set</span><span>Reps</span><span>Weight (${wu})</span><span></span></div>`
+      + dr.sets.map((s,i)=>`<div class="wosrow"><span class="wosn">${i+1}</span><input type="number" inputmode="numeric" min="0" data-si="${i}" data-f="r" value="${s.r!=="" && s.r!=null ? s.r : ""}" aria-label="Set ${i+1} reps"><input type="number" inputmode="decimal" min="0" step="any" data-si="${i}" data-f="w" value="${+s.w>0 ? woWDisp(+s.w) : (s.w===0 || s.w==="0" ? 0 : "")}" aria-label="Set ${i+1} weight"><button type="button" class="wosdel" data-sdel="${i}" aria-label="Remove set ${i+1}">×</button></div>`).join("")
+      + `</div><button type="button" class="ghostbtn" id="woAddSet" style="margin-top:8px">+ Add set</button>
+      <div class="dlabel" style="margin-top:14px">How hard? <span class="wohintin">reps you could still have done</span></div><div class="chips worir" id="woRir">${WO_RIR.map(r=>`<button type="button" class="chip${dr.rir===r.v ? " sel" : ""}" data-rir="${r.v}">${r.l}</button>`).join("")}</div>
+      <div class="wonote" id="woCalc"></div></div>`;
+  }
+  h += `<div class="card"><div class="wogrid"><label>Time<input id="woTime" type="time" value="${esc(dr.t||"")}"></label></div><label class="wonotes">Notes<textarea id="woNoteIn" rows="2" placeholder="Seat 4, grip wide…">${esc(dr.note||"")}</textarea></label></div>`;
+  if(dr.last && !dr.id) h += `<div class="wonote woprev">Last time (${new Date(dr.last.ds+"T12:00:00").toLocaleDateString(undefined,{month:"short", day:"numeric"})}): ${esc(woSummary(dr.last.e))}</div>`;
+  h += `<div class="dact"><button class="bigbtn" id="woLog">${dr.id ? "Save changes" : "Log workout"}</button>${dr.id ? '<button class="ghostbtn dremove" id="woDel">Remove from this day</button>' : '<button class="ghostbtn" id="woBack">← Back to exercises</button>'}</div>`;
+  woBodyEl().innerHTML = h;
+  woBindDetail();
+  woPaintCalc();
+}
+function woPaintCalc(){
+  const el = document.getElementById("woCalc"); if(!el) return;
+  const dr = WS.draft, e = woDraftEntry();
+  const bits = [];
+  if(dr.k==="c"){
+    const k = woKcal(e);
+    if(k>0) bits.push("About <b>"+Math.round(k)+" kcal</b> ("+r1(woMET(e))+" MET)");
+    if(+e.dur>0 && +e.dist>0){ const sec = Math.round(e.dur*60/(woMet() ? e.dist*1.609344 : e.dist)); bits.push(Math.floor(sec/60)+":"+String(sec%60).padStart(2,"0")+" per "+woDistUnit()); }
+  } else {
+    const b = woBestE1(e);
+    if(b>0){
+      const prev = woPrevBest(dr.n);
+      bits.push("Best set ≈ <b>"+woWDisp(b)+" "+woWUnit()+"</b> 1-rep max"+(prev>0 && b>prev+0.01 ? ' <span class="wopr">PR</span>' : prev>0 ? " (best "+woWDisp(prev)+")" : ""));
+    }
+    const hs = woHard(e); if(hs>0) bits.push(r1(hs)+" hard set"+(hs===1 ? "" : "s")+(dr.p.length ? " for "+dr.p.map(m=>WO_MUS_LABEL[m].toLowerCase()).join(", ") : ""));
+    const k = woKcal(e); if(k>0) bits.push("~"+Math.round(k)+" kcal");
+  }
+  el.innerHTML = bits.join(" · ");
+}
+function woPrevBest(n){
+  const key = woKey(n); let b = 0;
+  Object.keys(S.days||{}).forEach(k=>woDayList(k).forEach(e=>{ if(woKey(e.n)===key && e.id!==WS.draft.id) b = Math.max(b, woBestE1(e)); }));
+  return b;
+}
+function woDraftEntry(){
+  const dr = WS.draft;
+  const e = {id:dr.id || uid(), n:(dr.n||"").trim(), k:dr.k, eq:dr.eq, p:dr.p.slice(), s:dr.s.slice(), t:dr.t||""};
+  if(dr.k==="c"){
+    if(+dr.dur>0) e.dur = Math.round(+dr.dur*10)/10;
+    if(+dr.dist>0) e.dist = Math.round(+dr.dist*1000)/1000;
+    if(+dr.hr>0) e.hr = Math.round(+dr.hr);
+  } else {
+    e.sets = dr.sets.filter(s=>+s.r>0).map(s=>({r:Math.round(+s.r), w:+s.w>0 ? Math.round(+s.w*100)/100 : 0}));
+    if(dr.rir!=null) e.rir = dr.rir;
+  }
+  if(dr.note && dr.note.trim()) e.note = dr.note.trim().slice(0, 300);
+  const c = WO_CAT.find(x=>woKey(x.n)===woKey(e.n));
+  if(c && c.pace) e.pace = c.pace;
+  return e;
+}
+function woBindDetail(){
+  const dr = WS.draft, $w = id => document.getElementById(id);
+  const name = $w("woName");
+  name.oninput = ()=>{ dr.n = name.value; };
+  name.onchange = ()=>{
+    const x = woFind(name.value);
+    if(x && !dr.id){ const keep = {n:name.value, t:dr.t, note:dr.note}; WS.draft = Object.assign(woDraftFrom(x.n), keep); woPaintDetail(); }
+  };
+  $w("woThumb").onclick = ()=>$w("woPhoto").click();
+  $w("woPhoto").onchange = ()=>{
+    const f = $w("woPhoto").files && $w("woPhoto").files[0]; if(!f) return;
+    downscalePhoto(f, 320, url=>{ dr.img = url; woPaintDetail(); });
+  };
+  $w("woDetTgl").onclick = ()=>{ WS.showDet = !WS.showDet; woPaintDetail(); };
+  document.querySelectorAll("#woKind [data-wk]").forEach(b=>b.onclick = ()=>{ dr.k = b.dataset.wk; if(dr.k==="c" && dr.eq!=="cardio" && dr.eq!=="other" && dr.eq!=="bodyweight") dr.eq = "cardio"; woPaintDetail(); });
+  document.querySelectorAll("#woEq [data-we]").forEach(b=>b.onclick = ()=>{ dr.eq = b.dataset.we; woPaintDetail(); });
+  document.querySelectorAll("#woMus [data-wm]").forEach(b=>b.onclick = ()=>{
+    const m = b.dataset.wm, ip = dr.p.indexOf(m), is = dr.s.indexOf(m);
+    if(ip>=0){ dr.p.splice(ip,1); dr.s.push(m); } else if(is>=0) dr.s.splice(is,1); else dr.p.push(m);
+    woPaintDetail();
+  });
+  document.querySelectorAll("#woSets input[data-si]").forEach(inp=>inp.oninput = ()=>{
+    const s = dr.sets[+inp.dataset.si]; if(!s) return;
+    const v = inp.value==="" ? "" : +inp.value;
+    if(inp.dataset.f==="r") s.r = v; else s.w = v==="" ? "" : (woMet() ? v/KG_PER_LB : v);
+    woPaintCalc();
+  });
+  document.querySelectorAll("#woSets [data-sdel]").forEach(b=>b.onclick = ()=>{ dr.sets.splice(+b.dataset.sdel, 1); if(!dr.sets.length) dr.sets.push({r:"", w:""}); woPaintDetail(); });
+  const add = $w("woAddSet");
+  if(add) add.onclick = ()=>{ const l = dr.sets[dr.sets.length-1] || {r:"", w:""}; dr.sets.push({r:l.r, w:l.w}); woPaintDetail(); const ins = document.querySelectorAll("#woSets input[data-f='r']"); if(ins.length) ins[ins.length-1].focus(); };
+  document.querySelectorAll("#woRir [data-rir]").forEach(b=>b.onclick = ()=>{ const v = +b.dataset.rir; dr.rir = dr.rir===v ? null : v; document.querySelectorAll("#woRir .chip").forEach(c=>c.classList.toggle("sel", +c.dataset.rir===dr.rir)); woPaintCalc(); });
+  const num = (id, f) => { const el = $w(id); if(el) el.oninput = ()=>{ f(el.value==="" ? "" : +el.value); woPaintCalc(); }; };
+  num("woDur", v=>{ dr.dur = v; });
+  num("woDist", v=>{ dr.dist = v==="" ? "" : (woMet() ? v/1.609344 : v); });
+  num("woHr", v=>{ dr.hr = v; });
+  $w("woTime").oninput = ()=>{ dr.t = $w("woTime").value; };
+  $w("woNoteIn").oninput = ()=>{ dr.note = $w("woNoteIn").value; };
+  $w("woLog").onclick = woCommit;
+  const back = $w("woBack"); if(back) back.onclick = woListView;
+  const del = $w("woDel");
+  if(del) del.onclick = ()=>{ woClose(); woRemove(WS.ds, dr.id); };
+}
+function woCommit(){
+  const dr = WS.draft, e = woDraftEntry();
+  if(!e.n){ showToast("Give the exercise a name"); const n = document.getElementById("woName"); if(n) n.focus(); return; }
+  if(e.k!=="c" && !(e.sets||[]).length){ showToast("Add reps to at least one set"); return; }
+  if(e.k==="c" && !(e.dur>0) && !(e.dist>0)){ showToast("Add minutes or distance"); return; }
+  const ds = WS.ds, d = S.days[ds] || (S.days[ds] = emptyDay());
+  const list = d.workouts || (d.workouts = []);
+  const prevBest = e.k!=="c" ? woPrevBest(e.n) : 0;
+  const ix = dr.id ? list.findIndex(x=>x.id===dr.id) : -1, old = ix>=0 ? list[ix] : null;
+  if(ix>=0) list[ix] = e; else list.push(e);
+  /* your exercise list keeps the latest type, equipment, muscles and photo */
+  const lib = woLib(), key = woKey(e.n);
+  let x = lib.find(y=>woKey(y.n)===key), added = false;
+  const libOld = x ? JSON.parse(JSON.stringify(x)) : null;
+  if(!x){ x = {id:uid(), n:e.n}; lib.push(x); added = true; }
+  Object.assign(x, {n:e.n, k:e.k, eq:e.eq, p:e.p.slice(), s:e.s.slice()});
+  if(dr.img) x.img = dr.img;
+  const c = WO_CAT.find(y=>woKey(y.n)===key); if(c){ x.met = c.met; if(c.pace) x.pace = c.pace; }
+  save(); haptic(); woClose(); renderDiary();
+  const pr = e.k!=="c" && prevBest>0 && woBestE1(e)>prevBest+0.01;
+  showToast((old ? "Saved " : "Logged ")+e.n+(pr ? " · new best 💪" : ""), "Undo", ()=>{
+    const d2 = S.days[ds]; if(!d2 || !d2.workouts) return;
+    const j = d2.workouts.findIndex(y=>y.id===e.id);
+    if(old){ if(j>=0) d2.workouts[j] = old; } else if(j>=0) d2.workouts.splice(j, 1);
+    const L = woLib(), li = L.findIndex(y=>woKey(y.n)===key);
+    if(added && li>=0) L.splice(li, 1); else if(libOld && li>=0) L[li] = libOld;
+    save(); renderDiary();
+  });
+}
+function woRepeatView(){
+  WS.view = "repeat";
+  document.getElementById("wkTitle").textContent = "Repeat a workout";
+  const out = [];
+  Object.keys(S.days||{}).sort().reverse().forEach(k=>{ if(k!==WS.ds && woDayList(k).length && out.length<14) out.push(k); });
+  woBodyEl().innerHTML = out.length ? `<div class="infbody" style="padding:0 0 12px">Copies every exercise from that day, with its sets and weights, to ${WS.ds===todayStr() ? "today" : new Date(WS.ds+"T12:00:00").toLocaleDateString(undefined,{month:"short", day:"numeric"})}.</div>`
+    + out.map(k=>{ const a = woDayList(k); return `<div class="arow2" data-wrep="${k}" role="button" tabindex="0"><span class="anm"><b>${new Date(k+"T12:00:00").toLocaleDateString(undefined,{weekday:"short", month:"short", day:"numeric"})}</b><span>${esc(a.map(e=>e.n).join(", "))}</span></span><button class="aplus" aria-label="Repeat this day">+</button></div>`; }).join("")
+    : `<div class="empty">Log a workout first; then you can repeat a whole day in one tap.</div>`;
+  woBodyEl().querySelectorAll("[data-wrep]").forEach(r=>r.onclick = ()=>{
+    const src = woDayList(r.dataset.wrep), ds = WS.ds, d = S.days[ds] || (S.days[ds] = emptyDay());
+    const list = d.workouts || (d.workouts = []), now = ds===todayStr() ? woHHMM(woNowMin()) : "";
+    const copies = src.map(e=>Object.assign(JSON.parse(JSON.stringify(e)), {id:uid(), t: now || e.t || ""}));
+    copies.forEach(c=>list.push(c));
+    save(); haptic(); woClose(); renderDiary();
+    showToast("Added "+copies.length+" exercise"+(copies.length===1 ? "" : "s"), "Undo", ()=>{ const d2 = S.days[ds]; if(!d2 || !d2.workouts) return; const ids = copies.map(c=>c.id); d2.workouts = d2.workouts.filter(e=>ids.indexOf(e.id)<0); save(); renderDiary(); });
+  });
+}
+(function(){
+  const sc = document.getElementById("wkScrim"), x = document.getElementById("wkX");
+  if(sc) sc.onclick = woClose;
+  if(x) x.onclick = ()=>{ if(WS.view==="detail" && !(WS.draft && WS.draft.id)) woListView(); else woClose(); };
+})();
+/* the diary rendered before this file loaded: draw the workout panel now */
+if(typeof renderDiary==="function") renderDiary();

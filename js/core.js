@@ -173,7 +173,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.02-h";
+const APP_VERSION = "2026.12.02-i";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -692,6 +692,7 @@ function dayHasData(d){
   const a = d.alc||{};
   if((a.shot||0)+(a.beer||0)+(a.cocktail||0)>0) return true;
   if(d.vape && d.vape!=="none") return true;
+  if(Array.isArray(d.workouts) && d.workouts.length) return true; /* 2026.12.02-i */
   return false;
 }
 function allFoods(){
@@ -1593,12 +1594,17 @@ function renderDiary(){
   $("valFv").textContent = r1(t.f); $("valFg").textContent = tgtTxt(g.fat);
   $("valFiv").textContent = r1(fib);
 
+  /* 2026.12.02-i: three panels that look alike — Breakfast to Dinner, then Snacks and
+     Supplements, then Workout (js/workouts.js) */
   const mh = $("meals"); mh.innerHTML = "";
-  MEALS.forEach((m,mi) => {
+  [["breakfast","lunch","dinner"],["snacks","supplements"]].forEach(grp => {
+  const card = document.createElement("div"); card.className = "card mealcard";
+  mh.appendChild(card);
+  grp.forEach((m,mi) => {
     const items = d.meals[m]||[];
     const mc = items.reduce((a,e)=>a+(+e.cal||0),0); /* 2026.10.21-e (audit): NaN guard, matches totals() */
     const mp = items.reduce((a,e)=>a+(e.p||0),0); /* per-meal protein subtotal (2026.09.24-u) */
-    let html = `<div class="mrow${mi===MEALS.length-1 && !items.length ? "" : " noborder"}"><span class="mico" style="background:${MEAL_TINT[m]}">${MEAL_ICON[m]}</span><span class="mname">${MEAL_LABEL[m]}</span><span class="mkcal">${Math.round(mc)} kcal${mp>0.5 ? " · "+Math.round(mp)+"g P" : ""}</span><button class="mcopy" data-copy="${m}" aria-label="Copy ${MEAL_LABEL[m]} from another day">⧉</button><button class="madd" data-add="${m}" aria-label="Add to ${MEAL_LABEL[m]}">+</button></div>`;
+    let html = `<div class="mrow${mi===grp.length-1 && !items.length ? "" : " noborder"}"><span class="mico" style="background:${MEAL_TINT[m]}">${MEAL_ICON[m]}</span><span class="mname">${MEAL_LABEL[m]}</span><span class="mkcal">${Math.round(mc)} kcal${mp>0.5 ? " · "+Math.round(mp)+"g P" : ""}</span><button class="mcopy" data-copy="${m}" aria-label="Copy ${MEAL_LABEL[m]} from another day">⧉</button><button class="madd" data-add="${m}" aria-label="Add to ${MEAL_LABEL[m]}">+</button></div>`;
     if(m==="supplements" && typeof suppDueHtml==="function") html += suppDueHtml(viewDate()); /* 2026.12.01-l */
     html += items.length ? items.map(e=>{ const im = entryImg(e);
       const eqty = (e.qty==null||isNaN(e.qty)) ? 1 : e.qty; /* 2026.10.09-f: old/seed entries may lack qty/s */
@@ -1613,7 +1619,8 @@ function renderDiary(){
     }).join("") : "";
     const wrap = document.createElement("div");
     wrap.innerHTML = html;
-    while(wrap.firstChild) mh.appendChild(wrap.firstChild);
+    while(wrap.firstChild) card.appendChild(wrap.firstChild);
+  });
   });
   mh.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>openSheet(b.dataset.add));
   mh.querySelectorAll(".sn-chip[data-sn]").forEach(b=>b.onclick=()=>{
@@ -1637,6 +1644,7 @@ function renderDiary(){
       save(); renderDiary();
     });
   });
+  if(typeof woCardEl==="function") mh.appendChild(woCardEl(viewDate())); /* binds its own buttons */
 
   const wtOz = waterTarget(viewDate())*8; /* target in oz; 0 = unset, logging still works */
   const oz = fluidOz(viewDate()); /* bottles + drinks from the food log (2026.12.02-h) */

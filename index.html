@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#5b5bf0">
 <title>Fuel — Nutrition Tracker</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27white%27%2F%3E%3Cpolygon%20points%3D%278%2C8%2056%2C8%2056%2C17%2029%2C31%2056%2C31%2056%2C40%208%2C40%208%2C31%2035%2C17%208%2C17%27%20fill%3D%27black%27%2F%3E%3Ctext%20x%3D%2732%27%20y%3D%2754%27%20font-family%3D%27Arial%2Csans-serif%27%20font-weight%3D%27900%27%20font-size%3D%278%27%20text-anchor%3D%27middle%27%20fill%3D%27black%27%20textLength%3D%2748%27%20lengthAdjust%3D%27spacingAndGlyphs%27%3ENUTRITION%3C%2Ftext%3E%3C%2Fsvg%3E">
-<link rel="stylesheet" href="styles.css?v=2026.12.02-h">
+<link rel="stylesheet" href="styles.css?v=2026.12.02-i">
 </head>
 <body>
 <div id="app">
@@ -120,7 +120,7 @@
       <div class="mcard"><div class="mlabel">Fat</div><div class="mval"><i id="valFv">0</i><small> / <span id="valFg">0</span>g</small></div><div class="mbar"><i id="barF" style="background:linear-gradient(90deg,#fb6f84,#ff9eb0)"></i></div></div>
       <div class="mcard"><div class="mlabel">Fiber</div><div class="mval"><i id="valFiv">0</i><small> / <span id="valFig">0</span>g</small></div><div class="mbar"><i id="barFi" style="background:linear-gradient(90deg,#a78bfa,#c4b5fd)"></i></div></div>
     </div>
-    <div class="card mealcard" id="meals"></div>
+    <div class="mealcards" id="meals"></div><!-- 2026.12.02-i: Breakfast–Dinner, Snacks + Supplements, Workout -->
 
     <div class="card watercard dcard">
       <div class="whead dhead" data-d="water" role="button" tabindex="0" aria-label="Water details"><span style="display:flex;align-items:center;gap:8px"><span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3.5c3.2 4.3 5.8 7.7 5.8 10.7a5.8 5.8 0 1 1-11.6 0C6.2 11.2 8.8 7.8 12 3.5z"/></svg></span><b>Water</b><button class="ginfo" id="waterInfo" aria-label="About your water target">i</button></span><span style="display:flex;align-items:center;gap:8px"><span class="wlbl" id="waterLabel"></span><span class="chev2 dchev">›</span></span></div>
@@ -960,6 +960,17 @@
 </div>
 <div id="toast" style="display:none"><span id="toastMsg"></span><button id="toastBtn"></button></div>
 
+<!-- ADD WORKOUT SHEET (2026.12.02-i, js/workouts.js) -->
+<div class="sheet" id="wkSheet" role="dialog" aria-label="Add workout">
+  <div class="scrim" id="wkScrim"></div>
+  <div class="panel">
+    <div class="grab"></div>
+    <button class="xbtn" id="wkX" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg></button>
+    <h2 id="wkTitle">Add workout</h2>
+    <div class="body" id="wkBody"></div>
+  </div>
+</div>
+
 <!-- NUTRIENT TARGET SHEET -->
 <div class="sheet" id="nsheet">
   <div class="scrim" id="nScrim"></div>
@@ -1140,15 +1151,16 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.02-h"></script>
-<script src="js/app.js?v=2026.12.02-h"></script>
-<script src="js/gestures.js?v=2026.12.02-h"></script>
-<script src="js/autopilot.js?v=2026.12.02-h"></script>
-<script src="js/health.js?v=2026.12.02-h"></script>
-<script src="js/meals.js?v=2026.12.02-h"></script>
-<script src="js/supps.js?v=2026.12.02-h"></script>
-<script src="js/assistant.js?v=2026.12.02-h"></script>
-<script src="js/talk.js?v=2026.12.02-h"></script>
-<script src="js/boot.js?v=2026.12.02-h"></script>
+<script src="js/core.js?v=2026.12.02-i"></script>
+<script src="js/app.js?v=2026.12.02-i"></script>
+<script src="js/gestures.js?v=2026.12.02-i"></script>
+<script src="js/autopilot.js?v=2026.12.02-i"></script>
+<script src="js/health.js?v=2026.12.02-i"></script>
+<script src="js/meals.js?v=2026.12.02-i"></script>
+<script src="js/supps.js?v=2026.12.02-i"></script>
+<script src="js/workouts.js?v=2026.12.02-i"></script>
+<script src="js/assistant.js?v=2026.12.02-i"></script>
+<script src="js/talk.js?v=2026.12.02-i"></script>
+<script src="js/boot.js?v=2026.12.02-i"></script>
 </body>
 </html>

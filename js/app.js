@@ -1656,8 +1656,8 @@ function insightTrainingWeek(){
   return {key:"train", conf:"solid",
     title: sessions+" session"+(sessions===1?"":"s")+" in the last 7 days",
     copy: todayDone ? "Workout logged today — acute exercise reliably lifts perceived energy (Loy et al. 2013)." :
-      (sessions===0 ? "Training log is empty — log a session and it shows up here." : "Sessions logged. Keep the streak going."),
-    ev:"Training days come from your training log (done sessions in the last 7 days)."};
+      (sessions===0 ? "No workouts in the last 7 days — log one with + on the diary's Workout panel." : "Sessions logged. Keep the streak going."),
+    ev:"Training days come from the diary's Workout panel and your Apple Health workouts (last 7 days)."};
 }
 function insightSodiumVsBloat(){
   const avg = rollingAvg("sodium",7);
@@ -3342,6 +3342,7 @@ function syncWeightFromLog(newLb, dateStr){
 /* ============ GOALS: collapsible sections + info buttons ============ */
 /* Goals section explainers shown behind the ⓘ buttons */
 function infoContent(k){
+  if(k==="training") return typeof woInfoContent==="function" ? woInfoContent() : null; /* 2026.12.02-i: js/workouts.js */
   if(k==="goaldetail"){
     const g = S.goals, fg = g.formula || formulaGoal(), tot = goalTotal();
     if(!fg || !(tot>0)) return {t:"Your calorie goal", b:`<div class="irow">Add your sex, age, height and weight in <b>Your stats</b> and your goal is calculated from them — never from your food log.</div>`};
@@ -3542,7 +3543,7 @@ try{
    Every explainer lives in infoContent(); this index groups them so the app
    surface stays clean of paragraphs. ⓘ buttons next to main titles land here. */
 const INFO_CATS = [
-  {id:"diary",    label:"Diary & logging",  keys:["waterinfo","streakinfo","nicphase","alcphase","energy","scores","badges","schedule"]},
+  {id:"diary",    label:"Diary & logging",  keys:["waterinfo","streakinfo","nicphase","alcphase","energy","scores","training","badges","schedule"]},
   {id:"goals",    label:"Goals & targets",  keys:["activity","calorie","macros","water","advanced"]},
   {id:"progress", label:"Progress & insights", keys:["wtgoal","milestone","bmi","calcheck","insights"]},
   {id:"nutrients",label:"Nutrients",        keys:["nutrients"]},
@@ -3589,6 +3590,8 @@ function trainDay(ds){
   const wd = new Date(ds+"T12:00:00").getDay();
   const dn = t.done[ds];
   if(dn) return {train:true, split:dn.split, done:true};
+  /* 2026.12.02-i: a day with a logged workout or an Apple Health workout is a training day */
+  if(typeof woDayHas==="function" && woDayHas(ds)) return {train:true, split:"", done:true};
   const plan = t.sched[wd];
   if(plan) return {train:true, split:plan.split, done:false};
   return {train:false};
@@ -3619,7 +3622,7 @@ function muscleStats(){
   const avgSurPct = (n && maint>0) ? (calSur/n)/maint*100 : 0;
   const protPerKg = (n && wAvg>0) ? (prot/n)/(wAvg/2.20462) : 0;
   let sess = 0;
-  for(const k in S.training.done) if(k>=ws[0].d && k<=ws[ws.length-1].d) sess++;
+  for(let i=0;i<=spanD;i++) if(trainDay(addDays(ws[0].d, i)).done) sess++; /* 2026.12.02-i: Workout panel + Apple Health */
   const sessWk = weeks>0 ? sess/weeks : 0;
   let lean = 0.45;
   if(avgSurPct>0 && avgSurPct<=20) lean += 0.10;

@@ -152,7 +152,7 @@ function hlWoName(t){
 function hlParser(){
   const add = {}, avg = {}, hr = {}, sleep = {}, stand = {}, act = {}, wo = {}, woSeen = {}, srcs = {};
   const events = [], wlist = [], mass = {}, fat = {}, me = {dob:"", sex:""}, aeW = {};
-  let carry = "", exportDate = "", cur = null, recs = 0, any = false, height = null;
+  let carry = "", exportDate = "", cur = null, recs = 0, any = false, height = null, curWo = null;
   function bump(map, key, sub, v){ const o = map[key] || (map[key] = {}); o[sub] = (o[sub]||0) + v; }
   function rec(buf, i, j){
     const type = hlAttr(buf, "type", i, j); if(!type) return;
@@ -226,6 +226,7 @@ function hlParser(){
     }
   }
   function workout(buf, i, j){
+    curWo = null;
     const s = hlAttr(buf, "startDate", i, j); if(!s) return;
     const key = s.slice(0,16); if(woSeen[key]) return; woSeen[key] = 1;
     let m = hlNum(hlAttr(buf, "duration", i, j));
@@ -235,7 +236,29 @@ function hlParser(){
     if(!(m>0 && m<1440)) m = 0;
     const day = s.slice(0,10), o = wo[day] || (wo[day] = {n:0, m:0});
     o.n++; o.m += m; recs++;
-    wlist.push({d:key, t:hlWoName(hlAttr(buf, "workoutActivityType", i, j)), m:Math.round(m)});
+    const w = {d:key, t:hlWoName(hlAttr(buf, "workoutActivityType", i, j)), m:Math.round(m)};
+    /* 2026.12.02-i: calories and distance for the diary's Workout panel. Older exports put
+       them on the Workout tag; newer ones in WorkoutStatistics children (read below). */
+    let k = hlNum(hlAttr(buf, "totalEnergyBurned", i, j));
+    if(k>0){ if(hlAttr(buf, "totalEnergyBurnedUnit", i, j)==="kJ") k /= 4.184; w.k = Math.round(k); }
+    const di = hlNum(hlAttr(buf, "totalDistance", i, j));
+    if(di>0) w.km = Math.round(hlConv("di", di, hlAttr(buf, "totalDistanceUnit", i, j))*100)/100;
+    wlist.push(w);
+    if(buf.charCodeAt(j-1)!==47) curWo = w; /* not self-closing: statistics follow */
+  }
+  function woStat(buf, i, j){
+    const ty = hlAttr(buf, "type", i, j) || "";
+    if(ty==="HKQuantityTypeIdentifierActiveEnergyBurned"){
+      let v = hlNum(hlAttr(buf, "sum", i, j));
+      if(v>0){ if(hlAttr(buf, "unit", i, j)==="kJ") v /= 4.184; curWo.k = Math.round(v); }
+    }else if(ty===HL_T_HR){
+      const a = hlNum(hlAttr(buf, "average", i, j)), x = hlNum(hlAttr(buf, "maximum", i, j));
+      if(a>20 && a<260) curWo.h = Math.round(a);
+      if(x>20 && x<260) curWo.hx = Math.round(x);
+    }else if(ty.indexOf("Distance")>=0){
+      const v = hlNum(hlAttr(buf, "sum", i, j));
+      if(v>0) curWo.km = Math.round(hlConv("di", v, hlAttr(buf, "unit", i, j))*100)/100;
+    }
   }
   function summary(buf, i, j){
     const d = hlAttr(buf, "dateComponents", i, j); if(!d) return;
@@ -247,7 +270,7 @@ function hlParser(){
   function tag(buf, i, j){
     const c = buf.charCodeAt(i+1);
     if(c===82){ if(buf.startsWith("Record ", i+1)) rec(buf, i, j); return; }               /* R */
-    if(c===47){ if(cur && buf.startsWith("/Record", i+1)){ events.push(cur); cur = null; } return; } /* / */
+    if(c===47){ if(cur && buf.startsWith("/Record", i+1)){ events.push(cur); cur = null; } else if(curWo && buf.startsWith("/Workout>", i+1)) curWo = null; return; } /* / */
     if(c===77){                                                                              /* M */
       if(buf.startsWith("Me ", i+1)){ /* the Health app's own profile: birthday and sex */
         me.dob = hlAttr(buf, "HKCharacteristicTypeIdentifierDateOfBirth", i, j) || "";
@@ -259,7 +282,7 @@ function hlParser(){
       }
       return;
     }
-    if(c===87){ if(buf.startsWith("Workout ", i+1)) workout(buf, i, j); return; }          /* W */
+    if(c===87){ if(buf.startsWith("Workout ", i+1)) workout(buf, i, j); else if(curWo && buf.startsWith("WorkoutStatistics ", i+1)) woStat(buf, i, j); return; } /* W */
     if(c===65){ if(buf.startsWith("ActivitySummary ", i+1)) summary(buf, i, j); return; }  /* A */
     if(c===69){ if(buf.startsWith("ExportDate ", i+1)) exportDate = hlAttr(buf, "value", i, j) || ""; return; } /* E */
     if(c===72){ if(buf.startsWith("HealthData", i+1)) any = true; }                         /* H */
@@ -313,7 +336,7 @@ function hlParser(){
     const keep0 = Object.keys(days).sort()[0] || "";
     events.sort((a,b)=>a.d<b.d?-1:1);
     wlist.sort((a,b)=>a.d<b.d?-1:1);
-    return {v:2, days:days, events:events.filter(e=>e.d.slice(0,10)>=keep0), workouts:wlist.slice(-40),
+    return {v:2, days:days, events:events.filter(e=>e.d.slice(0,10)>=keep0), workouts:wlist.slice(-300), /* 2026.12.02-i: was 40; the Workout panel reads them by day */
       exportDate:exportDate, imported:Date.now(), sources:Object.keys(srcs).slice(0,8), recs:recs, isHealth:any||!!exportDate,
       me:(me.dob || me.sex) ? me : null, ht:height ? r(height.v, 1) : 0};
   }
@@ -1132,7 +1155,7 @@ function renderHMetric(){
   if(hlCur==="wo" && (h.workouts||[]).length){
     const recent = h.workouts.filter(w=>w.d.slice(0,10)>=keys[0]).slice(-8).reverse();
     if(recent.length) html += '<div class="card"><div class="hl-ctitle">Recent workouts</div><div class="hl-wlist">'
-      + recent.map(w=>'<div><span>'+esc(w.t)+'</span><span>'+esc(hlDate(w.d.slice(0,10)))+' · '+w.m+' min</span></div>').join("")+'</div></div>';
+      + recent.map(w=>'<div><span>'+esc(w.t)+'</span><span>'+esc(hlDate(w.d.slice(0,10)))+' · '+w.m+' min'+(w.k>0 ? ' · '+w.k+' kcal' : '')+'</span></div>').join("")+'</div></div>';
   }
   /* about, in three short labeled lines */
   html += '<div class="card hl-about"><div class="hl-ctitle">About '+esc(M.short && M.short.length<5 ? M.short : M.n.toLowerCase())+'</div>'

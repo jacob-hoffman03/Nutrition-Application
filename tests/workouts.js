@@ -1,0 +1,196 @@
+/* Workout panel (2026.12.02-i).
+   1. The diary's meal card is three panels that look alike: Breakfast–Dinner, Snacks +
+      Supplements, Workout.
+   2. Log an exercise like a food: starter list (machine, barbell…), sets × reps × weight,
+      effort, a photo that stays with the exercise, cardio minutes/distance, edit, undo,
+      repeat a past day, PRs, metric units.
+   3. Growth, recovery and adherence scores, worked by hand below.
+   4. Apple Health workouts: calories, heart rate and distance from the export, shown on
+      their day, with the exercises logged during them grouped under them. */
+const { JSDOM } = require("jsdom");
+const html = require("./_harness").appHtml();
+
+let pass = 0, fail = 0;
+const ok = (cond, name) => { if (cond) { pass++; console.log("  ✓ " + name); } else { fail++; console.log("  ✗ FAIL: " + name); } };
+const tick = ms => new Promise(r => setTimeout(r, ms || 80));
+
+(async () => {
+  const errors = [];
+  const dom = new JSDOM(html, {
+    url: "https://localhost/", runScripts: "dangerously", pretendToBeVisual: true,
+    beforeParse(w) {
+      w.addEventListener("error", e => errors.push(String(e.message)));
+      w.localStorage.setItem("fuel.flags.v1", JSON.stringify({ zeroReset: 1, calcNet: 1, snap1: 1, liq1: 1 }));
+    }
+  });
+  const w = dom.window, d = w.document;
+  await tick();
+  const ev = x => w.eval(x), $ = id => d.getElementById(id);
+  const input = (el, v) => { el.value = v; el.dispatchEvent(new w.Event("input", { bubbles: true })); };
+  ev(`S.customFoods.push({n:"Chicken breast", s:"4 oz (113 g)", g:113, cal:187, p:35, c:0, f:4, nutrs:[], kind:"food"});
+    S.goals.maintenance = 2600; S.goals.surplus = 250; S.goals.mode = "lean"; S.goals.protein = 150; S.goals.carbs = 330; S.goals.fat = 80;
+    S.goals.profile.activityKey = "moderate"; S.goals.profile.sex = "m"; S.goals.profile.weightLb = 180; S.goals.profile.units = "imp";
+    S.weights = []; S.exercises = []; S.days = {}; dayOffset = 0; save(); renderDiary();`);
+  const T = ev("todayStr()"), A = ev("addDays(todayStr(),-3)"), B = ev("addDays(todayStr(),-1)"), C = ev("addDays(todayStr(),-2)");
+
+  console.log("three panels");
+  const cards = [...d.querySelectorAll("#meals > .card.mealcard")];
+  ok(cards.length === 3, "the diary shows three meal-style panels, got " + cards.length);
+  ok(cards[0] && /Breakfast/.test(cards[0].textContent) && /Lunch/.test(cards[0].textContent) && /Dinner/.test(cards[0].textContent) && !/Snacks/.test(cards[0].textContent), "panel 1: Breakfast, Lunch, Dinner");
+  ok(cards[1] && /Snacks/.test(cards[1].textContent) && /Supplements/.test(cards[1].textContent) && !/Dinner/.test(cards[1].textContent), "panel 2: Snacks and Supplements");
+  ok(cards[2] && cards[2].id === "woCard" && /Workout/.test(cards[2].textContent) && /0 workouts/.test(cards[2].querySelector(".mkcal").textContent), "panel 3: Workout, with a workout count where meals show kcal");
+  ok(d.querySelectorAll("#meals [data-add]").length === 5 && !cards[2].querySelector("[data-add]"), "the five food + buttons still work; the workout + is its own");
+  ok(d.querySelectorAll("#woBody").length === 1 && d.querySelectorAll("#wkBody").length === 1, "no id clash with the weight outlook card");
+
+  console.log("log an exercise like a food");
+  cards[2].querySelector("[data-woadd]").click();
+  ok($("wkSheet").classList.contains("open") && $("wkTitle").textContent === "Add workout", "+ opens the Add workout sheet");
+  ok(d.querySelector('#woTabs .segtab.sel').dataset.wt === "strength", "with nothing logged yet it opens on the Strength list");
+  ok([...d.querySelectorAll("#woResults [data-won]")].some(r => r.dataset.won === "Leg press") && /Machine · Quads, Glutes/.test(d.querySelector('#woResults [data-won="Leg press"]').textContent), "starter list: equipment and muscles per exercise");
+  input($("woSearch"), "machine chest");
+  const found = [...d.querySelectorAll("#woResults [data-won]")].map(r => r.dataset.won);
+  ok(found.includes("Chest press machine") && found.includes("Pec deck fly") && !found.includes("Bench press") && !found.includes("Leg press"), "search matches equipment and muscles: “machine chest” → " + found.join(", "));
+  input($("woSearch"), "");
+  d.querySelector('#woResults [data-won="Bench press"]').click();
+  ok($("wkTitle").textContent === "Log workout" && $("woName").value === "Bench press" && /Chest · Barbell/.test($("woSub").textContent), "tapping it opens the log form");
+  const rows = () => [...d.querySelectorAll("#woSets .wosrow:not(.wohdr)")];
+  ok(rows().length === 3 && /Weight \(lb\)/.test($("woSets").textContent), "three empty sets to start, in lb");
+  rows().forEach(r => { input(r.querySelector('[data-f="r"]'), "8"); input(r.querySelector('[data-f="w"]'), "185"); });
+  d.querySelector('#woRir [data-rir="1.5"]').click();
+  ok(/≈ <b>234\.3 lb<\/b> 1-rep max/.test($("woCalc").innerHTML), "best set ≈ 1-rep max (Epley 185 × (1 + 8/30) = 234.3): " + $("woCalc").textContent);
+  ok(/3 hard sets for chest/.test($("woCalc").textContent), "and how many hard sets it gives the chest");
+  $("woTime").value = "18:00"; $("woTime").dispatchEvent(new w.Event("input"));
+  const dataUrl = "data:image/jpeg;base64,AAAA";
+  ev(`WS.draft.img = ${JSON.stringify(dataUrl)}`);
+  $("woLog").click();
+  let e = ev(`S.days[todayStr()].workouts[0]`);
+  ok(e && e.n === "Bench press" && e.sets.length === 3 && e.sets[0].r === 8 && e.sets[0].w === 185 && e.rir === 1.5 && e.t === "18:00" && e.p.join() === "chest", "logged: 3 × 8 @ 185 lb, 1–2 reps left, chest");
+  ok(!$("wkSheet").classList.contains("open"), "the sheet closes");
+  let card = $("woCard");
+  ok(/1 workout/.test(card.querySelector(".mkcal").textContent) && /3 × 8 · 185 lb · Barbell/.test(card.textContent) && /3 sets/.test(card.textContent), "the panel shows it: “3 × 8 · 185 lb · Barbell”, 3 sets");
+  ok(ev(`S.exercises.length`) === 1 && ev(`S.exercises[0].img`) === dataUrl && card.querySelector(".worow img") && card.querySelector(".worow img").getAttribute("src") === dataUrl, "the photo stays with the exercise and shows on the row");
+  $("toastBtn").click();
+  ok(ev(`S.days[todayStr()].workouts.length`) === 0 && ev(`S.exercises.length`) === 0, "Undo takes the log and the new exercise back out");
+
+  console.log("PRs, edit, metric, cardio");
+  const bench = (ds, sets, t, rir) => ev(`(()=>{ const k=${JSON.stringify(ds)}; if(!S.days[k]) S.days[k]=emptyDay(); const e={id:uid(), n:"Bench press", k:"s", eq:"barbell", p:["chest"], s:["triceps","shoulders"], t:${JSON.stringify(t || "18:00")}, sets:${JSON.stringify(sets)}, rir:${rir == null ? 1.5 : rir}}; (S.days[k].workouts||(S.days[k].workouts=[])).push(e); save(); return e.id; })()`);
+  const six = w8 => Array.from({ length: 6 }, () => ({ r: 8, w: w8 }));
+  bench(A, six(185)); bench(B, six(190));
+  ev(`dayOffset = -1; renderDiary();`);
+  ok($("woCard").querySelector(".wopr"), "beating every earlier log of that exercise marks a PR");
+  ev(`dayOffset = -3; renderDiary();`);
+  ok(!$("woCard").querySelector(".wopr"), "the first log of an exercise isn't a PR");
+  ev(`dayOffset = -1; renderDiary();`);
+  const bid = ev(`S.days[addDays(todayStr(),-1)].workouts[0].id`);
+  $("woCard").querySelector(`[data-woid="${bid}"]`).click();
+  ok($("wkTitle").textContent === "Edit workout" && rows().length === 6 && $("woLog").textContent === "Save changes", "tapping a row opens it to edit");
+  input(rows()[5].querySelector('[data-f="r"]'), "6");
+  $("woLog").click();
+  ok(ev(`S.days[addDays(todayStr(),-1)].workouts.length`) === 1 && ev(`S.days[addDays(todayStr(),-1)].workouts[0].id`) === bid && ev(`S.days[addDays(todayStr(),-1)].workouts[0].sets[5].r`) === 6, "Save changes edits it in place");
+  ev(`S.days[addDays(todayStr(),-1)].workouts[0].sets[5].r = 8; save();`);
+  ev(`S.goals.profile.units = "met"; dayOffset = 0; save(); renderDiary();`);
+  ev(`woOpen({ds:todayStr()}); woDetail("Leg press");`);
+  ok(/Weight \(kg\)/.test($("woSets").textContent), "metric units: weights in kg");
+  input(rows()[0].querySelector('[data-f="r"]'), "10"); input(rows()[0].querySelector('[data-f="w"]'), "100");
+  $("woLog").click();
+  ok(Math.abs(ev(`S.days[todayStr()].workouts[0].sets[0].w`) - 220.46) < 0.01 && /1 × 10 · 100 kg/.test($("woCard").textContent), "100 kg is stored as 220.46 lb and shown as 100 kg: " + $("woCard").querySelector(".worow .nmsub").textContent);
+  ev(`woOpen({ds:todayStr()}); woDetail("Running");`);
+  ok($("woDur") && /Distance \(km\)/.test($("wkBody").textContent) && !$("woSets"), "cardio asks for minutes, distance (km) and heart rate instead of sets");
+  input($("woDur"), "30"); input($("woDist"), "5");
+  ok(/About <b>430 kcal<\/b> \(10\.5 MET\)/.test($("woCalc").innerHTML) && /6:00 per km/.test($("woCalc").textContent), "5 km in 30 min: ACSM running VO2 → 10.5 MET × 81.6 kg × 0.5 h ≈ 430 kcal, 6:00 per km: " + $("woCalc").textContent);
+  $("woLog").click();
+  e = ev(`S.days[todayStr()].workouts.find(x=>x.n==="Running")`);
+  ok(e && e.k === "c" && Math.abs(e.dist - 3.107) < 0.001 && e.dur === 30 && e.pace === "run", "stored as 3.107 miles, 30 min");
+  ok(/~430 kcal/.test($("woCard").textContent) && /30 min/.test($("woCard").textContent), "the row shows ~430 kcal and 30 min");
+  ev(`S.goals.profile.units = "imp"; S.days[todayStr()].workouts = []; S.exercises = []; save(); renderDiary();`);
+
+  console.log("growth score");
+  /* A (3 days ago) and B (yesterday): 6 hard sets of bench at 6 PM, then 4 chicken breasts (140 g protein) at dinner */
+  const dinner = ds => ev(`(()=>{ const k=${JSON.stringify(ds)}; const e=snapEntry(findFood("Chicken breast"), 4); S.days[k].meals.dinner.push(e); save(); })()`);
+  dinner(A); dinner(B);
+  const g = ev(`woGrowth(addDays(todayStr(),-1))`);
+  const part = (o, k) => o.parts.find(p => p.k === k);
+  ok(part(g, "stim").got === 1 && part(g, "freq").got === 1, "12 hard chest sets this week on 2 days: sets 35/35, twice a week 10/10");
+  ok(part(g, "prot").got === 1 && /140 of 131 g ✓/.test(part(g, "prot").why), "140 g protein vs 1.6 g/kg × 81.6 kg = 131 g: 20/20");
+  ok(part(g, "peri").got === 1, "dinner (usual 6:30 PM) lands within 2 h after the 6 PM workout: 15/15");
+  ok(part(g, "energy").got === 0, "748 kcal is far under the day's goal: 0/10");
+  ok(part(g, "sleep").got === null, "no Health import: sleep is left out, not counted as zero");
+  ok(g.score === 89, "growth = (35 + 10 + 20 + 15 + 0) / 90 = 89, got " + g.score);
+  ev(`S.days[addDays(todayStr(),-1)].alc = {shot:0, beer:6, cocktail:0}; save();`);
+  ok(ev(`woGrowth(addDays(todayStr(),-1)).score`) === 79, "6 drinks = 84 g alcohol = 1.03 g/kg: −10 (Parr 2014) → 79, got " + ev(`woGrowth(addDays(todayStr(),-1)).score`));
+  ev(`delete S.days[addDays(todayStr(),-1)].alc; save();`);
+  ok(ev(`woGrowth(addDays(todayStr(),-12))`) === null, "no training in the 7 days before: no growth score");
+
+  console.log("recovery score");
+  const r = ev(`woRecovery(addDays(todayStr(),-2))`);
+  const fr = part(r, "fresh");
+  ok(fr && Math.abs(fr.got - (0.525 + 0.7625 * 2) / 3) < 0.001, "15 h after 6 chest sets: chest 47.5% loaded, triceps/shoulders (½ sets) 24% → fresh " + (fr && fr.got.toFixed(3)));
+  ok(part(r, "fuel").got === 0.5, "yesterday's food: protein hit, calories short → half");
+  ok(r.score === 63, "recovery = (0.683 × 35 + 7.5) / 50 = 63, got " + r.score);
+  ok(r.mus.find(x => x.m === "chest") && !r.mus.find(x => x.m === "chest").ok && /Chest ready/.test(fr.why), "chest isn't ready until 48 h after 6+ sets: " + fr.why);
+  ok(ev(`woRecovery(addDays(todayStr(),-30))`) === null, "no workouts in 14 days: no recovery score");
+
+  console.log("adherence");
+  const ad = ev(`woAdherence(addDays(todayStr(),-1))`);
+  ok(ad.target === 4 && ad.done === 2 && ad.pHit === 2 && ad.pN === 2, "Moderate activity → 4 a week; 2 training days, protein hit on both");
+  ok(ad.score === 65, "adherence = 70% × 2/4 + 30% × 2/2 = 65, got " + ad.score);
+  ok(ev(`trainDay(addDays(todayStr(),-1)).done`) === true && !ev(`trainDay(addDays(todayStr(),-2)).done`), "training days feed the rest of the app (trainDay)");
+  ok(/2 sessions in the last 7 days/.test(ev(`insightTrainingWeek().title`)), "the Progress training insight counts them");
+  ok(ev(`dayHasData({meals:{}, workouts:[{n:"x"}]})`) === true, "a workout-only day counts as a logged day");
+
+  console.log("the panel's scores and the Training sheet");
+  ev(`dayOffset = -1; renderDiary();`);
+  card = $("woCard");
+  ok(/1 workout · 89 growth/.test(card.querySelector(".mkcal").textContent), "on a training day the header reads “1 workout · 89 growth”: " + card.querySelector(".mkcal").textContent);
+  ok(/Growth\s*89/.test(card.querySelector(".wostrip").textContent) && /This week/.test(card.querySelector(".wostrip").textContent), "the strip shows growth, recovery and this week");
+  card.querySelector(".wostrip").click();
+  ok($("infoSheet").classList.contains("open") && $("infoTitle").textContent === "Training" && /Muscle growth/.test($("infoBody").textContent) && /Schoenfeld/.test($("infoBody").textContent), "tapping it opens the Training sheet with the parts and sources");
+  $("infoBody").querySelector('[data-wot="-1"]').click();
+  ok(ev(`S.goals.woPerWk`) === 3 && /3 workouts a week/.test($("infoBody").textContent), "the weekly target can be set: 4 → 3");
+  ev(`closeInfoSheet(); dayOffset = -2; renderDiary();`);
+  ok(/0 workouts · 63 recovery/.test($("woCard").querySelector(".mkcal").textContent), "on a rest day it shows recovery instead: " + $("woCard").querySelector(".mkcal").textContent);
+
+  console.log("repeat a past day");
+  ev(`dayOffset = 0; renderDiary();`);
+  $("woCard").querySelector("[data-wocopy]").click();
+  ok($("wkTitle").textContent === "Repeat a workout" && d.querySelectorAll("#wkBody [data-wrep]").length === 2, "⧉ lists the days with workouts");
+  d.querySelector(`#wkBody [data-wrep="${B}"]`).click();
+  ok(ev(`S.days[todayStr()].workouts.length`) === 1 && ev(`S.days[todayStr()].workouts[0].sets.length`) === 6 && ev(`S.days[todayStr()].workouts[0].id`) !== bid, "one tap copies that day's exercises with their sets");
+  $("toastBtn").click();
+  ok(ev(`S.days[todayStr()].workouts.length`) === 0, "…and Undo removes them");
+
+  console.log("Apple Health workouts");
+  const Tz = (k, h, m) => k + " " + String(h).padStart(2, "0") + ":" + String(m || 0).padStart(2, "0") + ":00 -0500";
+  const xml = '<?xml version="1.0"?>\n<HealthData locale="en_US">\n <ExportDate value="' + Tz(T, 9) + '"/>\n'
+    + ' <Record type="HKQuantityTypeIdentifierStepCount" sourceName="Watch" unit="count" startDate="' + Tz(B, 8) + '" endDate="' + Tz(B, 8, 30) + '" value="5000"/>\n'
+    + ' <Workout workoutActivityType="HKWorkoutActivityTypeTraditionalStrengthTraining" duration="50" durationUnit="min" sourceName="Watch" startDate="' + Tz(B, 17, 30) + '" endDate="' + Tz(B, 18, 20) + '">\n'
+    + '  <MetadataEntry key="HKIndoorWorkout" value="1"/>\n'
+    + '  <WorkoutStatistics type="HKQuantityTypeIdentifierActiveEnergyBurned" startDate="' + Tz(B, 17, 30) + '" endDate="' + Tz(B, 18, 20) + '" sum="310.4" unit="Cal"/>\n'
+    + '  <WorkoutStatistics type="HKQuantityTypeIdentifierHeartRate" startDate="' + Tz(B, 17, 30) + '" endDate="' + Tz(B, 18, 20) + '" average="128.2" minimum="80" maximum="165" unit="count/min"/>\n'
+    + ' </Workout>\n'
+    + ' <Workout workoutActivityType="HKWorkoutActivityTypeRunning" duration="30" durationUnit="min" totalDistance="5" totalDistanceUnit="km" totalEnergyBurned="1255.2" totalEnergyBurnedUnit="kJ" sourceName="Watch" startDate="' + Tz(A, 7) + '" endDate="' + Tz(A, 7, 30) + '"/>\n'
+    + '</HealthData>\n';
+  const res = ev(`(()=>{ const p = hlParser(); const x = ${JSON.stringify(xml)}; for(let i=0;i<x.length;i+=61) p.push(x.slice(i,i+61)); return p.finish(); })()`);
+  const lift = res.workouts.find(x => /Strength/.test(x.t)), run = res.workouts.find(x => x.t === "Running");
+  ok(lift && lift.k === 310 && lift.h === 128 && lift.hx === 165 && lift.m === 50, "newer exports: calories and heart rate from WorkoutStatistics (310 kcal, 128 avg, 165 max)");
+  ok(run && run.k === 300 && run.km === 5, "older exports: totalEnergyBurned in kJ (1,255 kJ = 300 kcal) and distance on the Workout tag");
+  ev(`hlSave(${JSON.stringify(res)}); dayOffset = -1; renderDiary();`);
+  card = $("woCard");
+  const hl = card.querySelector(".worow.wohl");
+  ok(hl && /Traditional Strength Training/.test(hl.textContent) && /5:30 PM · 50 min · 310 kcal · 128 bpm avg/.test(hl.textContent) && /Health/.test(hl.textContent), "the Health workout shows on its day: " + (hl && hl.querySelector(".nmsub").textContent));
+  ok(/1 workout ·/.test(card.querySelector(".mkcal").textContent) && card.querySelector(`.worow.woin[data-woid="${bid}"]`), "the bench logged at 6 PM sits under it as one workout");
+  ev(`dayOffset = -3; renderDiary();`);
+  ok(/Running/.test($("woCard").textContent) && /2 workouts/.test($("woCard").querySelector(".mkcal").textContent) && /3\.11 mi/.test($("woCard").textContent), "a morning run and an evening lift are 2 workouts; distance in miles");
+  $("woCard").querySelector(".wohl [data-wohide]").click();
+  ok(ev(`S.days[addDays(todayStr(),-3)].woHide.length`) === 1 && !/Running/.test($("woCard").textContent), "× hides a Health workout from that day");
+  $("toastBtn").click();
+  ok(/Running/.test($("woCard").textContent), "…and Undo brings it back");
+  ev(`dayOffset = -1; renderDiary();`);
+  $("woCard").querySelector(".wostrip").click();
+  ok(/Apple Health 310/.test($("infoBody").textContent) || /About 310 kcal/.test($("infoBody").textContent), "calories burned come from Health when it has them: " + (($("infoBody").textContent.match(/About [^.]*\./) || [""])[0]));
+  ev(`closeInfoSheet(); dayOffset = 0; renderDiary();`);
+
+  ok(errors.length === 0, "no script errors (" + errors.join("; ") + ")");
+  console.log("\n" + pass + " passed, " + fail + " failed");
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
