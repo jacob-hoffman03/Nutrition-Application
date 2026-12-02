@@ -1312,14 +1312,16 @@ function dayTotals(ds){
    adherenceStats() has always used. No goal or no food logged -> not a hit. */
 function dayHit(ds){
   const t = dayTotals(ds);
-  const goal = goalTotal(), pt = S.goals.protein;
+  const goal = dayGoal(ds), pt = dayMacGoals(ds).p; /* the goals that day was logged under (2026.12.01-g) */
   if(!t.foodLogged || !(goal>0 && pt>0)) return false;
   return t.cal>=goal*0.9 && t.cal<=goal*1.1 && t.p>=pt*0.9;
 }
 /* Last n days, newest last: [{ds, ...dayTotals fields, hit}]. */
 function adherenceSeries(n){
   const out = [], m = n||14;
-  for(let i=m-1;i>=0;i--){ const ds = addDays(todayStr(),-i); if(isLocked(ds)) continue; const t = dayTotals(ds); t.hit = dayHit(ds); out.push(t); }
+  for(let i=m-1;i>=0;i--){ const ds = addDays(todayStr(),-i); if(isLocked(ds)) continue; const t = dayTotals(ds); t.hit = dayHit(ds);
+    if(!dayDone(ds) && !t.hit) continue; /* today counts once it's over or closed — or already a hit (2026.12.01-g) */
+    out.push(t); }
   return out;
 }
 /* Rolling average over the last `days` calendar days. Honest rule: the denominator
@@ -1327,7 +1329,9 @@ function adherenceSeries(n){
    no logged days. */
 function rollingAvg(nutrient, days){
   const vals = [];
-  for(let i=days-1;i>=0;i--){ const ds=addDays(todayStr(),-i); if(isLocked(ds)) continue; const t = dayTotals(ds); if(t.foodLogged) vals.push(t[nutrient]||0); }
+  /* the last `days` finished days: today joins once it's over or closed (2026.12.01-g) */
+  const st = dayDone(todayStr()) ? 0 : 1;
+  for(let i=st+days-1;i>=st;i--){ const ds=addDays(todayStr(),-i); if(isLocked(ds)) continue; const t = dayTotals(ds); if(t.foodLogged) vals.push(t[nutrient]||0); }
   if(!vals.length) return null;
   return {avg: vals.reduce((a,v)=>a+v,0)/vals.length, n: vals.length, span: days};
 }
@@ -1338,7 +1342,7 @@ function proteinConsistency(n){
   if(!(pt>0)) return {pct:null, hit:0, n, nLogged:0};
   const s = adherenceSeries(n);
   const food = s.filter(x=>x.foodLogged);
-  const hit = food.filter(x=>x.p>=pt*0.9).length;
+  const hit = food.filter(x=>x.p>=(dayMacGoals(x.ds).p||pt)*0.9).length; /* each day's own target */
   return {pct: food.length ? Math.round(hit/food.length*100) : null, hit, n, nLogged: food.length};
 }
 /* Last n days of water: [{ds, oz, ratio|null}]. */
@@ -2153,11 +2157,15 @@ function paintDayCharts(){
   const end = addDays(todayStr(), -dbOffset*7);
   const rows = [];
   for(let i=6;i>=0;i--){ const ds = addDays(end, -i), t = dayTotals(ds); rows.push({k:ds, v:m.get(t), has:m.has(t), locked:isLocked(ds), future: ds>todayStr()}); }
-  const lg = rows.filter(r=>r.has && !r.locked);
-  const total = lg.reduce((a,r)=>a+r.v, 0);
-  $("dbTotal").textContent = m.tot(total);
+  const lgAll = rows.filter(r=>r.has && !r.locked);
+  /* 2026.12.01-g: the headline total includes today so far; the average uses finished days only */
+  const lg = lgAll.filter(r=>dayDone(r.k));
+  const total = lg.reduce((a,r)=>a+r.v, 0), totalAll = lgAll.reduce((a,r)=>a+r.v, 0);
+  const todayOpen = lgAll.some(r=>!dayDone(r.k));
+  $("dbTotal").textContent = m.tot(totalAll);
   $("dbUnit").textContent = m.unit;
-  $("dbAvg").textContent = lg.length ? Math.round(total/lg.length).toLocaleString()+"/day average · "+lg.length+" of 7 days" : "no logged days yet";
+  $("dbAvg").textContent = lg.length ? Math.round(total/lg.length).toLocaleString()+"/day average · "+lg.length+" full day"+(lg.length===1?"":"s")+(todayOpen ? " + today so far" : "")
+    : lgAll.length ? "today so far · the average starts once a day is over" : "no logged days yet";
   $("dbRange").textContent = dbOffset===0 ? "Last 7 days" : weekLabel(rows);
   $("dbPrev").disabled = dbOffset>=MAX_WEEKS_BACK;
   $("dbNext").disabled = dbOffset===0;
@@ -2171,7 +2179,7 @@ function paintDayCharts(){
     const c = document.createElement("div");
     const dt = new Date(r.k+"T12:00:00"), isT = r.k===todayStr();
     const hit = !isLimit && goal>0 && r.has && r.v>=goal*0.9, over = isLimit && r.has && r.v>goal;
-    c.className = "bcol"+(isWorkDayAuto(r.k)?" work":"")+(isT?" today":"")+(r.future?" future":"")+(hit?" hit":"")+(over?" over":"");
+    c.className = "bcol"+(isWorkDayAuto(r.k)?" work":"")+(isT?" today":"")+(r.future?" future":"")+(hit?" hit":"")+(over?" over":"")+(r.locked?" locked":"");
     c.innerHTML = barColHTML({val: r.has?m.fmt(r.v):"–", pct: r.v/max*100, goalPct: goal>0 ? goal/max*100 : 0,
       style: isT ? m.gradT : "", wd: dt.toLocaleDateString(undefined,{weekday:"short"}), dn: dt.getDate()});
     box.appendChild(c);
@@ -2202,10 +2210,15 @@ function renderProgress(){
   /* 2026.09.27-a: one window (last 7 days incl. today) and one rule (days with
      food logged) for every average on this page, so they can never disagree.
      2026.10.08-f: locked days are excluded from every average. */
-  const lg = days.filter(x=>x.cal>0 && !x.locked);
+  const lgAll = days.filter(x=>x.cal>0 && !x.locked);
+  /* 2026.12.01-g: averages use finished days; on a Monday with only today logged it shows today so far */
+  const lgDone = lgAll.filter(x=>dayDone(x.k)), lg = lgDone.length ? lgDone : lgAll;
+  const todayOpen = lgAll.some(x=>!dayDone(x.k));
   document.getElementById("stStreak").textContent = streak();
-  document.getElementById("stAvgCal").textContent = lg.length ? Math.round(lg.reduce((a,x)=>a+x.cal,0)/lg.length).toLocaleString() : 0;
-  document.getElementById("stAvgP").textContent = (lg.length ? Math.round(lg.reduce((a,x)=>a+x.p,0)/lg.length) : 0)+"g";
+  /* the "/ 7d" ministats are the last 7 finished days, the same window the insight cards use */
+  const r7c = rollingAvg("cal", 7), r7p = rollingAvg("p", 7);
+  document.getElementById("stAvgCal").textContent = r7c ? Math.round(r7c.avg).toLocaleString() : "–";
+  document.getElementById("stAvgP").textContent = r7p ? Math.round(r7p.avg)+"g" : "–";
   const bb = document.getElementById("bars7"); bb.innerHTML = "";
   const wkGoal = goalTotal(); /* the bar's goal line is today's goal; each day's "hit" uses its own goal */
   const max = Math.max(...days.map(x=>x.cal), wkGoal, 1);
@@ -2216,7 +2229,7 @@ function renderProgress(){
        work/off dot. 2026.11.25-e: dashed goal line; days at 90%+ of goal are
        tinted (same rule as the Goal days row below). */
     const hit = dayGoal(x.k)>0 && x.logged && !x.locked && x.cal>=dayGoal(x.k)*0.9;
-    c.className = "bcol"+(isWorkDayAuto(x.k)?" work":"")+(isT?" today":"")+(x.future?" future":"")+(hit?" hit":"");
+    c.className = "bcol"+(isWorkDayAuto(x.k)?" work":"")+(isT?" today":"")+(x.future?" future":"")+(hit?" hit":"")+(x.locked?" locked":"");
     c.innerHTML = barColHTML({val: x.logged?Math.round(x.cal).toLocaleString():"–", pct: x.cal/max*100, goalPct: wkGoal>0 ? wkGoal/max*100 : 0,
       style: isT ? "background:linear-gradient(var(--acc),var(--acc-deep));" : "", wd: dt.toLocaleDateString(undefined,{weekday:"short"}), dn: dt.getDate()});
     bb.appendChild(c);
@@ -2233,9 +2246,10 @@ function renderProgress(){
   /* 2026.11.30-g: this panel is the calendar week (Mon–Sun), so it says "This week", and the
      day count leaves out days that haven't happened yet (a Monday read "1 of 7 days") */
   const elapsed = days.filter(x=>!x.future).length;
-  $("anaAvg").textContent = lg.length
-    ? Math.round(wkTotal/lg.length).toLocaleString()+"/day average · "+lg.length+" of "+elapsed+" day"+(elapsed===1?"":"s")+(weekOffset===0 && elapsed<7 ? " so far" : "")
-    : "no logged days yet";
+  const avgTot = lg.reduce((a,x)=>a+x.cal,0), fullDays = days.filter(x=>!x.future && !x.locked && dayDone(x.k)).length;
+  $("anaAvg").textContent = !lg.length ? "no logged days yet"
+    : !lgDone.length ? Math.round(avgTot).toLocaleString()+" so far today · the average starts once a day is over"
+    : Math.round(avgTot/lg.length).toLocaleString()+"/day average · "+lg.length+" of "+fullDays+" full day"+(fullDays===1?"":"s")+(todayOpen ? " · today counts once it's over" : (weekOffset===0 && elapsed<7 ? " so far" : ""));
   /* week backtrack labels + nav state */
   const wkLbl = weekOffset===0 ? "This week" : weekLabel(days);
   $("anaRange").textContent = wkLbl;
@@ -2388,20 +2402,22 @@ document.querySelectorAll("#wRange button").forEach(b=>{
    hit rate, trend-weight change, and exactly one suggested change. Needs 3+
    logged days or it stays hidden instead of guessing. */
 function weeklyReviewData(){
-  /* 2026.09.27-a: same window as the This-week panel — last 7 calendar days
-     including today — so "Avg intake" can never disagree with it or the
-     Avg kcal/7d ministat again. (The old i=7..1 loop silently excluded today.) */
-  const days = weekDays(0);
-  const logged = days.filter(x=>x.cal>0 && !x.locked); /* 2026.10.08-f: locked days excluded */
+  /* 2026.12.01-g: the last 7 finished days, matching its "Last 7 days" label and the
+     "Avg kcal / 7d" ministat (rollingAvg). It used to read the calendar week, so on a Tuesday it
+     averaged Monday with half of today, and today was always the "worst day". Each day is judged
+     against the goal it was logged under (dayGoal). Locked days stay out (2026.10.08-f). */
+  const st0 = dayDone(todayStr()) ? 0 : 1, logged = [];
+  for(let i=st0+6;i>=st0;i--){ const ds = addDays(todayStr(),-i); if(isLocked(ds)) continue; const t = dayTotals(ds); if(t.cal>0) logged.push({k:ds, cal:t.cal, p:t.p, g:dayGoal(ds), pg:dayMacGoals(ds).p}); }
   if(logged.length < 3) return {ok:false};
-  const goal = goalTotal(), pGoal = S.goals.protein||0;
+  const pGoal = S.goals.protein||0;
+  const goal = logged.reduce((a,x)=>a+x.g,0)/logged.length; /* the goal these days were judged against */
   const avgCal = logged.reduce((a,x)=>a+x.cal,0)/logged.length;
-  const pHit = pGoal>0 ? logged.filter(x=>x.p>=pGoal*0.9).length : 0;
+  const pHit = pGoal>0 ? logged.filter(x=>x.p>=(x.pg||pGoal)*0.9).length : 0;
   /* 2026.09.30-b: adherence (days at 90%+ of goal) + best/worst day by % of goal */
-  const adhHit = goal>0 ? logged.filter(x=>x.cal>=goal*0.9).length : 0;
+  const adhHit = logged.filter(x=>x.g>0 && x.cal>=x.g*0.9).length;
   const wday = k=>new Date(k+"T12:00:00").toLocaleDateString(undefined,{weekday:"short"});
   let best=null, worst=null;
-  if(goal>0 && logged.length){ const by=logged.slice().sort((a,b)=>(a.cal/goal)-(b.cal/goal)); worst=by[0]; best=by[by.length-1]; }
+  if(goal>0 && logged.length){ const by=logged.filter(x=>x.g>0).sort((a,b)=>(a.cal/a.g)-(b.cal/b.g)); worst=by[0]; best=by[by.length-1]; }
   let wtChg = null;
   const ws = sortedWeights();
   if(ws.length>=2){
@@ -2432,8 +2448,8 @@ function weeklyReviewData(){
   return {ok:true, n:logged.length, avgCal:Math.round(avgCal), goal:Math.round(goal),
           pHit, pGoal:Math.round(pGoal), wtChg, tip,
           adh:logged.length?Math.round(adhHit/logged.length*100):0,
-          best:best?{d:wday(best.k),pct:Math.round(best.cal/goal*100)}:null,
-          worst:worst?{d:wday(worst.k),pct:Math.round(worst.cal/goal*100)}:null,
+          best:best?{d:wday(best.k),pct:Math.round(best.cal/best.g*100)}:null,
+          worst:worst?{d:wday(worst.k),pct:Math.round(worst.cal/worst.g*100)}:null,
           pace};
 }
 function paintWeeklyReview(){

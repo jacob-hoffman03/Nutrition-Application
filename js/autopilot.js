@@ -84,7 +84,8 @@ function paintHeatmap(){
     if(ds > today){ html += '<span class="hmcell fut"></span>'; continue; }
     if(isLocked(ds)){ html += '<button class="hmcell locked" data-hm="' + ds + '" aria-label="' + ds + ' (locked)"></button>'; continue; }
     var cal = dayTotals(ds).cal, goal = dayGoal(ds), pct = goal > 0 ? cal / goal : 0, op = "";
-    if(cal > 0){ logged++; if(pct >= 0.85 && pct <= 1.15) inZone++;
+    if(cal > 0 && dayDone(ds)){ logged++; if(pct >= 0.85 && pct <= 1.15) inZone++; } /* today joins "in zone" once it's over (2026.12.01-g) */
+    if(cal > 0){
       op = ' style="background:var(--acc);opacity:' + (pct < 0.5 ? ".3" : pct < 0.85 ? ".55" : pct <= 1.15 ? ".85" : "1") + '"'; }
     html += '<button class="hmcell" data-hm="' + ds + '" aria-label="' + ds + '"' + op + '></button>';
   }

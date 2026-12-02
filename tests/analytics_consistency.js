@@ -124,9 +124,18 @@ const GEN = `(function(){
   const progDays = ev(`weekDays(0).map(x => new Date(x.k + "T12:00:00").getDate())`);
   ok(JSON.stringify(stripDays) === JSON.stringify(progDays), "the diary week strip and Progress show the same Mon–Sun dates: " + stripDays.join(",") + " vs " + progDays.join(","));
   ev(`weekOffset = 0; renderProgress();`);
-  const lgNow = ev(`weekDays(0).filter(x=>x.cal>0 && !x.locked)`);
-  const avgNow = lgNow.length ? Math.round(lgNow.reduce((a,x)=>a+x.cal,0)/lgNow.length) : 0;
-  ok(String($("stAvgCal").textContent).replace(/,/g,"") === String(avgNow), "Progress shows the same weekly average: " + $("stAvgCal").textContent + " vs " + avgNow);
+  /* "Avg kcal / 7d": the last 7 finished days (today joins once it's over), locked and empty days left out */
+  const last7 = [];
+  for(let i = 1; i <= 7; i++){ const k = ev(`addDays(todayStr(), ${-i})`); if(!ev(`isLocked(${JSON.stringify(k)})`) && raw(k).cal > 0) last7.push(raw(k)); }
+  const avg7 = last7.length ? Math.round(last7.reduce((a,x)=>a+x.cal,0)/last7.length) : null;
+  ok(String($("stAvgCal").textContent).replace(/,/g,"") === String(avg7), "Avg kcal / 7d = the last 7 finished days: " + $("stAvgCal").textContent + " vs " + avg7);
+  const avg7p = last7.length ? Math.round(last7.reduce((a,x)=>a+x.p,0)/last7.length) : null;
+  ok($("stAvgP").textContent === avg7p + "g", "Avg protein / 7d matches too: " + $("stAvgP").textContent + " vs " + avg7p + "g");
+  /* "This week": finished days of the calendar week */
+  const wk = ev(`weekDays(0)`).filter(x => !x.locked && raw(x.k).cal > 0 && x.k < T);
+  if(wk.length){ const a = Math.round(wk.reduce((s,x)=>s+raw(x.k).cal,0)/wk.length);
+    ok($("anaAvg").textContent.replace(/,/g,"").indexOf(a + "/day average") === 0, "This week's average uses finished days: " + $("anaAvg").textContent + " (want " + a + ")"); }
+  else ok(/so far today|no logged days/.test($("anaAvg").textContent), "with no finished day this week, it says today so far: " + $("anaAvg").textContent);
   const wkTot = ev(`weekDays(0).filter(x=>!x.locked).reduce((a,x)=>a+x.cal,0)`);
   ok(String($("anaTotal").textContent).replace(/,/g,"") === String(Math.round(wkTot)), "the week total headline matches: " + $("anaTotal").textContent + " vs " + Math.round(wkTot));
 

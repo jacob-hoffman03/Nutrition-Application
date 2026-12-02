@@ -358,7 +358,8 @@ function aiDaysIn(per, keepToday){
   return out;
 }
 function aiDaySummary(ds){
-  const t = totals(ds), goal = goalTotal(), g = S.goals, isT = ds===todayStr(), lbl = aiDayLbl(ds);
+  const t = totals(ds), goal = dayGoal(ds), g = S.goals, isT = ds===todayStr(), lbl = aiDayLbl(ds);
+  const mg = dayMacGoals(ds); /* the targets that day was logged under (2026.12.01-g) */
   if(!(goal>0)){
     if(!(t.cal>0)) return aiNeed("there's no food logged "+(isT ? "yet today" : aiOnDay(ds))+" and no calorie goal yet", "Tell me what you ate, or say “set up my goal”.", {opts:["Set up my goal"]});
     return {t:"You've eaten <b>"+aiN(t.cal)+" kcal</b> "+lbl+" (P "+aiN(t.p)+" · C "+aiN(t.c)+" · F "+aiN(t.f)+" g). I can't say how much is left. More data needed: your goal needs your "+esc(profileMissingText())+".", opts:["Set up my goal"], mood:"sad"};
@@ -366,16 +367,19 @@ function aiDaySummary(ds){
   if(!(t.cal>0)) return isT
     ? {t:"Nothing logged yet today, so you have the full <b>"+aiN(goal)+" kcal</b>"+(g.protein>0 ? " and "+aiN(g.protein)+" g of protein" : "")+" to go."}
     : aiNeed("nothing is logged for "+lbl);
-  const left = goal - t.cal;
-  let s = left>=0 ? "You have <b>"+aiN(left)+" kcal left</b> "+lbl : "You're <b>"+aiN(-left)+" kcal over</b> "+lbl;
+  const left = goal - t.cal, done = !isT && dayDone(ds);
+  /* a finished day is told in the past tense: "you were 852 kcal under", not "you have 852 left" */
+  let s = Math.round(left)===0 ? (done ? "You hit your calorie goal exactly "+lbl : "You've hit your calorie goal "+lbl) : done ? (left>=0 ? "You were <b>"+aiN(left)+" kcal under</b> "+lbl : "You were <b>"+aiN(-left)+" kcal over</b> "+lbl)
+    : (left>=0 ? "You have <b>"+aiN(left)+" kcal left</b> "+lbl : "You're <b>"+aiN(-left)+" kcal over</b> "+lbl);
   s += " ("+aiN(t.cal)+" eaten of "+aiN(goal)+").";
-  if(g.protein>0){ const pl = g.protein - t.p; s += pl>0 ? " Protein: "+aiN(t.p)+" of "+aiN(g.protein)+" g, <b>"+aiN(pl)+" g to go</b>." : " Protein target hit ("+aiN(t.p)+" g)."; }
+  if(mg.p>0){ const pl = mg.p - t.p; s += pl>0 ? " Protein: "+aiN(t.p)+" of "+aiN(mg.p)+" g, <b>"+aiN(pl)+(done ? " g short</b>." : " g to go</b>.") : " Protein target hit ("+aiN(t.p)+" g)."; }
   return {t:s, mood: left>=0 ? "happy" : "idle"};
 }
 function aiCalRange(per){
   const days = aiDaysIn(per);
   if(!days.length) return aiNeed("nothing is logged for "+per.label, "Log a few days and ask me again.");
-  const n = days.length, avg = days.reduce((a,d)=>a+d.cal,0)/n, pAvg = days.reduce((a,d)=>a+d.p,0)/n, goal = goalTotal();
+  const n = days.length, avg = days.reduce((a,d)=>a+d.cal,0)/n, pAvg = days.reduce((a,d)=>a+d.p,0)/n;
+  const goal = goalTotal()>0 ? Math.round(days.reduce((a,d)=>a+dayGoal(d.ds),0)/n) : 0; /* the goals those days were logged under */
   let t = "For "+per.label+" you averaged <b>"+aiN(avg)+" kcal</b> a day over "+n+" logged day"+(n>1?"s":"");
   if(goal>0){
     const hits = days.filter(d=>dayHit(d.ds)).length;
@@ -429,8 +433,8 @@ function aiNutr(k, agg, per, ds){
 function aiMacros(ds){
   const g = S.goals;
   if(!(goalTotal()>0)) return aiNeed("your macro targets come from your goal, which needs your "+esc(profileMissingText()), "", {opts:["Set up my goal"]});
-  const t = totals(ds), row = (l, v, tg)=>l+" "+aiN(v)+" / "+aiN(tg)+" g";
-  return {t:"Macros "+aiDayLbl(ds)+": "+row("protein", t.p, g.protein)+" · "+row("carbs", t.c, g.carbs)+" · "+row("fat", t.f, g.fat)+". Calories "+aiN(t.cal)+" / "+aiN(goalTotal())+"."};
+  const t = totals(ds), row = (l, v, tg)=>l+" "+aiN(v)+" / "+aiN(tg)+" g", mg = dayMacGoals(ds);
+  return {t:"Macros "+aiDayLbl(ds)+": "+row("protein", t.p, mg.p)+" · "+row("carbs", t.c, mg.c)+" · "+row("fat", t.f, mg.f)+". Calories "+aiN(t.cal)+" / "+aiN(dayGoal(ds))+"."};
 }
 function aiGoalInfo(){
   const g = S.goals, tot = goalTotal();
