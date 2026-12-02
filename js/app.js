@@ -42,7 +42,7 @@ function sheetRowHtml(f, subExtra){
     sub = 'last: '+trimNum(ls.q)+' '+esc(ls.u==="serv"?servUnitLabel(f):unitLabel(f, ls.u))+' · '+Math.round(f.cal*serv)+' kcal';
   }
   if(subExtra) sub += ' · '+subExtra; /* Smart Go-tos reason (2026.10.18-b) — same sub-line, same style */
-  return '<div class="arow2" data-n="'+esc(f.n)+'"><span class="athumb">'+thumb+'</span>'+
+  return '<div class="arow2" data-n="'+esc(f.n)+'"><span class="athumb"'+planFitAttr(f)+'>'+thumb+'</span>'+
     '<div class="anm"><b>'+diy+locPrefixHTML(f.loc)+esc(f.n)+'</b><span>'+sub+'</span></div>'+
     '<button class="aplus" data-n="'+esc(f.n)+'">+</button></div>';
 }
@@ -258,7 +258,7 @@ function renderSheetResults(q0){
   /* 2026.11.30-h: blank slate. Fuel's built-in list never surfaces here: search and All
      cover only your foods, saved or logged (built-ins still resolve old entries by name). */
   const verHtml = "";
-  box.innerHTML = verHtml + list.slice(0, 40).map(f=>sheetRowHtml(f, GOAL_SORTS[sheetSort] && f.kind!=="supp" ? esc(goalFoodReason(f, sheetSort)) : "")).join("") ||
+  box.innerHTML = verHtml + list.map(f=>sheetRowHtml(f, GOAL_SORTS[sheetSort] && f.kind!=="supp" ? esc(goalFoodReason(f, sheetSort)) : "")).join("") ||
     '<div class="empty">No matches for &ldquo;'+esc(rawQ)+'&rdquo;.<br><button class="ghostbtn" id="emptyCreate" style="margin-top:10px">Create &ldquo;'+esc(rawQ)+'&rdquo; as new food</button></div>';
   const ec = document.getElementById("emptyCreate");
   if(ec) ec.onclick = ()=>openCustomFromSheet(rawQ);
@@ -460,6 +460,10 @@ function paintDThumb(f){
   const t = document.getElementById("dThumb"); if(!t || !f) return;
   const has = !!(f.img || foodPhoto(f.n));
   t.innerHTML = foodThumb(f)+'<span class="dcam" aria-hidden="true">'+CAM_SVG+'</span>';
+  const fit = planFit(f); /* plan-fit ring (2026.12.02-a) */
+  if(fit){ t.dataset.fit = fit.k; t.title = fit.label+" · "+fit.why; } else { delete t.dataset.fit; t.removeAttribute("title"); }
+  const fl = document.getElementById("dFit"); /* phones can't hover, so the reason is spelled out too */
+  if(fl){ fl.textContent = fit ? fit.label+" · "+fit.why : ""; if(fit) fl.dataset.fit = fit.k; else delete fl.dataset.fit; }
   t.setAttribute("aria-label", (has ? "Change the photo of " : "Add a photo of ")+f.n);
 }
 document.getElementById("dThumb").onclick = ()=>{ if(sheetFood) document.getElementById("dPhotoFile").click(); };
@@ -658,7 +662,7 @@ function sortFoodList(list){
   }
 }
 function foodRowHtml(f){
-  return `<div class="arow2" data-n="${esc(f.n)}"><span class="athumb">${foodThumb(f)}</span>
+  return `<div class="arow2" data-n="${esc(f.n)}"><span class="athumb"${planFitAttr(f)}>${foodThumb(f)}</span>
      <div class="anm"><b>${locPrefixHTML(f.loc)}${esc(f.n)}</b><span>${foodRowSub(f)}</span></div>
      <button class="favstar" data-n="${esc(f.n)}" aria-label="${isFav(f.n)?"Remove from favorites":"Add to favorites"}">${isFav(f.n)?STAR_ON:STAR_OFF}</button>
      <button class="nedit" data-n="${esc(f.n)}" aria-label="Edit food"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.85 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button></div>`;
@@ -709,12 +713,13 @@ function renderFoods(){
   if(supps.length){
     document.getElementById("suppCount").textContent = "Supplements · " + supps.length;
     const sb = document.getElementById("suppResults");
-    sb.innerHTML = supps.slice(0, 60).map(foodRowHtml).join("");
+    sb.innerHTML = supps.map(foodRowHtml).join(""); /* 2026.12.02-a: no cap, every saved item shows */
     wireFoodRows(sb);
   }
   document.getElementById("foodCardLabel").textContent = "Foods · " + foods.length;
   const box = document.getElementById("foodResults");
-  box.innerHTML = foods.slice(0, 80).map(foodRowHtml).join("") || `<div class="empty">No custom foods yet — tap + Add custom food to create your first one.</div>`;
+  const fl = document.getElementById("foodsFitLegend"); if(fl) fl.innerHTML = foods.length ? planFitLegendHTML() : "";
+  box.innerHTML = foods.map(foodRowHtml).join("") || /* 2026.12.02-a: was the first 80 only */ `<div class="empty">No custom foods yet — tap + Add custom food to create your first one.</div>`;
   wireFoodRows(box);
   /* data check (2026.12.01-c): foods missing grams per serving or with numbers that don't add up */
   const fr = document.getElementById("foodsRestore");
@@ -4402,8 +4407,9 @@ function grocNutrLine(f){
 }
 function grocThumb(f){
   const im = f && (f.img || foodPhoto(f.n));
-  if(im) return `<img class="gthumb" src="${im}" alt="">`;
-  return `<span class="gthumbph">${FOOD_ICON}</span>`;
+  const fit = f ? planFitAttr(f) : "";
+  if(im) return `<img class="gthumb" src="${im}" alt=""${fit}>`;
+  return `<span class="gthumbph"${fit}>${FOOD_ICON}</span>`;
 }
 function grocLogStats(daysBack){
   const cut = new Date(); cut.setDate(cut.getDate() - (daysBack - 1));
@@ -4499,12 +4505,23 @@ function renderGrocPick(){
     /* 2026.11.30-h: blank slate, no built-in foods here either */
   }
   pool = sortGrocPool(pool, grocPickSort);
-  let html = pool.slice(0, q ? 20 : 8).map(f => grocPickRowHTML(f, grocPickSort)).join("");
+  /* 2026.12.02-a: every one of your foods, in a box that scrolls on its own (like the
+     Log food list), instead of the first 8. The box keeps the page short. */
+  const head = document.getElementById("grocPickHead");
+  if(head) head.innerHTML = pool.length
+    ? `<span>${pool.length} ${pool.length===1 ? "food" : "foods"}${q ? " match" : ""}${pool.length > 6 ? " · scroll for more" : ""}</span>` + planFitLegendHTML()
+    : "";
+  const prevSort = box.dataset.sort, prevQ = box.dataset.q;
+  let html = pool.map(f => grocPickRowHTML(f, grocPickSort)).join("");
   if(q && !pool.some(f => f.n.toLowerCase() === q)){
     const typed = (input.value || "").trim();
     html += `<div class="grow"><span class="gthumbph">${FOOD_ICON}</span><div class="gmain"><div class="gname">${esc(typed)}</div><div class="gsub">Not in your foods — add as a plain item</div></div><button class="gadd" data-gact="add" data-n="${esc(typed)}" aria-label="Add item">+</button></div>`;
   }
+  const top = box.scrollTop;
   box.innerHTML = html || (q ? "" : `<div class="hint" style="padding:6px 0 2px">Foods you log and save will show up here.</div>`);
+  /* adding a food re-renders the list: stay where you were; a new sort or search starts at the top */
+  box.scrollTop = (prevSort === grocPickSort && prevQ === q) ? top : 0;
+  box.dataset.sort = grocPickSort; box.dataset.q = q;
 }
 function renderGrocStaples(){
   const box = document.getElementById("grocStaples"); if(!box) return;

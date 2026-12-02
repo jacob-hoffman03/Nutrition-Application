@@ -173,7 +173,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.01-r";
+const APP_VERSION = "2026.12.02-a";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -184,6 +184,39 @@ const defGoals = () => ({maintenance:0, surplus:0, protein:0, carbs:0, fat:0, wa
    cleared storage). The app starts blank — there is no bundled backup to restore. */
 let freshBoot = false;
 let corruptBoot = false, corruptRaw = ""; /* 2026.10.09-h: fuel.v1 existed but would not parse */
+/* 2026.12.02-a data check on every load. Totals add numbers, so one value saved as text
+   ("120" + 50 = "12050") or as NaN quietly breaks every chart it touches. This turns
+   number fields back into numbers, drops foods and list items with no name, and merges
+   grocery rows that ended up twice under one name. It only repairs; it never invents. */
+function normalizeData(s){
+  const num = (o, k) => { if(o[k]===undefined || o[k]===null || o[k]==="") return; const v = +o[k]; o[k] = isFinite(v) ? v : 0; };
+  const FOOD_NUMS = ["cal","p","c","f","g","pr","ps","yld"];
+  s.customFoods = (s.customFoods||[]).filter(f => f && typeof f.n==="string" && f.n.trim());
+  s.customFoods.forEach(f => {
+    FOOD_NUMS.forEach(k => num(f, k));
+    if(!Array.isArray(f.nutrs)) f.nutrs = [];
+    f.nutrs = f.nutrs.filter(x => x && x.n).map(x => { num(x, "amt"); return x; });
+  });
+  const ENTRY_NUMS = ["cal","p","c","f","qty","g","uc"];
+  Object.values(s.days||{}).forEach(d => {
+    if(!d || !d.meals) return;
+    MEALS.forEach(m => { const arr = d.meals[m]; if(!Array.isArray(arr)) return;
+      d.meals[m] = arr.filter(e => e && typeof e.n==="string");
+      d.meals[m].forEach(e => { ENTRY_NUMS.forEach(k => num(e, k)); if(Array.isArray(e.nutrs)) e.nutrs.forEach(x => x && num(x, "amt")); });
+    });
+    if(d.waterOz!==undefined) num(d, "waterOz");
+  });
+  const byName = new Map();
+  (Array.isArray(s.groceries) ? s.groceries : []).forEach(it => {
+    if(!it || typeof it.n!=="string" || !it.n.trim()) return;
+    const q = Math.max(1, Math.round(+it.qty || 1));
+    const was = byName.get(it.n);
+    if(was){ was.qty += q; was.done = was.done && !!it.done; }
+    else byName.set(it.n, Object.assign({}, it, {qty: q, done: !!it.done}));
+  });
+  s.groceries = [...byName.values()];
+  return s;
+}
 function load(){
   let raw = null;
   try{ raw = localStorage.getItem(KEY); }catch(e){}
@@ -230,6 +263,7 @@ else { if(!/^#[0-9a-fA-F]{6}$/.test(s.profile.theme)) s.profile.theme = DEFAULT_
      interrupted write can leave holes, and a single hole crashed boot-time
      totals/tired-model loops that read e.t / e.cal unguarded. */
   Object.values(s.days||{}).forEach(function(d){ if(!d||!d.meals) return; MEALS.forEach(function(m){ if(Array.isArray(d.meals[m])) d.meals[m] = d.meals[m].filter(function(e){ return !!e; }); }); });
+  normalizeData(s);
   return s; } } catch(e){ corruptBoot = (raw!==null && raw!==""); corruptRaw = raw||""; }
   if(raw && String(raw).trim() && String(raw).trim()!=="null" && !corruptBoot){ corruptBoot = true; corruptRaw = raw; } /* 2026.10.21-e (audit): valid JSON without goals is damage, not a fresh install — stash + snapshot-restore it like a parse failure */
   flagSet("zeroReset",1); /* fresh boot / unreadable state: nothing to reset, mark it done */
@@ -1049,6 +1083,46 @@ function goalPhase(){
 }
 const PHASE_LABEL = {bulk:"Bulk", lean:"Lean bulk", maintain:"Maintain"};
 const PHASE_SORT = {bulk:"bulk", lean:"lean", maintain:"bal"};
+/* ============ PLAN FIT RING (2026.12.02-a) ============
+   A thin colored ring around a food's photo says how well it fits the plan you're on
+   (goalPhase): green = a good fit, amber = fine in its place, red = little help.
+   Fixed thresholds, not a rank among your foods, so a food's color doesn't change
+   when you save another one. Same ideas as the goal sorts above:
+   - Bulk: calories you can actually get in. ≥250 kcal a serving or ≥2.5 kcal/g is a
+     good fit; ≥120 kcal or ≥1.2 kcal/g is fine; less is little help for a surplus.
+   - Lean bulk: protein per calorie with fat in check. ≥7 g protein per 100 kcal (fat
+     ≤40% of calories) is good; ≥3.5 g, or ≥3 g fiber, is fine.
+   - Maintain: filling per calorie (Holt 1995: protein and fiber fill you up most).
+     ≥6 g protein or ≥2.5 g fiber per 100 kcal is good; ≥3 g or ≥1 g is fine.
+   Supplements and zero-calorie items get no ring. */
+const PLAN_FIT_LABEL = {good:"Good fit", ok:"Fine in its place", low:"Little help"};
+function planFit(f, phase){
+  if(!f || f.kind==="supp" || !(+f.cal>0)) return null;
+  phase = phase || goalPhase();
+  const cal = +f.cal, sp = foodSplit(f) || {p:0, c:0, f:0};
+  const p100 = 100*(+f.p||0)/cal, fib = foodFiber(f), fib100 = 100*fib/cal;
+  let k, why;
+  if(phase==="bulk"){
+    const ed = foodKcalPerGram(f);
+    k = (cal>=250 || (ed!=null && ed>=2.5)) ? "good" : (cal>=120 || (ed!=null && ed>=1.2)) ? "ok" : "low";
+    why = Math.round(cal)+" kcal a serving"+(ed!=null ? ", "+ed.toFixed(1)+" kcal/g" : "");
+  } else if(phase==="lean"){
+    k = (p100>=7 && sp.f<=0.40) ? "good" : (p100>=3.5 || fib>=3) ? "ok" : "low";
+    why = p100.toFixed(1)+" g protein per 100 kcal"+(sp.f>0.40 ? ", "+Math.round(sp.f*100)+"% fat" : "");
+  } else {
+    k = (p100>=6 || fib100>=2.5) ? "good" : (p100>=3 || fib100>=1) ? "ok" : "low";
+    why = p100.toFixed(1)+" g protein, "+fib100.toFixed(1)+" g fiber per 100 kcal";
+  }
+  return {k, why, label: PLAN_FIT_LABEL[k]+" for "+PHASE_LABEL[phase]};
+}
+/* class + tooltip to put on a thumbnail; "" when there's nothing to say */
+function planFitAttr(f){
+  const r = planFit(f);
+  return r ? ` data-fit="${r.k}" title="${esc(r.label+" · "+r.why)}"` : "";
+}
+function planFitLegendHTML(){
+  return `<div class="fitlegend"><span class="fitdot" data-fit="good"></span>Good fit<span class="fitdot" data-fit="ok"></span>Fine<span class="fitdot" data-fit="low"></span>Little help<span class="fitfor">for ${esc(PHASE_LABEL[goalPhase()])}</span></div>`;
+}
 /* ============ FOOD COST (2026.09.22-o) ============
    Foods can carry a store price: pr = whole-package price in $, ps = servings
    per package. Cost per serving = pr/ps, so a $1 jar with 4 servings = $0.25
@@ -1321,7 +1395,7 @@ function renderDiary(){
       const sub = (e.kind==="supp" && e.nutrs && e.nutrs.length)
         ? `${esc(amt)} · ${e.nutrs.map(x=>`${r1(x.amt)} ${esc(x.u)}`).join(" + ")}`
         : esc(amt);
-      return `<div class="logrow">${im?`<span class="lthumb"><img src="${im}" alt=""></span>`:""}<span class="nm"><span class="nmt">${locPrefixHTML(entryLoc(e))}${esc(e.n)}</span><span class="nmline"><span class="nmsub">${sub}</span>${foodBadgeHTML(findFood(e.n)||e)}</span></span><span class="kc">${Math.round(e.cal)}</span><button class="logdel" data-m="${m}" data-id="${e.id}" aria-label="Remove ${esc(e.n)}">×</button></div>`;
+      return `<div class="logrow">${im?`<span class="lthumb"${planFitAttr(findFood(e.n)||e)}><img src="${im}" alt=""></span>`:""}<span class="nm"><span class="nmt">${locPrefixHTML(entryLoc(e))}${esc(e.n)}</span><span class="nmline"><span class="nmsub">${sub}</span>${foodBadgeHTML(findFood(e.n)||e)}</span></span><span class="kc">${e.kind==="supp" && !(e.cal>0) ? "" : Math.round(e.cal)}</span><button class="logdel" data-m="${m}" data-id="${e.id}" aria-label="Remove ${esc(e.n)}">×</button></div>`;
     }).join("") : "";
     const wrap = document.createElement("div");
     wrap.innerHTML = html;
