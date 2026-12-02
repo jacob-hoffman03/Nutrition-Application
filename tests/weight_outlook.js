@@ -22,23 +22,32 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   await tick();
   const ev = x => w.eval(x), $ = id => d.getElementById(id);
   const box = () => $("wOutlook");
-  const top = () => box().querySelector(".wo-h b").textContent;
-  const val = () => box().querySelector(".wo-v b").textContent;
+  const top = () => $("woHead").textContent;   /* the card's header: the main read */
+  const val = () => $("woVal").textContent;
 
   console.log("no maintenance yet");
   ev(`S.goals.maintenance = 0; renderDiary();`);
-  ok(box() && box().dataset.dir === "none" && /Set your maintenance/.test(box().textContent), "asks for maintenance first");
-  ok(box().parentElement.firstElementChild.classList.contains("topbar") && box().previousElementSibling.classList.contains("topbar"), "sits right under the top bar");
+  ok(box() && box().dataset.dir === "none" && /Set your maintenance/.test(box().textContent) && val() === "Set up", "asks for maintenance first");
+  const order = [...$("view-diary").children].map(e => e.id || e.className);
+  const pair = $("diaryPair");
+  ok(order.indexOf("diaryPair") > order.indexOf("pstrip") && order.indexOf("diaryPair") < order.indexOf("card progcard"), "sits under your profile/medals: " + order.slice(0, 5).join(" | "));
+  ok(pair && pair.classList.contains("dpair") && pair.children[0] === box() && pair.children[1] === $("energyCard"), "side by side with Energy today, in one pair");
+  ok(box().querySelector(".dh-l") && box().querySelector(".dh-r") && $("energyCard").querySelector(".dh-l") && $("energyCard").querySelector(".dh-r"), "both headers split the same way, so the tiles match");
+  ok(box().classList.contains("dcard") && !!box().querySelector(".dhead .dchev") && !box().classList.contains("open"), "a drop-down card like Energy today, closed to start");
+  box().querySelector(".dhead").click();
+  ok(box().classList.contains("open") && ev("S.diaryPanels.outlook") === 1, "tap opens it and it stays open next time");
+  box().querySelector(".dhead").click();
+  ok(!box().classList.contains("open"), "tap again closes it");
 
   console.log("nothing logged yet");
   ev(`S.goals.maintenance = 2500; S.goals.surplus = 250; S.goals.mode = "lean"; S.days = {}; save(); renderDiary();`);
-  ok(top() === "Nothing logged yet" && /burn about 2,500/.test(box().textContent) && /2,750 for your plan/.test(box().textContent), "an empty day says what holds you steady instead of 'losing'");
+  ok(val() === "Nothing logged" && /burn about 2,500/.test(box().textContent) && /2,750 for your plan/.test(box().textContent), "an empty day says what holds you steady instead of 'losing'");
 
   console.log("today, part way through");
   ev(`S.customFoods = [{n:"Meal", s:"1 plate", cal:500, p:40, c:50, f:15, nutrs:[], kind:"food"}];
       S.goals.maintenance = 2500; S.goals.surplus = 250; S.goals.mode = "lean"; S.days = {}; save();
       const dd = day(); dd.meals.breakfast = [snapEntry(findFood("Meal"), 2)]; save(); renderDiary();`);
-  ok(top() === "Losing" && /stop eating now/.test(box().textContent), "1,000 eaten of 2,500: losing, if you stop now");
+  ok(top() === "Losing" && /If you stop eating now/.test(box().textContent), "1,000 eaten of 2,500: losing, if you stop now");
   ok(val() === "−0.43 lb", "−1,500 kcal ≈ −0.43 lb: " + val());
   ok(/1,000 eaten − 2,500 burned = −1,500 kcal/.test(box().textContent) && /eat 1,500 more to break even, 1,750 for your plan/.test(box().textContent), "spells out the math and the break-even");
   ok(/Your plan · \+250 kcal\/day/.test(box().textContent) && /\+0\.5 lb\/wk/.test(box().textContent), "your plan's pace: +0.5 lb/week");
@@ -59,7 +68,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
 
   console.log("a finished day, in kg");
   ev(`dayOffset = -1; renderDiary();`);
-  ok(top() === "Gained" && /this day/.test(box().textContent) && val() === "+0.14 lb", "yesterday: gained +0.14 lb this day: " + top() + " " + val());
+  ok(top() === "Gained" && /This day/.test(box().textContent) && val() === "+0.14 lb", "yesterday: gained +0.14 lb this day: " + top() + " " + val());
   ev(`S.goals.profile.units = "met"; renderDiary();`);
   ok(ev(`wIsMet()`) && val() === "+0.06 kg", "metric profile shows kg (+0.14 lb = +0.06 kg): " + val());
   ev(`S.goals.profile.units = "imp";`);

@@ -12,7 +12,7 @@
 <meta name="theme-color" content="#5b5bf0">
 <title>Fuel — Nutrition Tracker</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27white%27%2F%3E%3Cpolygon%20points%3D%278%2C8%2056%2C8%2056%2C17%2029%2C31%2056%2C31%2056%2C40%208%2C40%208%2C31%2035%2C17%208%2C17%27%20fill%3D%27black%27%2F%3E%3Ctext%20x%3D%2732%27%20y%3D%2754%27%20font-family%3D%27Arial%2Csans-serif%27%20font-weight%3D%27900%27%20font-size%3D%278%27%20text-anchor%3D%27middle%27%20fill%3D%27black%27%20textLength%3D%2748%27%20lengthAdjust%3D%27spacingAndGlyphs%27%3ENUTRITION%3C%2Ftext%3E%3C%2Fsvg%3E">
-<link rel="stylesheet" href="styles.css?v=2026.12.02-c">
+<link rel="stylesheet" href="styles.css?v=2026.12.02-d">
 </head>
 <body>
 <div id="app">
@@ -26,19 +26,26 @@
         <button id="gearBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
       </div>
     </div>
-    <div class="card wout nosign" id="wOutlook" aria-live="polite"></div><!-- gain or lose, live (2026.12.02-c) -->
     <div class="pstrip">
       <button class="pavatar" id="pAvatar" aria-label="Profile"></button>
       <div class="pmeta"><div class="pname" id="pName">You</div><div class="psub">Today's medals</div></div>
       <div class="medals" id="pMedals"></div>
     </div>
     <div class="nudge" id="nudgeBar"></div>
+    <!-- weight outlook + energy, side by side as tiles; tap one and it opens full width (2026.12.02-d) -->
+    <div class="dpair" id="diaryPair">
+    <!-- gain or lose, live from what you've eaten (2026.12.02-c); a drop-down like Energy today (2026.12.02-d) -->
+    <div class="card dcard wout nosign" id="wOutlook">
+      <div class="whead dhead" data-d="outlook" role="button" tabindex="0" aria-label="Weight outlook details"><span class="dh-l" style="display:flex;align-items:center;gap:8px"><span class="sicon sm" id="woIcon"></span><b id="woHead">Gain or lose</b></span><span class="dh-r" style="display:flex;align-items:center;gap:8px"><span class="wlbl" id="woVal" aria-live="polite"></span><span class="chev2 dchev">›</span></span></div>
+      <div class="ddetail"><div class="pad" id="woBody"></div></div>
+    </div>
     <div class="card dcard" id="energyCard">
-      <div class="whead dhead" data-d="energy" role="button" tabindex="0" aria-label="Energy details"><span style="display:flex;align-items:center;gap:8px"><span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2.5 5.5 13.5h4.8L10 21.5l7.5-11h-4.8L13 2.5z"/></svg></span><b>Energy today</b><button class="ginfo" id="energyInfo" aria-label="About energy check-ins">i</button></span><span style="display:flex;align-items:center;gap:8px"><span class="wlbl" id="energyLabel"></span><span class="chev2 dchev">›</span></span></div>
+      <div class="whead dhead" data-d="energy" role="button" tabindex="0" aria-label="Energy details"><span class="dh-l" style="display:flex;align-items:center;gap:8px"><span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2.5 5.5 13.5h4.8L10 21.5l7.5-11h-4.8L13 2.5z"/></svg></span><b>Energy today</b><button class="ginfo" id="energyInfo" aria-label="About energy check-ins">i</button></span><span class="dh-r" style="display:flex;align-items:center;gap:8px"><span class="wlbl" id="energyLabel"></span><span class="chev2 dchev">›</span></span></div>
       <div class="ddetail"><div class="pad">
       <div class="energydots" id="energyDots"></div>
       </div></div>
     </div>
+    </div><!-- /dpair -->
     <div class="card progcard">
       <div class="prog-top"><span class="prog-label">Today's Intake</span><span class="prog-date" id="daySub"></span></div>
       <div class="wknavrow pweek">
@@ -1132,14 +1139,14 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.02-c"></script>
-<script src="js/app.js?v=2026.12.02-c"></script>
-<script src="js/gestures.js?v=2026.12.02-c"></script>
-<script src="js/autopilot.js?v=2026.12.02-c"></script>
-<script src="js/health.js?v=2026.12.02-c"></script>
-<script src="js/meals.js?v=2026.12.02-c"></script>
-<script src="js/supps.js?v=2026.12.02-c"></script>
-<script src="js/assistant.js?v=2026.12.02-c"></script>
-<script src="js/boot.js?v=2026.12.02-c"></script>
+<script src="js/core.js?v=2026.12.02-d"></script>
+<script src="js/app.js?v=2026.12.02-d"></script>
+<script src="js/gestures.js?v=2026.12.02-d"></script>
+<script src="js/autopilot.js?v=2026.12.02-d"></script>
+<script src="js/health.js?v=2026.12.02-d"></script>
+<script src="js/meals.js?v=2026.12.02-d"></script>
+<script src="js/supps.js?v=2026.12.02-d"></script>
+<script src="js/assistant.js?v=2026.12.02-d"></script>
+<script src="js/boot.js?v=2026.12.02-d"></script>
 </body>
 </html>
