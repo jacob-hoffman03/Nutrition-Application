@@ -2599,7 +2599,7 @@ input[type=range]::-moz-range-thumb{border-color:var(--acc);}
 .fb.b-bulk{background:#232329;} .fb.b-lean{background:#6c6c76;} .fb.b-fiber{background:#a9a9b3;}
 
 /* --- meals: each icon sits on its meal colour --- */
-.mico svg, .micoi svg{color:var(--m-ink);}
+.mico svg, .micoi svg{color:#111114;}
 .micoi{display:flex; width:32px; height:32px; border-radius:50%; align-items:center; justify-content:center;}
 .micon .micoi svg{width:18px; height:18px;}
 
@@ -2610,4 +2610,4 @@ input[type=range]::-moz-range-thumb{border-color:var(--acc);}
 .mrow .mname.mname-dinner{color:#b8922e;}
 .mrow .mname.mname-snacks{color:#d9722e;}
 .mrow .mname.mname-supplements{color:#b8891f;}
-.mico svg, .micoi svg{color:#8a5a1f;}
+.mico svg, .micoi svg{color:#111114;}

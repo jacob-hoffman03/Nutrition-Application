@@ -11,18 +11,19 @@ const DEFAULT_BOTTLES = [{"id":"b0","name":"Glass","oz":8}];
 const DEFAULT_PROFILE = {name:"", img:"", theme:"#5b5bf0"};
 const MEAL_LABEL = {breakfast:"Breakfast", lunch:"Lunch", dinner:"Dinner", snacks:"Snacks", supplements:"Supplements"};
 const MEAL_ICON = {
-  breakfast:'<svg viewBox="0 0 24 24" fill="none" stroke="#8a5a1f" stroke-width="2" stroke-linecap="round"><path d="M12 3v3M5.6 5.6l2.1 2.1M18.4 5.6l-2.1 2.1"/><path d="M7 15a5 5 0 0 1 10 0"/><path d="M3 15h18M6 18.5h12"/></svg>',
-  lunch:'<svg viewBox="0 0 24 24" fill="none" stroke="#8a5a1f" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>',
-  dinner:'<svg viewBox="0 0 24 24" fill="none" stroke="#8a5a1f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>',
-  snacks:'<svg viewBox="0 0 24 24" fill="none" stroke="#8a5a1f" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="9.5" cy="10" r="1" fill="#8a5a1f" stroke="none"/><circle cx="14.5" cy="9" r="1" fill="#8a5a1f" stroke="none"/><circle cx="11" cy="14.5" r="1" fill="#8a5a1f" stroke="none"/><circle cx="15" cy="14" r="1" fill="#8a5a1f" stroke="none"/></svg>',
-  supplements:'<svg viewBox="0 0 24 24" fill="none" stroke="#8a5a1f" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="9" width="17" height="7" rx="3.5" transform="rotate(-35 12 12.5)"/><line x1="10.2" y1="7.4" x2="13.8" y2="17.6"/></svg>'
+  breakfast:'<svg viewBox="0 0 24 24" fill="none" stroke="#111114" stroke-width="2" stroke-linecap="round"><path d="M12 3v3M5.6 5.6l2.1 2.1M18.4 5.6l-2.1 2.1"/><path d="M7 15a5 5 0 0 1 10 0"/><path d="M3 15h18M6 18.5h12"/></svg>',
+  lunch:'<svg viewBox="0 0 24 24" fill="none" stroke="#111114" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>',
+  dinner:'<svg viewBox="0 0 24 24" fill="none" stroke="#111114" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>',
+  snacks:'<svg viewBox="0 0 24 24" fill="none" stroke="#111114" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="9.5" cy="10" r="1" fill="#111114" stroke="none"/><circle cx="14.5" cy="9" r="1" fill="#111114" stroke="none"/><circle cx="11" cy="14.5" r="1" fill="#111114" stroke="none"/><circle cx="15" cy="14" r="1" fill="#111114" stroke="none"/></svg>',
+  supplements:'<svg viewBox="0 0 24 24" fill="none" stroke="#111114" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="9" width="17" height="7" rx="3.5" transform="rotate(-35 12 12.5)"/><line x1="10.2" y1="7.4" x2="13.8" y2="17.6"/></svg>'
 };
 /* 2026.12.02-s: meals run orange → pale yellow (breakfast orange, lunch light yellow, dinner white-yellow;
    snacks and supplements sit between, the workout is the deepest orange). The icons are drawn in one dark
    warm ink so they read on every tile. --m-* in styles.css match. */
 const MEAL_COLOR = {breakfast:"#ff8a3d", lunch:"#ffc94d", dinner:"#ffe6a1", snacks:"#ffa95c", supplements:"#ffd89c", workout:"#f07424"};
-const MEAL_INK = "#3a2508";
-const MEAL_TINT = MEAL_COLOR;
+const MEAL_INK = "#111114"; /* icons are black */
+/* 2026.12.02-t: the circle behind each meal icon is a soft see-through tint of its colour, so the black icon reads */
+const MEAL_TINT = Object.fromEntries(Object.entries(MEAL_COLOR).map(([k,h])=>[k, "rgba("+[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)).join(",")+",.22)"]));
 /* a supplement food's thumbnail keeps the theme colour, like every other food thumbnail */
 const SUPP_ICON = '<svg viewBox="0 0 24 24" fill="none" style="stroke:var(--acc)" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="9" width="17" height="7" rx="3.5" transform="rotate(-35 12 12.5)"/><line x1="10.2" y1="7.4" x2="13.8" y2="17.6"/></svg>';
 const FOOD_ICON = '<svg viewBox="0 0 24 24" fill="none" style="stroke:var(--acc)" stroke-width="2" stroke-linecap="round"><path d="M4 16.5h16"/><path d="M6.5 16.5a5.5 5.5 0 0 1 11 0"/><path d="M12 8.5v2"/><circle cx="12" cy="7" r="1.1" style="fill:var(--acc)" stroke="none"/></svg>';
@@ -190,7 +191,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.02-t";
+const APP_VERSION = "2026.12.02-u";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a

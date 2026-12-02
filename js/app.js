@@ -471,7 +471,7 @@ function openDetail(f){
   MEALS.forEach(m=>{
     const b = document.createElement("button");
     b.className = "micon"+(m===dMeal?" sel":"");
-    b.innerHTML = '<i class="micoi" style="background:'+MEAL_COLOR[m]+'">'+MEAL_ICON[m]+"</i><span>"+m[0].toUpperCase()+m.slice(1)+"</span>"; /* 2026.12.02-s: on its meal colour */
+    b.innerHTML = '<i class="micoi" style="background:'+MEAL_TINT[m]+'">'+MEAL_ICON[m]+"</i><span>"+m[0].toUpperCase()+m.slice(1)+"</span>"; /* 2026.12.02-s: on its meal colour */
     b.onclick = ()=>{ dMeal = m; dm.querySelectorAll(".micon").forEach(x=>x.classList.toggle("sel", x===b)); };
     dm.appendChild(b);
   });
