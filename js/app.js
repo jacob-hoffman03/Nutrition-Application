@@ -366,7 +366,7 @@ function servUnitLabel(f){ return (f.kind==="supp" && (f.cUnit||f.unit)) ? (f.cU
 function dServings(){
   if(dMode==="kcal" && sheetFood && sheetFood.cal>0) return Math.max(0, dQty)/sheetFood.cal;
   if(dMode==="prot" && sheetFood && sheetFood.p>0) return Math.max(0, dQty)/sheetFood.p;
-  if(dUnit!=="serv" && dGramPer>0) return unitToServ(sheetFood, dQty, dUnit); /* g, oz, and cooked/raw weight (gx/ozx) */
+  if(dUnit!=="serv" && (dGramPer>0 || foodMl(sheetFood)>0)) return unitToServ(sheetFood, dQty, dUnit); /* g, oz, and cooked/raw weight (gx/ozx) */
   return dQty;
 }
 /* ---- reverse-portion mode switch (2026.09.24-u) ---- */
@@ -396,6 +396,7 @@ function openDetail(f){
   if(ls && ls.q>0 && ls.q<100000){
     if(ls.u==="serv") dQty = ls.q;
     else if(dGramPer>0 && (ls.u==="g"||ls.u==="oz"||(+f.yld>0 && (ls.u==="gx"||ls.u==="ozx")))){ dQty = ls.q; dUnit = ls.u; }
+    else if(foodMl(f)>0 && (ls.u==="ml"||ls.u==="floz")){ dQty = ls.q; dUnit = ls.u; }
     else dQty = round2(lastServServings(f, ls)); /* the food's grams changed or went away: keep the amount, in servings */
   }
   document.getElementById("sheetSearch").blur();
@@ -442,6 +443,8 @@ function paintDUnits(){
   const f = sheetFood, box = document.getElementById("dUnits"); box.innerHTML = "";
   const units = [{id:"serv", label:servUnitLabel(f)}];
   if(dGramPer>0) units.push({id:"g", label:f.wt && +f.yld>0 ? "g "+f.wt : "g"}, {id:"oz", label:f.wt && +f.yld>0 ? "oz "+f.wt : "oz"});
+  /* liquids (2026.12.01-d): log in mL or fl oz of the label's own volume */
+  if(foodMl(f)>0) units.push({id:"ml", label:"mL"}, {id:"floz", label:"fl oz"});
   /* raw vs cooked (2026.12.01-c): weigh it the way you have it; the yield converts */
   if(dGramPer>0 && f.wt && +f.yld>0) units.push({id:"gx", label:unitLabel(f, "gx")}, {id:"ozx", label:unitLabel(f, "ozx")});
   units.forEach(u=>{
@@ -451,7 +454,7 @@ function paintDUnits(){
     b.onclick = ()=>{
       const serv = dServings();
       dUnit = u.id;
-      dQty = dUnit==="serv" ? round2(serv) : (dUnit==="g"||dUnit==="gx") ? Math.round(servToUnit(f, serv, dUnit)) : round2(servToUnit(f, serv, dUnit));
+      dQty = dUnit==="serv" ? round2(serv) : (dUnit==="g"||dUnit==="gx"||dUnit==="ml") ? Math.round(servToUnit(f, serv, dUnit)) : round2(servToUnit(f, serv, dUnit));
       paintDUnits(); updateDetail();
     };
     box.appendChild(b);
@@ -459,7 +462,7 @@ function paintDUnits(){
 }
 /* ---- serving stepper: 1 tap for the common ±1 adjust (vs 4 taps to retype) ---- */
 function stepQty(dir){
-  const step = dMode==="kcal" ? 10 : dMode==="prot" ? 1 : (dUnit==="g"||dUnit==="gx") ? 10 : (dUnit==="oz"||dUnit==="ozx") ? 0.5 : 1;
+  const step = dMode==="kcal" ? 10 : dMode==="prot" ? 1 : (dUnit==="g"||dUnit==="gx"||dUnit==="ml") ? 10 : (dUnit==="oz"||dUnit==="ozx"||dUnit==="floz") ? 0.5 : 1;
   let v = round2((dQty||0) + dir*step);
   if(v < step) v = step;
   if(v > 99999) v = 99999;
@@ -494,7 +497,7 @@ function paintDPresets(){
   ps.forEach(p=>{
     const b = document.createElement("button");
     b.className = "chip";
-    const okU = p.u==="serv" || (dGramPer>0 && (p.u==="g"||p.u==="oz"||(+f.yld>0 && (p.u==="gx"||p.u==="ozx"))));
+    const okU = p.u==="serv" || (dGramPer>0 && (p.u==="g"||p.u==="oz"||(+f.yld>0 && (p.u==="gx"||p.u==="ozx")))) || (foodMl(f)>0 && (p.u==="ml"||p.u==="floz"));
     if(!okU) return; /* a preset in a unit this food can't use any more */
     b.textContent = trimNum(p.q)+" "+(p.u==="serv" ? servUnitLabel(f) : unitLabel(f, p.u));
     b.onclick = ()=>{ dQty = p.q; dUnit = p.u; paintDUnits(); updateDetail(); };
@@ -773,6 +776,11 @@ function editCustomFood(name){
   document.getElementById("cCal").value = f.cal || "";
   const gEl = document.getElementById("cGrams"), g0 = foodGrams(f);
   gEl.value = g0>0 ? g0 : ""; gEl.dataset.dirty = g0>0 ? "1" : "";
+  /* a liquid (2026.12.01-d): its volume and density are the source; grams follow */
+  cLiq = +f.mlS>0; cMlUnit = "ml";
+  document.getElementById("cMl").value = cLiq ? f.mlS : "";
+  document.getElementById("cDens").value = cLiq ? (f.dens || (g0>0 && f.mlS ? Math.round(g0/f.mlS*100)/100 : 1)) : "";
+  paintCLiq();
   cWt = (f.wt==="raw" || f.wt==="cooked") ? f.wt : ""; cWtTouched = true;
   document.getElementById("cYld").value = +f.yld>0 ? Math.round(f.yld*1000)/10 : ""; cYldTouched = +f.yld>0;
   paintCWt();
@@ -817,6 +825,9 @@ function resetCustomForm(){
   ["cName","cServ","cCal","cPrice","cPServ","cLoc","cP","cC","cF","cGrams","cYld"].forEach(id=>document.getElementById(id).value="");
   document.getElementById("cGrams").dataset.dirty = "";
   cWt = ""; cWtTouched = false; cYldTouched = false;
+  cLiq = false; cLiqTouched = false; cMlUnit = "ml";
+  document.getElementById("cMl").value = ""; document.getElementById("cDens").value = "";
+  paintCLiq();
   paintLocChips();
   FOOD_ALL_ROWS.forEach(([id])=>{document.getElementById(id).value="";});
   document.querySelectorAll("#csheet details.cmore").forEach(d=>d.open=false);
@@ -886,7 +897,17 @@ document.getElementById("cSave").onclick = ()=>{
   if(!isSupp && !parseServQty(sTxt)){ alert("Enter the serving size with an amount, like 1 serving, 1/2 cup or 100 g."); return; }
   if(!cEditing && S.customFoods.some(x=>x.n===n)){ alert("You already have a food called \""+n+"\". Give this one a different name."); return; }
   /* grams per serving (2026.12.01-c): required for food, optional for supplements */
-  const gIn = parseFloat(document.getElementById("cGrams").value) || 0;
+  /* liquid: the volume and density are typed, grams = volume x density (2026.12.01-d) */
+  const liq = !isSupp && cLiq;
+  let mlIn = 0, densIn = 0;
+  if(liq){
+    const v = parseFloat(document.getElementById("cMl").value) || 0;
+    mlIn = cMlUnit==="floz" ? v*29.5735 : v;
+    densIn = parseFloat(document.getElementById("cDens").value) || 1;
+    if(!(mlIn>0)){ alert("Enter the volume per serving from the label, for example 240 mL or 8 fl oz."); document.getElementById("cMl").focus(); return; }
+    if(!(densIn>=0.5 && densIn<=2)){ alert("Density should be between 0.5 and 2 grams per mL (water is 1.00)."); return; }
+  }
+  const gIn = liq ? Math.round(mlIn*densIn*10)/10 : (parseFloat(document.getElementById("cGrams").value) || 0);
   if(!isSupp && !(gIn>0)){ alert("Enter grams per serving: the weight of one serving in grams, from the label (for example 40 for \"1/2 cup (40 g)\")."); document.getElementById("cGrams").focus(); return; }
   if(gIn>0 && gIn>5000){ alert("Grams per serving looks too big ("+gIn+" g). Enter the weight of one serving in grams."); return; }
   /* raw or cooked: the yield is grams cooked from 100 g raw */
@@ -938,6 +959,7 @@ document.getElementById("cSave").onclick = ()=>{
     kind:isSupp?"supp":"food", unit:isSupp?cUnit:null, nutrs, xw:isSupp && document.getElementById("cXW").checked,
     createdAt: Date.now()}; /* Recent tab shows fresh creations immediately (2026.09.24-x) */
   if(gIn>0) rec.g = Math.round(gIn*10)/10;
+  if(liq){ rec.mlS = Math.round(mlIn*10)/10; rec.dens = densIn; }
   if(!isSupp && cWt && yld>0){ rec.wt = cWt; rec.yld = Math.round(yld*1000)/1000; }
   if(cLocTxt) rec.loc = cLocTxt; /* restaurant or store; absent = homemade (2026.10.13-a) */
   rec.groc = !!cGroc; /* grocery item or not (2026.11.30-j) */
@@ -1047,6 +1069,12 @@ function paintCGrams(){
   const gEl = document.getElementById("cGrams"), hint = document.getElementById("cGHint");
   gEl.placeholder = cKind==="supp" ? "Optional" : "Required";
   const sTxt = document.getElementById("cServ").value, mg = massGrams(sTxt);
+  /* a serving named by volume ("1 cup (240 mL)", "8 fl oz") starts a liquid, unless you chose weight */
+  const mv = massVolume(sTxt), liquidName = !!liquidDensity(document.getElementById("cName").value);
+  /* only when the volume is clearly a liquid: a named drink ("Whole milk", "Coffee") or an explicit mL / fl oz / L serving.
+     "1 cup oats" stays a weight question. */
+  if(!cLiqTouched && !mg && mv>0 && cKind!=="supp" && (liquidName || /\b(ml|fl\.?\s?oz|l)\b/i.test(sTxt))){ cLiq = true; document.getElementById("cMl").value = mv; if(!document.getElementById("cDens").value) document.getElementById("cDens").value = (liquidDensity(document.getElementById("cName").value)||{d:1}).d; paintCLiq(); }
+  if(cLiq){ syncLiquidGrams(); return; }
   if(!gEl.dataset.dirty) gEl.value = mg>0 ? mg : "";
   const p = parseServQty(sTxt), w = p ? (p.rest.replace(/\(.*$/,"").trim().toLowerCase().split(/\s+/)[0]||"") : "";
   hint.textContent = mg>0 ? "From your serving size: "+r1(mg)+" g"
@@ -1054,6 +1082,43 @@ function paintCGrams(){
     : "The weight of one serving, from the label";
 }
 document.getElementById("cGrams").addEventListener("input", e=>{ e.target.dataset.dirty = e.target.value.trim() ? "1" : ""; });
+/* ---- liquids (2026.12.01-d) ---- */
+let cLiq = false, cLiqTouched = false, cMlUnit = "ml";
+const DENS_PRESETS = [["Water",1.00],["Milk",1.03],["Juice",1.04],["Oil",0.91],["Syrup",1.33],["Honey",1.42]];
+function syncLiquidGrams(){
+  const v = parseFloat(document.getElementById("cMl").value) || 0, d = parseFloat(document.getElementById("cDens").value) || 1;
+  const ml = cMlUnit==="floz" ? v*29.5735 : v;
+  const gEl = document.getElementById("cGrams");
+  gEl.value = ml>0 ? Math.round(ml*d*10)/10 : "";
+  gEl.readOnly = true;
+  document.getElementById("cGHint").textContent = ml>0 ? Math.round(ml)+" mL × "+d.toFixed(2)+" g/mL = "+Math.round(ml*d)+" g" : "Type the volume and density below";
+}
+function paintCLiq(){
+  document.getElementById("cLiqSec").style.display = cLiq ? "" : "none";
+  document.querySelectorAll("#cVolChips .chip").forEach(c=>c.classList.toggle("sel", (c.dataset.vol==="liquid")===cLiq));
+  const gEl = document.getElementById("cGrams");
+  gEl.readOnly = cLiq;
+  if(!cLiq){ gEl.readOnly = false; }
+  const name = document.getElementById("cName").value, ld = liquidDensity(name);
+  document.getElementById("cDensChips").innerHTML = DENS_PRESETS.map(([n,d])=>`<button type="button" class="chip${ld && ld.label===n ? " sel" : ""}" data-d="${d}">${n} ${d.toFixed(2)}</button>`).join("");
+  document.querySelectorAll("#cDensChips .chip").forEach(c=>c.onclick=()=>{ cLiqTouched = true; document.getElementById("cDens").value = c.dataset.d; document.querySelectorAll("#cDensChips .chip").forEach(x=>x.classList.toggle("sel", x===c)); syncLiquidGrams(); });
+  document.querySelectorAll("#cMlUnitChips .chip").forEach(c=>c.classList.toggle("sel", c.dataset.mu===cMlUnit));
+  if(cLiq) syncLiquidGrams(); else paintCGrams();
+}
+document.querySelectorAll("#cVolChips .chip").forEach(c=>c.onclick=()=>{
+  cLiqTouched = true; cLiq = c.dataset.vol==="liquid";
+  if(cLiq && !document.getElementById("cDens").value) document.getElementById("cDens").value = (liquidDensity(document.getElementById("cName").value)||{d:1}).d;
+  paintCLiq();
+});
+document.querySelectorAll("#cMlUnitChips .chip").forEach(c=>c.onclick=()=>{
+  const v = parseFloat(document.getElementById("cMl").value) || 0;
+  if(v>0) document.getElementById("cMl").value = Math.round((c.dataset.mu==="floz" ? v/29.5735 : v*29.5735)*100)/100; /* keep the same amount in the new unit */
+  cMlUnit = c.dataset.mu;
+  document.getElementById("cMl").placeholder = cMlUnit==="floz" ? "e.g. 8" : "e.g. 240";
+  paintCLiq();
+});
+document.getElementById("cMl").addEventListener("input", syncLiquidGrams);
+document.getElementById("cDens").addEventListener("input", ()=>{ cLiqTouched = true; syncLiquidGrams(); });
 /* ---- raw or cooked (2026.12.01-c) ---- */
 let cWt = "", cWtTouched = false, cYldTouched = false;
 function paintCWt(){

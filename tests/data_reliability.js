@@ -38,7 +38,7 @@ function boot(seed) {
     const ds = probe.w.eval("todayStr()");
     const old = JSON.parse(probe.w.eval("JSON.stringify(S)")); /* a real saved state, then old-style foods and entries */
     probe.w.close();
-    old.customFoods = [{ n: "Oats", s: "1/2 cup dry (40 g)", cal: 150, p: 5, c: 27, f: 3, nutrs: [] }, { n: "Milk", s: "1 cup", cal: 149, p: 8, c: 12, f: 8, nutrs: [] }];
+    old.customFoods = [{ n: "Oats", s: "1/2 cup dry (40 g)", cal: 150, p: 5, c: 27, f: 3, nutrs: [] }, { n: "Rolled oats", s: "1 cup", cal: 300, p: 10, c: 54, f: 5, nutrs: [] }, { n: "Milk", s: "1 cup", cal: 149, p: 8, c: 12, f: 8, nutrs: [] }];
     old.days = { [ds]: { meals: { breakfast: [{ id: "x1", n: "Oats", s: "1/2 cup dry (40 g)", qty: 2, cal: 300, p: 10, c: 54, f: 6, kind: "food" }], lunch: [], dinner: [], snacks: [], supplements: [] } } };
     if (KEY) {
       const errors = [];
@@ -48,9 +48,10 @@ function boot(seed) {
       const ev = x => dom.window.eval(x);
       console.log("data upgrade");
       ok(ev(`findFood("Oats").g`) === 40, "a food gets grams per serving from its serving text (40 g)");
-      ok(ev(`findFood("Milk").g`) === undefined, "a cup with no weight is not guessed");
+      ok(ev(`findFood("Rolled oats").g`) === undefined, "a dry cup with no weight is not guessed");
+      ok(ev(`findFood("Milk").mlS`) === 236.6 && ev(`findFood("Milk").g`) === 243.7, "a named drink in cups becomes a liquid: 236.6 mL × 1.03 = 243.7 g");
       ok(ev(`S.days[todayStr()].meals.breakfast[0].g`) === 40, "an old entry gets the food's grams");
-      ok(ev(`foodIssues(findFood("Milk")).includes("needs grams per serving")`), "the cup food is flagged for a fix");
+      ok(ev(`foodIssues(findFood("Rolled oats")).includes("needs grams per serving")`), "the dry cup food is flagged for a fix");
       ok(errors.length === 0, "no errors on upgrade (" + errors.join("; ") + ")");
       dom.window.close();
     } else ok(false, "found the storage key");

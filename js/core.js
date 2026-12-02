@@ -148,7 +148,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.01-d";
+const APP_VERSION = "2026.12.01-e";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -592,7 +592,7 @@ function servingGrams(sTxt){
   for(const k of [words.slice(0,2).join(" "), words[0]]){ const per = FOOD_UNIT_G[k]; if(per) return p.q*per; }
   return null; /* "1 serving", "1 slice" etc.: no weight to check against */
 }
-/* ============ GRAMS PER SERVING + RAW/COOKED (2026.12.01-d) ============
+/* ============ GRAMS PER SERVING + RAW/COOKED (2026.12.01-e) ============
    Every food carries g = the weight of one serving in grams (required on the form).
    It is the one weight everything uses: logging in g/oz, the per-100 g view, the Bulk
    score's kcal per gram, the plausibility check and the day plan. Older foods without
@@ -610,6 +610,40 @@ function massGrams(sTxt){
   return per ? Math.round(p.q*per*10)/10 : null;
 }
 function foodGrams(f){ if(!f) return 0; if(+f.g>0) return +f.g; return massGrams(f.s) || 0; }
+
+/* ============ LIQUIDS: mL and fl oz (2026.12.01-e) ============
+   A liquid food's label gives a volume ("1 cup (240 mL)", "8 fl oz"). Its grams come from
+   volume × density, so every weight-based feature still works. Densities are approximate
+   reference values (FSANZ specific gravities; USDA-style tables): water-like drinks 1.00,
+   whole milk 1.03, juice ~1.04, olive oil 0.91, maple syrup ~1.33, honey ~1.42.
+   The US fluid ounce is 29.5735 mL (NIST). A food with mL per serving stores mlS (the
+   volume) and dens (g per mL); its g is mlS × dens. */
+const ML_UNIT = {ml:1, milliliter:1, milliliters:1, l:1000, liter:1000, liters:1000,
+  "fl oz":29.5735, "fl. oz":29.5735, "fluid ounce":29.5735, "fluid ounces":29.5735, cup:236.588, cups:236.588,
+  tbsp:14.7868, tbs:14.7868, tablespoon:14.7868, tablespoons:14.7868, tsp:4.92892, teaspoon:4.92892, teaspoons:4.92892};
+const LIQUID_DENS = [
+  [/milk|cream|half.?and.?half|kefir/i, 1.03, "Milk"],
+  [/juice|lemonade|nectar/i, 1.04, "Juice"],
+  [/olive oil|vegetable oil|canola|oil\b|avocado oil|coconut oil/i, 0.91, "Oil"],
+  [/honey/i, 1.42, "Honey"],
+  [/maple syrup|syrup/i, 1.33, "Syrup"],
+  [/protein shake|shake|smoothie|soup/i, 1.04, "Shake"],
+  [/water|tea|coffee|soda|cola|seltzer|sparkling|beer|wine|broth|kombucha/i, 1.00, "Water-like"]
+];
+function liquidDensity(name){ const n = String(name||""); for(const [re, d, label] of LIQUID_DENS) if(re.test(n)) return {d, label}; return null; }
+/* the volume in mL of a serving text: "1 cup (240 mL)", "8 fl oz", "2 tbsp", "250 mL" */
+function massVolume(sTxt){
+  const t = String(sTxt||"");
+  const m = t.match(/\(\s*([\d.]+)\s*(ml|mL|ML)\s*\)/);
+  if(m && +m[1]>0) return +m[1];
+  const p = parseServQty(t.replace(/\([^)]*\)/g," "));
+  if(!p || !(p.q>0)) return null;
+  const w = (p.rest.replace(/,.*$/,"").trim().toLowerCase().split(/\s+/).slice(0,2).join(" "));
+  const per = ML_UNIT[w] || ML_UNIT[w.split(" ")[0]];
+  return per ? Math.round(p.q*per*10)/10 : null;
+}
+/* mL per serving of a food: stored for liquids, else from its serving text when it names a volume */
+function foodMl(f){ if(!f) return 0; if(+f.mlS>0) return +f.mlS; return 0; }
 /* Cooking yields: cooked weight ÷ raw (or dry) weight. Approximate values from the USDA
    Table of Cooking Yields for Meat and Poultry (2014) and standard grain/legume cooking
    ratios. Meat and fish lose water (chicken breast ≈ 75% of its raw weight); rice,
@@ -658,6 +692,7 @@ function cookYield(name, sTxt){
 function unitToServ(f, q, u){
   q = +q||0;
   if(!u || u==="serv") return q;
+  if(u==="ml" || u==="floz"){ const v = foodMl(f); return v>0 ? q*(u==="floz" ? 29.5735 : 1)/v : q; }
   const gp = foodGrams(f);
   if(!(gp>0)) return q;
   let g = (u==="g"||u==="gx") ? q : (u==="oz"||u==="ozx") ? q*28.3495 : null;
@@ -668,6 +703,7 @@ function unitToServ(f, q, u){
 function servToUnit(f, s, u){
   s = +s||0;
   if(!u || u==="serv") return s;
+  if(u==="ml" || u==="floz"){ const v = foodMl(f); return v>0 ? s*v/(u==="floz" ? 29.5735 : 1) : s; }
   const gp = foodGrams(f);
   if(!(gp>0)) return s;
   let g = s*gp;
@@ -676,9 +712,9 @@ function servToUnit(f, s, u){
 }
 function unitLabel(f, u){
   const other = f && f.wt==="raw" ? "cooked" : "raw";
-  return u==="gx" ? "g "+other : u==="ozx" ? "oz "+other : u==="serv" ? "serving" : u;
+  return u==="gx" ? "g "+other : u==="ozx" ? "oz "+other : u==="serv" ? "serving" : u==="ml" ? "mL" : u==="floz" ? "fl oz" : u;
 }
-/* Snapshot entry (2026.12.01-d): a logged entry keeps everything its day needs: the food's
+/* Snapshot entry (2026.12.01-e): a logged entry keeps everything its day needs: the food's
    numbers at that serving, its grams per serving, raw/cooked state, cost per serving,
    grocery flag and the amount as you typed it (150 g cooked). Editing or deleting the food
    later never changes a past day. Photos stay with the food by design. */
@@ -689,12 +725,13 @@ function snapEntry(f, qty, eq){
     nutrs:(f.nutrs||[]).map(x=>({n:x.n, amt:(+x.amt||0)*qty, u:x.u})), xw:!!f.xw};
   const g = foodGrams(f); if(g>0) e.g = g;
   if((f.wt==="raw" || f.wt==="cooked") && +f.yld>0){ e.wt = f.wt; e.yld = +f.yld; }
+  if(foodMl(f)>0) e.mlS = foodMl(f);
   const uc = foodUnitCost(f); if(uc>0) e.uc = uc;
   if(typeof isGrocery==="function") e.groc = !!isGrocery(f);
   if(eq && eq.u && eq.u!=="serv" && +eq.q>0) e.eq = {q:+eq.q, u:eq.u};
   return e;
 }
-/* Data check (2026.12.01-d): what's missing or doesn't add up on a food. Empty = clean. */
+/* Data check (2026.12.01-e): what's missing or doesn't add up on a food. Empty = clean. */
 function foodIssues(f){
   if(!f || f.kind==="supp") return [];
   const out = [], g = +f.g>0 ? +f.g : 0, cal = +f.cal||0, p = +f.p||0, c = +f.c||0, fat = +f.f||0;
@@ -712,11 +749,11 @@ function entryAmount(e){
   if(!e) return "";
   if(e.s==="manual entry") return "manual entry";
   const q = (e.qty==null || isNaN(e.qty)) ? 1 : +e.qty;
-  const f = {n:e.n, s:e.s || "1 serving", g:e.g, wt:e.wt, yld:e.yld};
+  const f = {n:e.n, s:e.s || "1 serving", g:e.g, wt:e.wt, yld:e.yld, mlS:e.mlS};
   let out;
   if(e.eq && e.eq.q>0 && e.eq.u!=="serv"){
     const u = e.eq.u, v = +e.eq.q;
-    out = (u==="g"||u==="gx" ? String(Math.round(v)) : String(Math.round(v*100)/100))+" "+unitLabel(f, u);
+    out = (u==="g"||u==="gx"||u==="ml" ? String(Math.round(v)) : String(Math.round(v*100)/100))+" "+unitLabel(f, u);
   } else out = fmtAmount(f, q, {noLast:true});
   if(e.wt && !/\b(raw|cooked|dry|uncooked)\b/i.test(out) && !(e.eq && /x$/.test(e.eq.u))) out += " ("+e.wt+")";
   return out;
@@ -732,6 +769,10 @@ function fmtAmount(f, serv, opts){
   if(ls && ["g","oz","gx","ozx"].indexOf(ls.u)>=0 && foodGrams(f)>0 && (ls.u.length<3 || +f.yld>0)){
     const v = servToUnit(f, serv, ls.u);
     return (ls.u==="g"||ls.u==="gx" ? String(Math.round(v)) : frac(Math.round(v*4)/4))+" "+unitLabel(f, ls.u);
+  }
+  if(ls && (ls.u==="ml"||ls.u==="floz") && foodMl(f)>0){
+    const v = servToUnit(f, serv, ls.u);
+    return (ls.u==="ml" ? String(Math.round(v)) : frac(Math.round(v*4)/4))+" "+unitLabel(f, ls.u);
   }
   const p = parseServQty(s); /* fractions + mixed numbers: "1/2 cup", "1 1/2 cup" (2026.12.01) */
   const unitTxt = p ? p.rest.replace(/\(.*$/,"").replace(/,$/,"").trim() : "";
@@ -825,7 +866,7 @@ const PHASE_SORT = {bulk:"bulk", lean:"lean", maintain:"bal"};
    per package. Cost per serving = pr/ps, so a $1 jar with 4 servings = $0.25
    each. Logged entries look the food up by name, so prices apply retroactively. */
 function foodUnitCost(f){ return (f && f.pr>0 && f.ps>0) ? f.pr/f.ps : 0; }
-function entryCost(e){ if(e && typeof e.uc==="number") return e.uc*(e.qty||1); /* snapshot price (2026.12.01-d) */ const f = findFood(e.n); return f ? foodUnitCost(f)*(e.qty||1) : 0; }
+function entryCost(e){ if(e && typeof e.uc==="number") return e.uc*(e.qty||1); /* snapshot price (2026.12.01-e) */ const f = findFood(e.n); return f ? foodUnitCost(f)*(e.qty||1) : 0; }
 function mealCost(items){ return (items||[]).reduce((a,e)=>a+entryCost(e),0); }
 function dayCost(d){ return MEALS.reduce((a,m)=>a+mealCost((d.meals||{})[m]||[]),0); }
 function fmtCost(v){ return "$"+v.toFixed(2); }
@@ -1085,7 +1126,7 @@ function renderDiary(){
       const eserv = e.s || "1 serving";
       /* 2026.11.30-h: the amount in the food's own units ("6 oz", "1½ cups cooked"); a
          supplement also lists what's in it; food entries no longer tack fiber/sodium on */
-      const amt = entryAmount(e); /* 2026.12.01-d: from the entry's own snapshot */
+      const amt = entryAmount(e); /* 2026.12.01-e: from the entry's own snapshot */
       const sub = (e.kind==="supp" && e.nutrs && e.nutrs.length)
         ? `${esc(amt)} · ${e.nutrs.map(x=>`${r1(x.amt)} ${esc(x.u)}`).join(" + ")}`
         : esc(amt);
@@ -2244,7 +2285,7 @@ function renderAnalysis(){
   const fib = fiberTotal(k), ft = fiberTarget();
   $("aFiber").innerHTML = '<div class="ana-frow"><span class="ana-ln">Fiber</span><div class="ana-ftrack"><i style="width:'+(ft>0 ? Math.min(100, fib/ft*100) : 0)+'%;background:'+MAC_COLOR.fi+'"></i></div>'+
     '<span class="ana-lv"><b>'+r1(fib)+'</b> / '+tgtTxt(ft)+' g</span></div>';
-  /* 3. biggest contributors: one row per food (2026.12.01-d: the same food logged at two
+  /* 3. biggest contributors: one row per food (2026.12.01-e: the same food logged at two
      meals used to show twice and split its share), amounts from each entry's snapshot */
   const d = S.days[k] || emptyDay(), byFood = new Map();
   MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{
@@ -2263,14 +2304,19 @@ function renderAnalysis(){
     : '<div class="ana-empty" style="padding:4px 0 2px">'+(isT ? "Log a meal and the foods that matter most show up here." : "Nothing was logged this day.")+'</div>';
   paintNutrients(k);
 }
-/* ---- data upgrade (2026.12.01-d), runs once ----
+/* ---- data upgrade (2026.12.01-e), runs once ----
    Foods get their grams per serving from an exact weight in their serving text where
    there is one; logged entries get the food's grams and raw/cooked state, so every day
    reads from its own snapshot. Prices are left off old entries on purpose: a price you
    add later still applies to food you logged before it, as it always has. */
 function migrateSnapshots(st){
   st = st || S;
-  (st.customFoods||[]).forEach(f=>{ if(f && !(+f.g>0)){ const g = massGrams(f.s); if(g>0) f.g = g; } });
+  (st.customFoods||[]).forEach(f=>{ if(f && !(+f.g>0)){
+    const g = massGrams(f.s); if(g>0){ f.g = g; return; }
+    /* a liquid named by volume ("1 cup (240 mL)", "8 fl oz"): its weight is volume × density */
+    const v = massVolume(f.s), ld = liquidDensity(f.n);
+    if(v>0 && ld && f.kind!=="supp"){ f.mlS = v; f.dens = ld.d; f.g = Math.round(v*ld.d*10)/10; }
+  } });
   const byName = new Map((st.customFoods||[]).map(f=>[f.n, f]));
   Object.values(st.days||{}).forEach(d=>{ if(!d || !d.meals) return; MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{
     if(!e || e.s==="manual entry") return;
@@ -2280,3 +2326,4 @@ function migrateSnapshots(st){
   })); });
 }
 if(!flagGet().snap1){ try{ migrateSnapshots(S); save(); }catch(err){} flagSet("snap1", 1); }
+if(!flagGet().liq1){ try{ migrateSnapshots(S); save(); }catch(err){} flagSet("liq1", 1); } /* liquids named by volume (2026.12.01-e) */
