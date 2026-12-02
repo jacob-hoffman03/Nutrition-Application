@@ -2001,8 +2001,10 @@ button.dthumb > img{width:100%; height:100%; object-fit:cover;}
 .wosc.hi, .wochip b.hi, .wotile b.hi{color:#0f7a54;}
 .wosc.mid, .wochip b.mid, .wotile b.mid{color:#9a6200;}
 .wosc.lo, .wochip b.lo, .wotile b.lo{color:#c0303c;}
-.wostrip{display:flex; align-items:center; gap:5px; flex-wrap:wrap; padding:0 0 8px; margin-top:-2px; cursor:pointer;}
-.wochip{display:inline-flex; align-items:baseline; gap:4px; background:var(--fill); border-radius:12px; padding:3px 9px; font-size:11px; color:var(--muted); font-weight:600;}
+.wostrip{display:flex; align-items:center; gap:4px; padding:0 0 8px; margin-top:-2px; cursor:pointer;}
+.wochips{display:flex; flex-wrap:wrap; gap:4px; flex:1; min-width:0;}
+.wochip{display:inline-flex; align-items:baseline; gap:3px; background:var(--fill); border-radius:12px; padding:3px 7px; font-size:11px; color:var(--muted); font-weight:600; white-space:nowrap;}
+.wostrip .chev2{flex:none;}
 .wochip b{font-size:12.5px; font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums;}
 .wostrip .chev2{margin-left:auto; color:var(--muted); font-size:15px;}
 .wostrip.wohint{font-size:11.5px; color:var(--muted); font-weight:600; flex-wrap:nowrap;}
@@ -2069,3 +2071,76 @@ button.dthumb > img{width:100%; height:100%; object-fit:cover;}
 .wosrcs{font-size:12.5px; color:var(--muted); line-height:1.5;}
 .worir{flex-wrap:nowrap; gap:6px;}
 .worir .chip{flex:1 1 0; min-width:0; padding:8px 2px; text-align:center; white-space:nowrap; font-size:12.5px;}
+/* ============ WORKOUT FUEL GLOW (2026.12.02-j) ============
+   The Gain or lose tile glows when you under-ate around a workout: amber and breathing while
+   the window after training is still open ("due"), red when it came up short. Its number
+   glows with it. A small dumbbell badge sits in the corner; the timeline is inside. */
+#wOutlook{position:relative; --wf:#e8a013; --wfr:232,160,19;}
+#wOutlook.fuel-short{--wf:#e5484d; --wfr:229,72,77;}
+#wOutlook.fuel-ok{--wf:#14a06f; --wfr:20,160,111;}
+#wOutlook.fuel-plan{--wf:var(--acc); --wfr:91,91,240;}
+#wOutlook.fuel-due, #wOutlook.fuel-short{animation:wfRing 2.6s ease-in-out infinite;}
+#wOutlook.fuel-short{animation-duration:3.4s;}
+#wOutlook.fuel-due #woVal, #wOutlook.fuel-short #woVal{animation:wfText 2.6s ease-in-out infinite;}
+#wOutlook.fuel-short #woVal{animation-duration:3.4s;}
+@keyframes wfRing{
+  0%,100%{box-shadow:var(--sh-1), 0 0 0 1px rgba(var(--wfr),.28), 0 0 6px 0 rgba(var(--wfr),.12);}
+  50%{box-shadow:var(--sh-1), 0 0 0 2px rgba(var(--wfr),.55), 0 0 20px 3px rgba(var(--wfr),.32);}
+}
+@keyframes wfText{0%,100%{text-shadow:0 0 0 rgba(var(--wfr),0);} 50%{text-shadow:0 0 10px rgba(var(--wfr),.75), 0 0 2px rgba(var(--wfr),.5);}}
+.wf-badge{position:absolute; top:9px; right:9px; width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:var(--wf); color:#fff; box-shadow:0 0 0 2px var(--card), 0 0 10px rgba(var(--wfr),.55); pointer-events:none; transition:opacity .2s ease;}
+.wf-badge svg{width:12px; height:12px;}
+#wOutlook.fuel-ok .wf-badge, #wOutlook.fuel-plan .wf-badge{box-shadow:0 0 0 2px var(--card);}
+#wOutlook.open .wf-badge{opacity:0;}
+#wOutlook[class*="fuel-"] .dh-l{padding-right:22px;}
+#wOutlook.open[class*="fuel-"] .dh-l{padding-right:0;}
+@media (prefers-reduced-motion: reduce){
+  #wOutlook.fuel-due, #wOutlook.fuel-short{animation:none; box-shadow:var(--sh-1), 0 0 0 2px rgba(var(--wfr),.5), 0 0 14px 2px rgba(var(--wfr),.25);}
+  #wOutlook.fuel-due #woVal, #wOutlook.fuel-short #woVal{animation:none; text-shadow:0 0 8px rgba(var(--wfr),.6);}
+}
+/* timeline */
+.wf{margin:2px 0 10px; animation:wfIn .35s ease both;}
+.wf.wf-still, .wf.wf-still *{animation:none !important;}
+@keyframes wfIn{from{opacity:0; transform:translateY(5px);} to{opacity:1; transform:none;}}
+.wf-s{background:var(--fill); border-radius:12px; padding:10px 12px 9px;}
+.wf-s + .wf-s{margin-top:8px;}
+.wf-h{display:flex; align-items:baseline; gap:8px; margin-bottom:9px; min-width:0;}
+.wf-h b{font-size:13px; white-space:nowrap; font-variant-numeric:tabular-nums;}
+.wf-h span{font-size:11.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;}
+.wf-line{position:relative; height:12px; border-radius:6px; background:color-mix(in srgb, var(--line) 75%, transparent); margin:0 5px;}
+.wf-z{position:absolute; top:0; bottom:0; border-radius:6px;}
+.wf-z.pre{background:color-mix(in srgb, var(--acc) 16%, transparent);}
+.wf-z.wo{top:-3px; bottom:-3px; border-radius:5px; background:linear-gradient(90deg, #14a06f, #2fc58c); box-shadow:0 1px 4px rgba(20,160,111,.35);}
+.wf-z.post{background:color-mix(in srgb, var(--wf, #14a06f) 20%, transparent);}
+.wf-dot{position:absolute; top:50%; width:var(--s); height:var(--s); margin:calc(var(--s) / -2) 0 0 calc(var(--s) / -2); border-radius:50%; background:#14a06f; box-shadow:0 0 0 2px var(--fill); animation:wfPop .45s cubic-bezier(.3,1.5,.6,1) .1s both; z-index:1;}
+.wf-dot.pre{background:var(--acc);}
+@keyframes wfPop{from{transform:scale(0);} to{transform:scale(1);}}
+.wf-now{position:absolute; top:-5px; bottom:-5px; width:2px; margin-left:-1px; border-radius:1px; background:var(--ink); opacity:.55; z-index:2;}
+.wf-ax{display:flex; justify-content:space-between; font-size:10.5px; color:var(--muted); margin:5px 0 7px; font-variant-numeric:tabular-nums;}
+.wf-r{display:grid; grid-template-columns:48px 1fr auto; gap:8px; align-items:center; padding:2px 0; font-size:12.5px;}
+.wf-r > span:first-child{font-weight:700; color:var(--muted);}
+.wf-bar{height:6px; border-radius:4px; background:color-mix(in srgb, var(--line) 80%, transparent); overflow:hidden;}
+.wf-bar i{display:block; height:100%; width:var(--w); border-radius:4px; background:#14a06f; animation:wfGrow .7s cubic-bezier(.2,.8,.2,1) .05s both;}
+@keyframes wfGrow{from{width:0;}}
+.wf-half .wf-bar i, .wf-pend .wf-bar i{background:#e8a013;}
+.wf-low .wf-bar i{background:#e5484d;}
+.wf-r b{font-size:13px; font-variant-numeric:tabular-nums; white-space:nowrap;}
+.wf-r b small{font-size:11px; font-weight:600; color:var(--muted);}
+.wf-tip{font-size:12px; line-height:1.4; color:var(--muted); margin-top:5px;}
+.wf-due .wf-tip{color:#8a5200; font-weight:600;}
+.wf-short .wf-tip{color:#b4232f; font-weight:600;}
+.wf-ok .wf-tip{color:#0f7a54; font-weight:600;}
+/* Fuel chip on the Workout panel */
+.wochip.wof-ok b{color:#0f7a54;}
+.wochip.wof-due b{color:#9a6200;}
+.wochip.wof-short b{color:#c0303c;}
+.wochip.wof-due, .wochip.wof-short{animation:wfChip 2.6s ease-in-out infinite;}
+.wochip.wof-due{--wfr:232,160,19;}
+.wochip.wof-short{--wfr:229,72,77;}
+@keyframes wfChip{0%,100%{box-shadow:0 0 0 0 rgba(var(--wfr),0);} 50%{box-shadow:0 0 0 2px rgba(var(--wfr),.35), 0 0 10px rgba(var(--wfr),.3);}}
+@media (prefers-reduced-motion: reduce){ .wochip.wof-due, .wochip.wof-short{animation:none;} .wf, .wf *{animation:none !important;} }
+/* sleep picker in the Training sheet */
+.woslp{margin:4px 0 10px;}
+.woslp > span{font-size:12.5px; font-weight:700; color:var(--muted);}
+.woslp .chips{flex-wrap:nowrap; gap:6px; margin:6px 0 0;}
+.woslp .chip{flex:1 1 0; min-width:0; padding:7px 2px; text-align:center; font-size:12.5px;}

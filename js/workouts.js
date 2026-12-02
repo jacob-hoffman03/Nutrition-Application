@@ -15,8 +15,11 @@
          stopped 5+ reps short count half (Robinson et al. 2024, Sports Med)            35
        each muscle trained on 2+ days a week (Schoenfeld, Ogborn & Krieger 2016)        10
        protein 1.6 g/kg a day (Morton et al. 2018, Br J Sports Med)                     20
-       protein around the workout: 0.25 g/kg (20–40 g) from 3 h before to 2 h after;
-         half credit within 6 h (Kerksick et al. 2017 ISSN; Aragon & Schoenfeld 2013)   15
+       fuel before: a meal with 0.25 g/kg protein (20–40 g) in the 4 h before; ate but light
+         on protein half (Kerksick et al. 2017 ISSN)                                     7
+       protein after: 0.25 g/kg within 2 h, or within ~5 h of a protein meal before; later
+         (up to 6 h) half (Aragon & Schoenfeld 2013)                                     8
+         (2026.12.02-j: the Gain or lose card glows when either comes up short)
        eating at least 90% of the day's calorie goal (an energy deficit lowers muscle
          protein synthesis ~27%, Areta et al. 2014)                                     10
        sleep the night before, 7 h+ (one night without sleep: −18% muscle protein
@@ -26,7 +29,7 @@
    - Recovery (0–100): ready to train again?
        training each muscle still carries: fractional sets fading to zero over 72 h,
          a muscle is "ready" 48 h after a hard session (NSCA)                           35
-       last night's sleep                                                               25
+       last night's sleep (Apple Health, or the hours you tap in until it syncs)        25
        HRV: 7-day average vs your own 30-day normal, flagged below −0.5 SD
          (Plews et al. 2013; Australian Institute of Sport HRV guide)                   15
        resting heart rate vs your normal (+5 bpm = strained)                            10
@@ -247,32 +250,71 @@ function woEatMin(e, ds, m){
 }
 function woEats(ds){
   const d = S.days && S.days[ds], out = []; if(!d) return out;
-  MEALS.forEach(m=>(d.meals[m]||[]).forEach(e=>{ if(!e || !(+e.p>0)) return; const t = woEatMin(e, ds, m); if(t!=null) out.push({t, p:+e.p}); }));
-  return out;
+  MEALS.forEach(m=>(d.meals[m]||[]).forEach(e=>{
+    if(!e || !(+e.p>0 || +e.cal>0)) return;
+    const t = woEatMin(e, ds, m); if(t!=null) out.push({t, p:+e.p||0, c:+e.c||0, k:+e.cal||0, n:e.n||""});
+  }));
+  return out.sort((a,b)=>a.t-b.t);
 }
-function woPeri(ds, ses, kg){
-  const timed = ses.filter(s=>s.start!=null); if(!timed.length) return null;
-  const need = Math.min(40, Math.max(20, kg>0 ? 0.25*kg : 20));
-  const eats = woEats(ds), live = ds===todayStr(), now = live ? woNowMin() : 1e4;
-  const sum = (a, b) => eats.filter(x=>x.t>=a && x.t<=b).reduce((s,x)=>s+x.p, 0);
-  const res = timed.map(s=>{
-    const near = sum(s.start-180, s.end+120), wide = sum(s.start-360, s.end+360);
-    if(near>=need) return {got:1, s, near};
-    if(live && now<s.end+120) return {got:null, s, near, by:s.end+120};
-    if(wide>=need) return {got:0.5, s, near};
-    if(live && now<s.end+360) return {got:null, s, near:wide, by:s.end+360, late:true};
-    return {got:0, s, near};
-  });
-  const known = res.filter(r=>r.got!=null);
-  const got = known.length ? known.reduce((a,r)=>a+r.got,0)/known.length : null;
-  const pend = res.find(r=>r.got==null);
-  const r0 = known[known.length-1];
-  const why = pend ? (pend.late ? "Missed the 2-hour window. About "+Math.round(need-pend.near)+" g protein by "+fmtClock(pend.by)+" still counts half."
-      : "Get about "+Math.round(need-pend.near)+" g protein in by "+fmtClock(pend.by)+" ("+Math.round(need)+" g around a workout).")
-    : r0.got===1 ? Math.round(r0.near)+" g protein within 3 h before to 2 h after — "+Math.round(need)+" g needed ✓"
-    : r0.got===0.5 ? "Protein came, but 4–6 h from the workout. Aim for "+Math.round(need)+" g within 2 h after."
-    : "No "+Math.round(need)+" g protein dose near the workout.";
-  return {got, why, need, pending:!!pend};
+const woNeed = kg => Math.min(40, Math.max(20, kg>0 ? 0.25*kg : 20));
+/* What you ate before and after one workout.
+   Before: a meal with protein (0.25 g/kg, 20–40 g) and some carbs in the 4 h before
+     (Kerksick et al. 2017, ISSN). Something eaten but light on protein counts half;
+     nothing in 4 h = trained fasted, 0 — then protein right after matters more.
+   After: 0.25 g/kg protein from the start of the workout to 2 h after it. A protein meal
+     before stretches that: the two should land within about 4–5 h of each other
+     (Aragon & Schoenfeld 2013). Later (up to 6 h) counts half. */
+function woFuelSession(s, eats, need, live, now){
+  const sum = (a, b, f) => eats.filter(x=>x.t>=a && x.t<b).reduce((v,x)=>v+x[f||"p"], 0);
+  const pre = eats.filter(x=>x.t>=s.start-240 && x.t<s.start);
+  const bP = sum(s.start-240, s.start), bK = sum(s.start-240, s.start, "k");
+  const before = {p:bP, k:bK, fasted:bK<150, pend:false, got:null};
+  if(bP>=need) before.got = 1;
+  else if(live && now<s.start) before.pend = true;
+  else before.got = bK>=150 ? 0.5 : 0;
+  const lastPre = before.got===1 && pre.length ? pre[pre.length-1].t : null;
+  const by = Math.max(s.end+120, lastPre!=null ? lastPre+300 : 0);
+  const after = {p:sum(s.start, by+1), by, pend:false, late:false, got:null};
+  if(after.p>=need) after.got = 1;
+  else if(live && now<=by) after.pend = true;
+  else{
+    const lp = sum(s.start, s.end+361);
+    if(lp>=need){ after.got = 0.5; after.p = lp; }
+    else if(live && now<=s.end+360){ after.pend = true; after.late = true; after.by = s.end+360; after.p = lp; }
+    else after.got = 0;
+  }
+  const lo = s.start-240, hi = Math.max(after.by, s.end+120);
+  return {s, need, before, after, lo, hi, eats:eats.filter(x=>x.t>=lo && x.t<=hi)};
+}
+function woFuel(ds){
+  const ses = woSessions(ds).filter(s=>s.start!=null); if(!ses.length) return null;
+  const need = woNeed(scoreBodyKg()), eats = woEats(ds), live = ds===todayStr();
+  return ses.map(s=>woFuelSession(s, eats, need, live, live ? woNowMin() : 1e4));
+}
+function woFuelWhy(f, side){
+  const n = Math.round(f.need), x = f[side], P = Math.round(x.p);
+  if(side==="before"){
+    if(x.pend) return "Eat about "+n+" g protein with some carbs in the 4 h before "+fmtClock(f.s.start)+".";
+    if(x.got===1) return P+" g protein in the 4 h before ✓";
+    if(x.got===0.5) return "Ate "+Math.round(x.k)+" kcal before, but only "+P+" g protein ("+n+" g helps).";
+    return "Trained fasted (nothing in the 4 h before), so protein right after counts more.";
+  }
+  if(x.pend) return x.late ? "Missed the 2-hour window: "+Math.max(1, n-P)+" g protein by "+fmtClock(x.by)+" still counts half."
+    : "Get "+Math.max(1, n-P)+" g protein by "+fmtClock(x.by)+".";
+  if(x.got===1) return P+" g protein by "+fmtClock(x.by)+" ✓";
+  if(x.got===0.5) return "Protein came late (2–6 h after): half credit.";
+  return "No "+n+" g protein dose after training.";
+}
+/* the state the Gain or lose tile glows for: due = the window after is open and short,
+   short = before or after came up short, ok = both covered */
+function woFuelAlert(ds){
+  const fu = woFuel(ds); if(!fu) return null;
+  const due = fu.find(f=>f.after.pend);
+  if(due) return {kind:"due", f:due, fu};
+  const sh = fu.find(f=>(f.after.got!=null && f.after.got<1) || (f.before.got!=null && f.before.got<1));
+  if(sh) return {kind:"short", f:sh, fu};
+  if(fu.some(f=>f.before.pend)) return {kind:"plan", f:fu.find(f=>f.before.pend), fu};
+  return {kind:"ok", f:fu[fu.length-1], fu};
 }
 function woAlcPen(ds, kg){
   const d = S.days && S.days[ds]; if(!d) return {pts:0};
@@ -317,11 +359,15 @@ function woGrowth(ds){
         why: Math.round(t.p)+" of "+Math.round(pt.g)+" g"+(t.p>=pt.g ? " ✓" : live ? (behind>2 ? " — "+Math.round(behind)+" g behind pace for this time" : " — on pace") : "")});
     }
   }
-  const ses = woSessions(ds);
-  if(ses.length){
-    const pr = woPeri(ds, ses, kg);
-    parts.push({k:"peri", label:"Protein around the workout", max:15, got: pr ? pr.got : null, pend: pr && pr.pending,
-      why: pr ? pr.why : "Add the time you trained to check protein around it."});
+  if(woSessions(ds).length){
+    const fu = woFuel(ds);
+    if(fu){
+      const mean = side => { const k = fu.filter(f=>f[side].got!=null); return k.length ? k.reduce((a,f)=>a+f[side].got, 0)/k.length : null; };
+      const pick = side => fu.find(f=>f[side].pend || (f[side].got!=null && f[side].got<1)) || fu[fu.length-1];
+      const b = mean("before"), a = mean("after");
+      parts.push({k:"pre", label:"Fuel before the workout", max:7, got:b, pend:b==null, why:woFuelWhy(pick("before"), "before")});
+      parts.push({k:"post", label:"Protein after the workout", max:8, got:a, pend:a==null, why:woFuelWhy(pick("after"), "after")});
+    } else parts.push({k:"post", label:"Protein after the workout", max:8, got:null, why:"Add the time you trained to check what you ate before and after."});
   }
   const g = dayGoal(ds);
   if(g>0 && (t.cal>0 || live) && !(live && frac<0.15)){
@@ -329,9 +375,9 @@ function woGrowth(ds){
     parts.push({k:"energy", label:"Enough calories", max:10, got, live: live && t.cal<0.9*g,
       why: Math.round(t.cal).toLocaleString()+" of "+Math.round(g).toLocaleString()+" kcal"+(t.cal>=0.9*g ? " ✓" : live ? (got>=1 ? " — on pace" : " — behind pace for this time") : "")});
   }
-  const h = woHealth(), sd = h && h.days && h.days[ds];
-  if(sd && sd.slp>0) parts.push({k:"sleep", label:"Sleep last night", max:10, got: sd.slp>=7 ? 1 : sd.slp>=6 ? 0.5 : 0, why:woHrs(sd.slp)+(sd.slp>=7 ? " ✓" : " — 7 h+ is the line")});
-  else parts.push({k:"sleep", label:"Sleep last night", max:10, got:null, why: h ? "Not in your Apple Health import yet." : "Import Apple Health to add sleep."});
+  const sl = woSleep(ds);
+  parts.push(sl ? {k:"sleep", label:"Sleep last night", max:10, got:woSleepGot(sl.h), why:woSleepWhy(sl)}
+    : {k:"sleep", label:"Sleep last night", max:10, got:null, why:"Not imported yet. Tap your hours in the Training sheet."});
   const pen = woAlcPen(ds, kg), tot = woTotal(parts, pen);
   return tot ? Object.assign(tot, {parts, pen, live, trained, sets:mw.sets}) : null;
 }
@@ -346,6 +392,17 @@ function woPaceFrac(){
   if(b-a<360){ a = WO_MEAL_DEF.breakfast-30; b = WO_MEAL_DEF.dinner+60; }
   return Math.max(0, Math.min(1, (woNowMin()-a)/(b-a)));
 }
+/* last night's sleep (filed under the day you woke up): Apple Health first, else the hours you tapped in.
+   7 h+ full, 6–7 h half, under 6 h none (Lamon et al. 2021: one night without sleep, −18% muscle
+   protein synthesis; adults need 7 h+, AASM/SRS 2015) */
+function woSleep(ds){
+  const h = woHealth(), sd = h && h.days && h.days[ds];
+  if(sd && sd.slp>0) return {h:sd.slp, src:"health"};
+  const m = +(((S.days||{})[ds]||{}).sleepH);
+  return m>0 ? {h:m, src:"you"} : null;
+}
+const woSleepGot = hrs => hrs>=7 ? 1 : hrs>=6 ? 0.5 : 0;
+const woSleepWhy = sl => (sl.src==="you" ? "About "+r1(sl.h)+" h (you entered)" : woHrs(sl.h)+" (Apple Health)")+(sl.h>=7 ? " ✓" : " — 7 h+ is the line");
 const woHrs = v => { const m = Math.round(v*60); return Math.floor(m/60)+" h "+String(m%60).padStart(2,"0")+" min"; };
 
 /* ---------- Recovery ---------- */
@@ -379,9 +436,9 @@ function woRecovery(ds){
     parts.push({k:"fresh", label:"Muscles recovered", max:35, got,
       why: sore.length ? sore.slice(0,3).map(x=>WO_MUS_LABEL[x.m]+" ready "+woWhen(x.ready, nowMs)).join(" · ") : "Every muscle is past 48 h since its last hard session ✓"});
   }
-  const h = woHealth(), hd = (h && h.days) || {}, sd = hd[ds];
-  if(sd && sd.slp>0) parts.push({k:"sleep", label:"Sleep last night", max:25, got: sd.slp>=7 ? 1 : sd.slp>=6 ? 0.5 : 0, why:woHrs(sd.slp)});
-  else if(h) parts.push({k:"sleep", label:"Sleep last night", max:25, got:null, why:"Not in your Apple Health import yet."});
+  const h = woHealth(), hd = (h && h.days) || {}, sl = woSleep(ds);
+  parts.push(sl ? {k:"sleep", label:"Sleep last night", max:25, got:woSleepGot(sl.h), why:woSleepWhy(sl)}
+    : {k:"sleep", label:"Sleep last night", max:25, got:null, why:"Not imported yet. Tap your hours below."});
   if(h){
     const vals = (key, a, b) => { const o = []; for(let i=a;i<=b;i++){ const v = (hd[addDays(ds,-i)]||{})[key]; if(v>0) o.push(v); } return o; };
     const mean = a => a.reduce((s,v)=>s+v,0)/a.length;
@@ -409,7 +466,7 @@ function woRecovery(ds){
   const pen = woAlcPen(y, kg), tot = woTotal(parts, pen);
   let note = "";
   if(h && h.lastFull && h.lastFull<y) note = "Your Apple Health import runs through "+new Date(h.lastFull+"T12:00:00").toLocaleDateString(undefined,{weekday:"short", month:"short", day:"numeric"})+". Import again to add the nights since.";
-  else if(!h) note = "Import Apple Health to add sleep, HRV and resting heart rate.";
+  else if(!h) note = "Import Apple Health to add HRV and resting heart rate.";
   return tot ? Object.assign(tot, {parts, pen, mus, note}) : (mus.length ? {score:null, parts, pen, mus, note} : null);
 }
 function woWhen(ms, nowMs){
@@ -476,17 +533,18 @@ function woCardEl(ds){
   card.className = "card mealcard wocard"; card.id = "woCard";
   const rows = woRowsHTML(ds), n = rows.n;
   const gr = woGrowth(ds), rc = woRecovery(ds), ad = woAdherence(ds);
-  const rcs = rc && rc.score!=null ? rc.score : null;
+  const rcs = rc && rc.score!=null ? rc.score : null, fa = woFuelAlert(ds);
   const head = n && gr ? {l:"growth", v:gr.score} : rcs!=null ? {l:"recovery", v:rcs} : gr ? {l:"growth", v:gr.score} : null;
   const kc = n+" workout"+(n===1 ? "" : "s")+(head ? ` · <b class="wosc ${woTone(head.v)}">${head.v}</b> ${head.l}` : "");
   let html = `<div class="mrow noborder"><span class="mico" style="background:${WO_TINT}">${WK_ICON}</span><span class="mname">Workout</span><span class="mkcal">${kc}</span><button class="mcopy" data-wocopy="1" aria-label="Repeat a past workout">⧉</button><button class="madd" data-woadd="1" aria-label="Add a workout">+</button></div>`;
   if(gr || rcs!=null || ad){
     const chip = (l, v, txt) => `<span class="wochip"><span>${l}</span><b class="${v==null ? "" : woTone(v)}">${txt}</b></span>`;
-    html += `<div class="wostrip" data-woinfo="1" role="button" tabindex="0" aria-label="Growth, recovery and adherence details">`
+    html += `<div class="wostrip" data-woinfo="1" role="button" tabindex="0" aria-label="Growth, recovery and adherence details"><span class="wochips">`
       + (gr ? chip("Growth", gr.score, gr.score) : "")
       + (rcs!=null ? chip("Recovery", rcs, rcs) : "")
-      + (ad ? chip("This week", Math.min(100, Math.round(ad.week.done/ad.week.target*100)), ad.week.done+"/"+ad.week.target) : "")
-      + `<span class="chev2">›</span></div>`;
+      + (ad ? chip("Week", Math.min(100, Math.round(ad.week.done/ad.week.target*100)), ad.week.done+"/"+ad.week.target) : "")
+      + (fa ? `<span class="wochip wof-${fa.kind}"><span>Fuel</span><b>${fa.kind==="ok" ? "✓" : fa.kind==="due" ? "due" : fa.kind==="plan" ? "plan" : "low"}</b></span>` : "")
+      + `</span><span class="chev2">›</span></div>`;
   } else if(ds===todayStr() && !n){
     html += `<div class="wostrip wohint" data-woinfo="1" role="button" tabindex="0">Log a workout with + for growth, recovery and adherence scores<span class="chev2">›</span></div>`;
   }
@@ -514,6 +572,49 @@ function woCardEl(ds){
   return card;
 }
 
+/* ---------- Workout fuel: a timeline of what you ate around each workout ----------
+   Shown in the Gain or lose card (which glows when the window after training is open and
+   short, or when before/after came up short) and in the Training sheet. */
+function woFuelHTML(ds, al){
+  al = al || woFuelAlert(ds); if(!al) return "";
+  const live = ds===todayStr(), now = woNowMin();
+  return `<div class="wf wf-${al.kind}">` + al.fu.map(f=>{
+    const span = Math.max(1, f.hi-f.lo), X = t => Math.max(0, Math.min(100, (t-f.lo)/span*100));
+    const items = f.s.items.map(e=>e.n), names = f.s.hl ? f.s.hl.n : items.slice(0,2).join(", ")+(items.length>2 ? " +"+(items.length-2) : "");
+    const st = x => x.pend ? "pend" : x.got===1 ? "ok" : x.got===0.5 ? "half" : "low";
+    const row = (lbl, x) => `<div class="wf-r wf-${st(x)}"><span>${lbl}</span><span class="wf-bar"><i style="--w:${Math.min(100, Math.round(x.p/f.need*100))}%"></i></span><b>${Math.round(x.p)}<small> / ${Math.round(f.need)} g</small></b></div>`;
+    const dots = f.eats.filter(x=>x.p>=1).map(x=>`<span class="wf-dot${x.t<f.s.start ? " pre" : ""}" style="left:${X(x.t).toFixed(1)}%;--s:${Math.round(8+Math.min(10, x.p/4))}px" title="${esc(x.n)} · ${Math.round(x.p)} g protein"></span>`).join("");
+    const nowM = live && now>=f.lo && now<=f.hi ? `<span class="wf-now" style="left:${X(now).toFixed(1)}%"></span>` : "";
+    const bad = x => x.pend || (x.got!=null && x.got<1);
+    const tip = bad(f.after) ? woFuelWhy(f, "after") : bad(f.before) ? woFuelWhy(f, "before") : "Fed before and after ✓";
+    return `<div class="wf-s"><div class="wf-h"><b>Around your workout</b><span>${fmtClock(f.s.start)}–${fmtClock(f.s.end)}${names ? " · "+esc(names) : ""}</span></div>`
+      + `<div class="wf-line" aria-hidden="true"><span class="wf-z pre" style="left:0;width:${X(f.s.start).toFixed(1)}%"></span><span class="wf-z wo" style="left:${X(f.s.start).toFixed(1)}%;width:${Math.max(2, X(f.s.end)-X(f.s.start)).toFixed(1)}%"></span><span class="wf-z post" style="left:${X(f.s.end).toFixed(1)}%;width:${(X(f.after.by)-X(f.s.end)).toFixed(1)}%"></span>${dots}${nowM}</div>`
+      + `<div class="wf-ax"><span>${fmtClock(f.lo)}</span><span>train</span><span>${fmtClock(f.after.by)}</span></div>`
+      + row("Before", f.before) + row("After", f.after)
+      + `<div class="wf-tip">${esc(tip)}</div></div>`;
+  }).join("") + `</div>`;
+}
+let woFuelLast = "";
+const WF_BADGE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></svg>';
+function woPaintFuel(ds){
+  const box = document.getElementById("wOutlook"), body = document.getElementById("woBody");
+  if(!box || !body) return;
+  ["due","short","ok","plan"].forEach(k=>box.classList.remove("fuel-"+k));
+  const old = box.querySelector(".wf-badge"); if(old) old.remove();
+  const hd = box.querySelector(".dhead");
+  const al = woFuelAlert(ds);
+  if(hd) hd.setAttribute("aria-label", "Weight outlook details"+(!al ? "" : al.kind==="due" ? ", protein after your workout is due" : al.kind==="short" ? ", you under-ate around your workout" : ""));
+  if(!al){ woFuelLast = ""; return; }
+  box.classList.add("fuel-"+al.kind);
+  const bd = document.createElement("span"); bd.className = "wf-badge"; bd.setAttribute("aria-hidden", "true"); bd.innerHTML = WF_BADGE;
+  box.appendChild(bd);
+  const html = woFuelHTML(ds, al);
+  body.insertAdjacentHTML("afterbegin", html);
+  /* replays its little entrance only when something changed, not on every diary repaint */
+  if(html===woFuelLast && box.classList.contains("open")){ const w = body.querySelector(".wf"); if(w) w.classList.add("wf-still"); }
+  woFuelLast = html;
+}
+
 /* ---------- Training sheet (growth, recovery, adherence explained) ---------- */
 function woPartsHTML(parts){
   return parts.map(p=>{
@@ -531,6 +632,8 @@ function woInfoHTML(ds){
     + tile("Recovery", rc && rc.score!=null ? rc.score : null, rc ? "ready to train?" : "needs a workout in 14 days")
     + tile("Adherence", ad ? ad.score : null, ad ? ad.week.done+" of "+ad.week.target+" this week" : "log workouts")
     + `</div>`;
+  const fuel = woFuelHTML(ds);
+  if(fuel) h += `<div class="irow sc-sub"><b>Before and after training</b></div>` + fuel;
   if(gr){
     h += `<div class="irow sc-sub"><b>Muscle growth</b></div>` + woPartsHTML(gr.parts);
     if(gr.pen.pts) h += `<div class="irow wopen">− ${gr.pen.pts}: ${r1(gr.pen.std)} drinks (${gr.pen.gkg.toFixed(1)} g alcohol per kg). Heavy drinking after training cut muscle building 24–37% (Parr et al. 2014).</div>`;
@@ -545,6 +648,14 @@ function woInfoHTML(ds){
     }
     if(rc.note) h += `<div class="wowhy" style="margin:2px 0 6px">${esc(rc.note)}</div>`;
   }
+  /* last night's sleep when Apple Health doesn't have it yet (you import every day or two) */
+  const sl = woSleep(ds);
+  if((gr || rc) && !(sl && sl.src==="health") && ds<=todayStr()){
+    const cur = sl ? Math.round(sl.h) : 0;
+    h += `<div class="woslp"><span>Sleep last night${sl ? "" : " (not imported yet)"}</span><div class="chips">`
+      + [5,6,7,8,9].map(v=>`<button type="button" class="chip${cur===v ? " sel" : ""}" data-wslp="${v}">${v===5 ? "≤5" : v===9 ? "9+" : v} h</button>`).join("")
+      + `</div></div>`;
+  }
   const wk = woWeek(ds);
   h += `<div class="irow sc-sub"><b>Adherence</b></div>`;
   h += `<div class="wostep"><button type="button" data-wot="-1" aria-label="Fewer workouts a week">−</button><span><b>${wk.target}</b> workouts a week${+(S.goals||{}).woPerWk>0 ? "" : " (from your activity level)"}</span><button type="button" data-wot="1" aria-label="More workouts a week">+</button></div>`;
@@ -558,7 +669,7 @@ function woInfoHTML(ds){
   if(hlK+manK>0) h += `<div class="irow sc-sub"><b>Calories burned</b></div><div class="irow">About <b>${Math.round(hlK+manK).toLocaleString()} kcal</b>${hlK>0 && manK>0 ? " (Apple Health "+Math.round(hlK)+" + estimate "+Math.round(manK)+")" : hlK>0 ? " (Apple Health)" : " (estimate: MET × your weight × time)"}. Not added to your calorie goal: your activity level already counts your training.</div>`;
   else if(woDayList(ds).length && !(kg>0)) h += `<div class="irow sc-sub"><b>Calories burned</b></div><div class="irow">Add your weight in Your stats and Fuel estimates what each workout burned.</div>`;
   h += `<div class="irow sc-sub"><b>Where the numbers come from</b></div>
-    <div class="irow wosrcs">10+ hard sets per muscle a week grows more (Schoenfeld et al. 2017); muscles that also worked count half a set (Pelland et al. 2024); sets taken closer to failure grow more (Robinson et al. 2024); each muscle twice a week (Schoenfeld, Ogborn &amp; Krieger 2016). Protein 1.6 g/kg a day (Morton et al. 2018) and 0.25 g/kg (20–40 g) from about 3 h before to 2 h after training (ISSN, Kerksick et al. 2017; Aragon &amp; Schoenfeld 2013). An energy deficit lowers muscle building (Areta et al. 2014); one night without sleep cut it 18% (Lamon et al. 2021). Recovery: a hard session's load fades over about 72 h, 48 h before the same muscle goes hard again (NSCA); HRV 7-day average vs your normal, flagged below −0.5 SD (Plews et al. 2013). Calories: Compendium of Physical Activities (Herrmann et al. 2024) and ACSM's running and walking equations; 1-rep max: Epley. Scores are estimates from your log, not medical advice.</div>`;
+    <div class="irow wosrcs">10+ hard sets per muscle a week grows more (Schoenfeld et al. 2017); muscles that also worked count half a set (Pelland et al. 2024); sets taken closer to failure grow more (Robinson et al. 2024); each muscle twice a week (Schoenfeld, Ogborn &amp; Krieger 2016). Protein 1.6 g/kg a day (Morton et al. 2018). Before training: a meal with protein and carbs in the 4 h before; after: 0.25 g/kg (20–40 g) protein within 2 h, or within about 5 h of a protein meal you had before (ISSN, Kerksick et al. 2017; Aragon &amp; Schoenfeld 2013). An energy deficit lowers muscle building (Areta et al. 2014); one night without sleep cut it 18% (Lamon et al. 2021). Recovery: a hard session's load fades over about 72 h, 48 h before the same muscle goes hard again (NSCA); HRV 7-day average vs your normal, flagged below −0.5 SD (Plews et al. 2013). Calories: Compendium of Physical Activities (Herrmann et al. 2024) and ACSM's running and walking equations; 1-rep max: Epley. Scores are estimates from your log, not medical advice.</div>`;
   return h;
 }
 function woInfoContent(){ return {t:"Training", b:woInfoHTML(viewDate())}; }
@@ -573,6 +684,15 @@ let woInfoDs = null;
 (function(){
   const ib = document.getElementById("infoBody"); if(!ib) return;
   ib.addEventListener("click", ev=>{
+    const sb = ev.target.closest("[data-wslp]");
+    if(sb){
+      const k = woInfoDs || viewDate(), d = S.days[k] || (S.days[k] = emptyDay()), v = +sb.dataset.wslp;
+      if(+d.sleepH===v) delete d.sleepH; else d.sleepH = v;
+      save(); haptic();
+      ib.innerHTML = woInfoHTML(k);
+      if(typeof renderDiary==="function") renderDiary();
+      return;
+    }
     const b = ev.target.closest("[data-wot]"); if(!b) return;
     const g = S.goals || (S.goals = {});
     g.woPerWk = Math.max(1, Math.min(7, woTarget()+(+b.dataset.wot)));

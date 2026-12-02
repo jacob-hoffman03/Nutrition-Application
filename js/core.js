@@ -173,7 +173,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.02-i";
+const APP_VERSION = "2026.12.02-j";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -1555,6 +1555,7 @@ function renderDiary(){
   const isToday = k === todayStr();
   renderNudge(isToday); /* 2026.09.27-d: quiet overdue-meal banner, today only */
   paintOutlook(); /* 2026.12.02-c: gain or lose, live from what you've eaten */
+  if(typeof woPaintFuel==="function") woPaintFuel(viewDate()); /* 2026.12.02-j: glows when you under-ate around a workout */
   if(typeof paintAutoZone==="function") paintAutoZone(); /* 2026.09.30-b: autopilot feed + proposals */
   $("dayTitle").textContent = isToday ? "Today" : (dt.getMonth()+1)+"/"+dt.getDate()+"/"+String(dt.getFullYear()).slice(2);
   $("daySub").textContent = dt.toLocaleDateString(undefined,{weekday:"long", month:"short", day:"numeric"});
