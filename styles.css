@@ -2461,3 +2461,29 @@ body{letter-spacing:-.005em;}
 .cfmore{margin-top:14px; border-bottom:1px solid var(--line);}
 .cfmore > summary{padding:12px 2px;}
 .cfmore .wofold-b > .cfsec:first-child{margin-top:4px;}
+
+/* ===== 2026.12.02-q: THE DIAL (diary hero) =====
+   The calorie ring sits at the top; Fatigue, Bloat and Adherence wrap its bottom as three arcs
+   with their names curved along them; the zone arc (deficit → on track) runs longer underneath. */
+.prog-main.dial{display:block; position:relative; width:min(100%, 320px); aspect-ratio:320 / 264; margin:6px auto 0; z-index:1;}
+.dial .ring{position:absolute; left:19.375%; top:0; width:61.25% !important; height:auto !important; aspect-ratio:1;}
+.dial .ring > svg{width:100%; height:100%;}
+.dialarcs{position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; z-index:2;}
+.darc{cursor:pointer; outline:none; -webkit-tap-highlight-color:transparent;}
+.darc .dtrack, .darc .dfill{fill:none; stroke-linecap:round; stroke-width:8;}
+.darc .dtrack{stroke:rgba(255,255,255,.2);}
+.darc .dfill{stroke:#fff; transition:stroke-dasharray .5s ease, stroke .3s;}
+.darc .dfill.dnone{opacity:0;}
+.dzone .dtrack, .dzone .dfill{stroke-width:9;}
+.dzone .dmark{stroke:rgba(255,255,255,.9); stroke-width:2.5; stroke-linecap:round;}
+.darc .dhit{fill:none; stroke:transparent; stroke-width:28; pointer-events:stroke;}
+.dlbl{font-family:var(--font-ui); pointer-events:none;}
+.dlbl .dk{font-size:8px; font-weight:600; letter-spacing:.12em; fill:rgba(255,255,255,.72);}
+.dlbl .dv{font-size:12.5px; font-weight:700; fill:#fff; font-variant-numeric:tabular-nums;}
+.dzone .dlbl .dk{font-size:8.5px;}
+.dzone .dlbl .dv{font-size:12px;}
+.dzone .dlbl .dz{fill:#fff; font-weight:700;}
+.darc:active .dtrack{stroke:rgba(255,255,255,.32);}
+.darc:focus-visible .dtrack{stroke:rgba(255,255,255,.45);}
+@media (prefers-reduced-motion:reduce){ .darc .dfill{transition:none;} }
+.dzone .dfill{stroke:url(#zoneGrad);}

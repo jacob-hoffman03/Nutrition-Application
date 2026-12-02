@@ -23,8 +23,10 @@ document.getElementById("sheetX").onclick = ()=>{
   else closeSheet();
 };
 document.getElementById("backToSearch").onclick = ()=>{ showSearch(); sheetBody().scrollTop = sheetReturnTop; };
-document.getElementById("statusPill").onclick = ()=>{ renderZoneSheet(); document.getElementById("zoneSheet").classList.add("open"); };
-document.getElementById("statusPill").onkeydown = e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); document.getElementById("statusPill").click(); } };
+function openZoneSheet(){ renderZoneSheet(); document.getElementById("zoneSheet").classList.add("open"); }
+/* 2026.12.02-q: the zone is an SVG arc now (no .click()), so tap and Enter/Space are wired directly */
+document.getElementById("statusPill").addEventListener("click", openZoneSheet);
+document.getElementById("statusPill").addEventListener("keydown", e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); openZoneSheet(); } });
 document.getElementById("zoneScrim").onclick = ()=>document.getElementById("zoneSheet").classList.remove("open");
 document.getElementById("zoneX").onclick = ()=>document.getElementById("zoneSheet").classList.remove("open");
 function closeInfoSheet(){ document.getElementById("infoSheet").classList.remove("open"); }
@@ -3418,7 +3420,7 @@ function infoContent(k){
   if(k==="advanced") return {t:"Advanced", b:
     `<div class="irow"><b>Always on:</b> every weigh-in and every stats change recalculates maintenance, macros, water and nutrient targets together, immediately.</div>
      <div class="irow">BMR formulas are about ±10% for an individual — your weigh-in trend is the check. If the scale disagrees with your target for 2+ weeks, the Calorie Check on Progress offers a ±150 kcal adjustment for you to approve.</div>`};
-  if(k==="scores") return {t:"Day scores", b: scoreInfoHTML()};
+  if(k==="scores" || k.indexOf("scores:")===0) return {t:"Day scores", b: scoreInfoHTML(k.split(":")[1])}; /* 2026.12.02-q: a dial arc opens its own tab */
   if(k==="adh") return {t:"Adherence", b: adhSectionHTML()};
   if(k==="fatigue") return {t:"Fatigue", b: fatigueSectionHTML()};
   if(k==="bloat") return {t:"Bloat", b: bloatSectionHTML()};

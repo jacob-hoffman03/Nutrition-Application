@@ -185,7 +185,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.02-p";
+const APP_VERSION = "2026.12.02-q";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -1593,11 +1593,7 @@ function renderDiary(){
     dcEl.style.display = "";
     dcEl.textContent = (isToday ? "Today" : dt.toLocaleDateString(undefined,{month:"short", day:"numeric"}))+"'s food · "+fmtCost(dc);
   } else dcEl.style.display = "none";
-  const st = statusInfo();
-  const fill = $("spFill");
-  fill.style.width = (st.tCal>0 ? Math.min(st.eCal/st.tCal,1)*100 : 0)+"%";
-  fill.style.background = st.grad;
-  $("spMark").style.left = "calc("+(st.tCal>0 ? st.mCal/st.tCal*100 : 0)+"% - 1px)";
+  paintZoneArc(statusInfo()); /* 2026.12.02-q: the zone bar is the long arc under the dial */
   $("barC").style.width = barW(t.c,g.carbs);
   $("barP").style.width = barW(t.p,g.protein);
   $("barF").style.width = barW(t.f,g.fat);
@@ -2636,33 +2632,67 @@ function scoreInfoHTML(tab){
   ], tab || "adh") + `<div class="wowhy" style="margin-top:12px">Rough predictions from your log, not medical verdicts.</div>`;
 }
 
-/* ============ SCORE WHEELS (Diary hero minis) ============ */
+/* ============ SCORE ARCS (Diary hero dial, 2026.12.02-q) ============
+   Fatigue, Bloat and Adherence are arcs wrapped around the bottom of the calorie ring (each path
+   has pathLength 100, so the dash is the percent). A tap opens Day scores at that tab. */
 function paintWheel(arcId, numId, frac, color, label){
   const arc = document.getElementById(arcId);
-  const C = 2*Math.PI*36;
-  arc.style.strokeDasharray = C;
-  arc.style.strokeDashoffset = frac===null ? C : C*(1-frac);
-  arc.style.stroke = color;
+  if(arc){
+    const f = frac===null || !(frac>0) ? 0 : Math.min(1, frac);
+    arc.setAttribute("stroke-dasharray", (f*100).toFixed(2)+" 100");
+    arc.classList.toggle("dnone", !(f>0)); /* a zero dash would still draw a round dot */
+    arc.style.stroke = color;
+  }
   document.getElementById(numId).textContent = label;
 }
 function paintScoreWheel(){
-  const ds = viewDate(), a = adherenceStats(), t = tiredLevel(ds), b = bloatScore(ds); /* wheels follow the day you're viewing (2026.12.02-h) */
-  const aFrac = a.pct===null ? null : Math.min(a.pct,100)/100;
-  const aTxt = a.pct===null ? "–" : a.pct+"%";
-  const aColH = "#ffffff"; /* white fill (2026.10.14-i, Jay) */
-  paintWheel("adhArcH","adhNumH",aFrac,aColH,aTxt);
-  const tFrac = t.level/5;
-  const tTxt = t.level;
-  const tColH = t.level<=2?"#2fe3b6":t.level===3?"#ffffff":t.level===4?"#ffd23d":"#ff8a9d";
-  paintWheel("tiredArcH","tiredNumH",tFrac,tColH,tTxt);
-  const bFracH = b.score===null ? null : b.score/100;
-  const bTxtH = b.score===null ? "–" : b.score+"%";
-  const bColH = "#ffffff"; /* white fill (2026.10.14-i, Jay) */
-  paintWheel("bloatArcH","bloatNumH",bFracH,bColH,bTxtH);
+  const ds = viewDate(), a = adherenceStats(), t = tiredLevel(ds), b = bloatScore(ds); /* the arcs follow the day you're viewing (2026.12.02-h) */
+  paintWheel("adhArcH","adhNumH", a.pct===null ? null : Math.min(a.pct,100)/100, "#ffffff", a.pct===null ? "–" : a.pct+"%");
+  paintWheel("tiredArcH","tiredNumH", t.level/5, t.level<=2?"#2fe3b6":t.level===3?"#ffffff":t.level===4?"#ffd23d":"#ff8a9d", t.level+"/5");
+  paintWheel("bloatArcH","bloatNumH", b.score===null ? null : b.score/100, "#ffffff", b.score===null ? "–" : b.score+"%");
 }
-document.getElementById("adhWheelH").onclick = ()=>openInfo("adh");
-document.getElementById("tiredWheelH").onclick = ()=>openInfo("fatigue");
-document.getElementById("bloatWheelH").onclick = ()=>openInfo("bloat");
+/* the long arc under the scores: the calorie zone, filled to what you've eaten of your goal,
+   with a tick at maintenance. Same arc as the path in index.html: r 139 around (160, 98), 168° → 12°. */
+const ZONE_ARC = {cx:160, cy:98, r:139, a0:168, a1:12};
+function zoneArcPt(frac, r){
+  const a = (ZONE_ARC.a0 - (ZONE_ARC.a0-ZONE_ARC.a1)*Math.max(0, Math.min(1, frac)))*Math.PI/180;
+  return [ZONE_ARC.cx + r*Math.cos(a), ZONE_ARC.cy + r*Math.sin(a)];
+}
+function paintZoneArc(st){
+  const fill = document.getElementById("spFill"); if(!fill) return;
+  const f = st.tCal>0 ? Math.min(st.eCal/st.tCal, 1) : 0;
+  fill.setAttribute("stroke-dasharray", (f*100).toFixed(2)+" 100");
+  fill.classList.toggle("dnone", !(f>0));
+  const cols = String(st.grad||"").match(/#[0-9a-f]{3,6}/gi) || ["#ffffff","#ffffff"];
+  const g0 = document.getElementById("zoneG0"), g1 = document.getElementById("zoneG1"), gr = document.getElementById("zoneGrad");
+  if(g0) g0.setAttribute("stop-color", cols[0]);
+  if(g1) g1.setAttribute("stop-color", cols[cols.length-1]);
+  if(gr) gr.setAttribute("x2", Math.max(30, zoneArcPt(f, ZONE_ARC.r)[0]).toFixed(1)); /* the gradient spans the filled part, like the old bar */
+  const mk = document.getElementById("spMark");
+  if(mk){
+    const show = st.tCal>0 && st.mCal>0 && st.mCal<st.tCal;
+    mk.style.display = show ? "" : "none";
+    if(show){
+      const fm = st.mCal/st.tCal, p1 = zoneArcPt(fm, ZONE_ARC.r-8), p2 = zoneArcPt(fm, ZONE_ARC.r+8);
+      mk.setAttribute("x1", p1[0].toFixed(1)); mk.setAttribute("y1", p1[1].toFixed(1));
+      mk.setAttribute("x2", p2[0].toFixed(1)); mk.setAttribute("y2", p2[1].toFixed(1));
+    }
+  }
+  const zn = document.getElementById("zoneName");
+  if(zn) zn.textContent = ({deficit:"DEFICIT", surplus:"PAST MAINTENANCE", ontrack:"ON TRACK", unset:"SET YOUR GOAL"})[st.cls] || "";
+  const sp = document.getElementById("statusPill");
+  if(sp) sp.setAttribute("aria-label", st.title+": "+Math.round(f*100)+"% of your goal. What the colors mean");
+}
+function openDayScores(tab){ openInfo("scores:"+tab); }
+/* SVG groups have no .click(), so taps and Enter/Space are wired here */
+function wireDialArc(id, fn){
+  const el = document.getElementById(id); if(!el) return;
+  el.addEventListener("click", fn);
+  el.addEventListener("keydown", e=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); fn(); } });
+}
+wireDialArc("adhWheelH", ()=>openDayScores("adh"));
+wireDialArc("tiredWheelH", ()=>openDayScores("fatigue"));
+wireDialArc("bloatWheelH", ()=>openDayScores("bloat"));
 
 /* ============ PROGRESS PHOTOS ============ */
 let photoOrder = [], photoIdx = 0;

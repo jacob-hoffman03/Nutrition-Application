@@ -114,6 +114,18 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ok(nic && !/social drinker/.test(nic.textContent) && /lungs/.test(nic.textContent), "the nicotine card has its own note");
   ok(alc && /social drinker/.test(alc.textContent), "the alcohol card keeps its note");
 
+  console.log("diary dial: the zone arc under the score arcs (2026.12.02-q)");
+  ev(`showView("diary"); renderDiary()`);
+  const pctTxt = $("progPct").textContent, zDash = parseFloat($("spFill").getAttribute("stroke-dasharray"));
+  ok(/^\d+%$/.test(pctTxt) && Math.abs(zDash - parseInt(pctTxt, 10)) <= 0.5, "the zone arc fills to the % of goal eaten: " + pctTxt + " → dash " + zDash);
+  ok($("zoneName").textContent === "DEFICIT" && /^#ff3b30$/i.test($("zoneG0").getAttribute("stop-color")), "under maintenance: DEFICIT, red to orange");
+  const mx = +$("spMark").getAttribute("x1"), my = +$("spMark").getAttribute("y1");
+  const ang = Math.atan2(my - 98, mx - 160) * 180 / Math.PI, want = 168 - 156 * ev(`S.goals.maintenance/(S.goals.maintenance+S.goals.surplus)`);
+  ok(Math.abs(ang - want) < 0.5 && Math.abs(Math.hypot(mx - 160, my - 98) - 131) < 0.5, "the tick sits on the arc at maintenance: " + ang.toFixed(1) + "° (want " + want.toFixed(1) + "°)");
+  ok(/^\d\/5$/.test($("tiredNumH").textContent) && $("tiredWheelH").getAttribute("role") === "button" && $("tiredWheelH").getAttribute("tabindex") === "0", "score arcs read like 2/5 and are focusable buttons");
+  ev(`S.days[todayStr()].meals.lunch.push(snapEntry(findFood("Meal"), 3)); save(); renderDiary()`);
+  ok($("zoneName").textContent === "ON TRACK" && $("spMark").style.display === "", "past the goal: ON TRACK");
+
   ok(errors.length === 0, "no script errors (" + errors.join("; ") + ")");
   console.log("\n" + pass + " passed, " + fail + " failed");
   process.exit(fail ? 1 : 0);
