@@ -17,7 +17,7 @@ const MEAL_ICON = {
   snacks:'<svg viewBox="0 0 24 24" fill="none" stroke="#b07d4f" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="9.5" cy="10" r="1" fill="#b07d4f" stroke="none"/><circle cx="14.5" cy="9" r="1" fill="#b07d4f" stroke="none"/><circle cx="11" cy="14.5" r="1" fill="#b07d4f" stroke="none"/><circle cx="15" cy="14" r="1" fill="#b07d4f" stroke="none"/></svg>',
   supplements:'<svg viewBox="0 0 24 24" fill="none" style="stroke:var(--acc)" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="9" width="17" height="7" rx="3.5" transform="rotate(-35 12 12.5)"/><line x1="10.2" y1="7.4" x2="13.8" y2="17.6"/></svg>'
 };
-const MEAL_TINT = {breakfast:"#fff3e2", lunch:"#fff3e2", dinner:"#eceeff", snacks:"#f3e9dc", supplements:"#eceeff"};
+const MEAL_TINT = {breakfast:"#fff3e2", lunch:"#fff3e2", dinner:"#eeeef1", snacks:"#f3e9dc", supplements:"#eeeef1"};
 const FOOD_ICON = '<svg viewBox="0 0 24 24" fill="none" style="stroke:var(--acc)" stroke-width="2" stroke-linecap="round"><path d="M4 16.5h16"/><path d="M6.5 16.5a5.5 5.5 0 0 1 11 0"/><path d="M12 8.5v2"/><circle cx="12" cy="7" r="1.1" style="fill:var(--acc)" stroke="none"/></svg>';
 /* 2026.11.30-h: one distinct hue per meal (validated: normal-vision and colour-blind separation between
    neighbours; always shown with a text label). The old four oranges were hard to tell apart. */
@@ -173,7 +173,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.02-l";
+const APP_VERSION = "2026.12.02-m";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a

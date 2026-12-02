@@ -27,6 +27,7 @@ A private, phone-first nutrition tracker in the style of the RENPHO Health app, 
 - Goal sorts: Foods page and Add food sort by Bulk (calorie-dense, easy to eat a surplus), Lean (most protein per calorie) or Balanced (closest to your macro split), with the reason under each food.
 - Food photos: a photo you add while logging a food (tap its picture on the food screen) stays with that food everywhere.
 - Nutrition Analysis: calories by meal, macro rings, your calorie split against your goal's, and today's biggest contributors. The full nutrient list starts folded into Vitamins, Minerals, Fats and Carbs & fiber.
+- Look: white cards with hairline edges on a soft grey page, small uppercase page titles and section labels, and a flat white tab bar with an accent dash over the active tab. Your theme colour fills one card per page (Diary intake, Progress weight, Profile goal, Calorie Goal), the + button and main buttons; selected chips are black.
 - Short by default: cards and sheets lead with the number and one line on what to do. The research, citations and method behind a number fold under "Research and sources", "How it's worked out" or "Where the numbers come from", one tap away.
 
 All data is stored in the phone's browser (localStorage). Nothing is sent to any server.
