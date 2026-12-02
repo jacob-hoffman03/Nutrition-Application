@@ -1204,6 +1204,11 @@ body.reordering #progOverview{display:none}
 /* %DV entry toggle for micronutrient rows (2026.10.14-i) */
 .cfrowin{display:flex;align-items:center;gap:6px}
 .cfrowin input{width:104px}
+.cmore{padding:2px 0 4px;border-top:1px solid var(--line)}
+.cmore>summary{list-style:none;cursor:pointer;padding:14px 0;font-size:16px;font-weight:700}
+.cmore>summary::-webkit-details-marker{display:none}
+.cmore>summary::after{content:"+";float:right;color:var(--muted);font-weight:600}
+.cmore[open]>summary::after{content:"−"}
 .pcttgl{border:1px solid var(--line);background:var(--card2);color:var(--muted);border-radius:9px;font-size:11px;font-weight:700;padding:5px 7px;cursor:pointer;flex:none}
 .pcttgl.sel{background:var(--acc);border-color:var(--acc);color:#fff}
 .pcthint{font-size:11.5px;color:var(--acc);font-weight:700;white-space:nowrap}

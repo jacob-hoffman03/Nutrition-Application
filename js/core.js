@@ -275,7 +275,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.11.30-j";
+const APP_VERSION = "2026.12.01-a";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -682,6 +682,23 @@ function setFoodPhoto(name, img){
 const AMT_PLURAL = {cup:"cups", slice:"slices", bar:"bars", scoop:"scoops", tortilla:"tortillas", bottle:"bottles", jar:"jars",
   piece:"pieces", can:"cans", packet:"packets", serving:"servings", link:"links", strip:"strips", patty:"patties", egg:"eggs",
   block:"blocks", item:"items", container:"containers", pouch:"pouches", cookie:"cookies", muffin:"muffins", bagel:"bagels", wrap:"wraps", sandwich:"sandwiches", glass:"glasses"};
+/* Serving quantity parser (2026.12.01): reads the amount at the front of a serving
+   text and returns {q, rest} — q is the number, rest is whatever follows it.
+   Handles whole numbers ("1"), decimals ("2.5"), fractions ("1/2"), mixed numbers
+   ("1 1/2" or "1½") and the single-glyph fractions (½ ¼ ¾ ⅓ ⅔ ⅛ …). A fraction is
+   a quantity, never a unit: "1/2 cup" → {q:0.5, rest:"cup"}. Returns null when the
+   text has no leading number. */
+const SERV_GLYPH = {"¼":"1/4","⅓":"1/3","½":"1/2","⅔":"2/3","¾":"3/4","⅕":"1/5","⅛":"1/8","⅜":"3/8","⅝":"5/8","⅞":"7/8"};
+function parseServQty(t){
+  let s = String(t||"").trim().replace(/\s+/g," ").replace(/[¼⅓½⅔¾⅕⅛⅜⅝⅞]/g, c=>" "+SERV_GLYPH[c]).trim();
+  let m = s.match(/^(\d+)\s+(\d+)\/(\d+)(?!\d)\s*(.*)$/);
+  if(m && +m[3]>0) return {q:+m[1] + +m[2]/+m[3], rest:m[4].trim()};
+  m = s.match(/^(\d+)\/(\d+)(?!\d)\s*(.*)$/);
+  if(m && +m[2]>0) return {q:+m[1]/+m[2], rest:m[3].trim()};
+  m = s.match(/^(\d*\.?\d+)\s*(.*)$/);
+  if(m) return {q:+m[1], rest:m[2].trim()};
+  return null;
+}
 function fmtAmount(f, serv){
   serv = +serv || 0;
   const trim = v => String(Math.round(v*100)/100);
@@ -691,10 +708,10 @@ function fmtAmount(f, serv){
   const ls = f && S.lastServ && S.lastServ[f.n];
   const gp = (s.match(/([\d.]+)\s*g\b/i)||[])[1];
   if(ls && (ls.u==="g" || ls.u==="oz") && +gp>0) return ls.u==="g" ? Math.round(serv*gp)+" g" : frac(Math.round(serv*gp/28.3495*4)/4)+" oz";
-  const m = s.match(/^\s*(\d+(?:\.\d+)?|\d+\/\d+)\s+([^()]+?)\s*(?:\(.*\))?\s*$/);
-  if(!m) return frac(serv)+" × "+s;
-  const base = m[1].indexOf("/")>0 ? m[1].split("/")[0]/m[1].split("/")[1] : +m[1];
-  const amt = base*serv, words = m[2].trim().replace(/,$/,"").split(/\s+/);
+  const p = parseServQty(s); /* fractions + mixed numbers: "1/2 cup", "1 1/2 cup" (2026.12.01) */
+  const unitTxt = p ? p.rest.replace(/\(.*$/,"").replace(/,$/,"").trim() : "";
+  if(!p || !(p.q>0) || !unitTxt) return frac(serv)+" × "+s;
+  const amt = p.q*serv, words = unitTxt.split(/\s+/);
   if(amt>1 && AMT_PLURAL[words[0].toLowerCase()]) words[0] = AMT_PLURAL[words[0].toLowerCase()];
   return frac(amt)+" "+words.join(" ");
 }

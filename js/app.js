@@ -719,10 +719,13 @@ function editCustomFood(name){
     document.getElementById("fProt").value = f.p || "";
     document.getElementById("fCarb").value = f.c || "";
     document.getElementById("fFat").value = f.f || "";
-    const idByName = {"Saturated Fat":"fSatFat","Trans Fat":"fTransFat","Cholesterol":"fChol","Sodium":"fSod",
-      "Dietary Fiber":"fFiber","Total Sugars":"fSugar","Added Sugars":"fAddSugar","Vitamin D":"fVitD",
-      "Calcium":"fCalc","Iron":"fIron","Potassium":"fPot"};
+    const idByName = Object.fromEntries(FOOD_ALL_ROWS.map(([id,n])=>[n,id]));
     (f.nutrs||[]).forEach(x=>{ const id = idByName[x.n]; if(id) document.getElementById(id).value = x.amt; });
+    if((f.nutrs||[]).some(x=>FOOD_MORE_ROWS.some(r=>r[1]===x.n))) document.querySelector("#csheet details.cmore").open = true;
+    /* show the serving's own unit as selected (e.g. "1/2 cup" → cup), not the default g */
+    const pu = parseServQty(f.s), uw = pu ? pu.rest.replace(/\(.*$/,"").replace(/,.*$/,"").trim().toLowerCase() : "";
+    const fu = FOOD_SERV_UNITS.find(u=>u.toLowerCase()===uw);
+    if(fu){ cFoodUnit = fu; document.querySelectorAll("#cFoodUnitChips .chip").forEach(x=>x.classList.toggle("sel", x.dataset.u===fu)); }
   }
   setCPhoto(f.img || "");
   cGroc = isGrocery(f); cGrocTouched = true; paintCGroc();
@@ -737,7 +740,8 @@ function resetCustomForm(){
   document.getElementById("cSave").textContent = "Save";
   ["cName","cServ","cCal","cPrice","cPServ","cLoc","cP","cC","cF"].forEach(id=>document.getElementById(id).value="");
   paintLocChips();
-  FOOD_LABEL_ROWS.forEach(([id])=>{document.getElementById(id).value="";});
+  FOOD_ALL_ROWS.forEach(([id])=>{document.getElementById(id).value="";});
+  document.querySelectorAll("#csheet details.cmore").forEach(d=>d.open=false);
   if(typeof pctMode!=="undefined"){ pctMode = {}; }
   document.querySelectorAll(".pcttgl").forEach(b=>b.classList.remove("sel"));
   ["fVitD","fCalc","fIron","fPot"].forEach(id=>{ const h = document.getElementById(id+"Hint"); if(h) h.textContent = ""; });
@@ -797,7 +801,10 @@ document.getElementById("cSave").onclick = ()=>{
   const cal = parseFloat(document.getElementById("cCal").value)||0;
   if(!isSupp && !(cal>0)){ alert("Enter calories for the food."); return; }
   const num = id => parseFloat(document.getElementById(id).value) || 0;
-  const sTxt = document.getElementById("cServ").value.trim() || (isSupp ? "1 "+cUnit : "1 serving");
+  const sTxt = document.getElementById("cServ").value.trim() || (isSupp ? "1 "+cUnit : "");
+  /* a food needs a real serving size: an amount, then a unit ("1 cup", "1/2 cup", "100 g", "1 serving") */
+  if(!isSupp && !parseServQty(sTxt)){ alert("Enter the serving size with an amount, like 1 serving, 1/2 cup or 100 g."); return; }
+  if(!cEditing && S.customFoods.some(x=>x.n===n)){ alert("You already have a food called \""+n+"\". Give this one a different name."); return; }
   let p, c, f, nutrs;
   if(isSupp){
     p = num("cP"); c = num("cC"); f = num("cF");
@@ -813,11 +820,8 @@ document.getElementById("cSave").onclick = ()=>{
   } else {
     /* Food: fixed Nutrition Facts rows, fixed FDA units — no unit pickers. */
     p = num("fProt"); c = num("fCarb"); f = num("fFat");
-    nutrs = [["Saturated Fat","fSatFat","g"],["Trans Fat","fTransFat","g"],
-             ["Cholesterol","fChol","mg"],["Sodium","fSod","mg"],
-             ["Dietary Fiber","fFiber","g"],["Total Sugars","fSugar","g"],["Added Sugars","fAddSugar","g"],
-             ["Vitamin D","fVitD","mcg"],["Calcium","fCalc","mg"],["Iron","fIron","mg"],["Potassium","fPot","mg"]]
-      .map(([n,id,u])=>({n, amt:pctAmt(n,id), u})).filter(x=>x.amt>0);
+    nutrs = FOOD_ALL_ROWS.filter(([id])=>!FOOD_MACRO_IDS.includes(id))
+      .map(([id,n,u])=>({n, amt:pctAmt(n,id), u})).filter(x=>x.amt>0);
   }
   /* Serving-size plausibility: if the calories/macros can't physically fit the
      serving, the serving size is probably too small (Atwater: 4/4/9 kcal/g, fat max ~9). */
@@ -881,18 +885,34 @@ const FOOD_LABEL_ROWS = [
   ["fProt","Protein","g"],
   ["fVitD","Vitamin D","mcg"],["fCalc","Calcium","mg"],["fIron","Iron","mg"],["fPot","Potassium","mg"]
 ];
-document.getElementById("cFoodNutrBox").innerHTML = FOOD_LABEL_ROWS.map(([id,n,u])=>{
-  const pct = ["fVitD","fCalc","fIron","fPot"].includes(id)
+/* Voluntary vitamins & minerals (the rest of a label's Nutrition Facts, FDA %DV for each).
+   Under "More" so the everyday form stays short. Names match NUTR_DV, so totals and %DV line up. */
+const FOOD_MORE_ROWS = [
+  ["fVitA","Vitamin A","mcg"],["fVitC","Vitamin C","mg"],["fVitE","Vitamin E","mg"],["fVitK","Vitamin K","mcg"],
+  ["fThia","Thiamin","mg"],["fRibo","Riboflavin","mg"],["fNiac","Niacin","mg"],["fB6","Vitamin B6","mg"],
+  ["fFolate","Folate","mcg"],["fB12","Vitamin B12","mcg"],["fPant","Pantothenic acid","mg"],
+  ["fPhos","Phosphorus","mg"],["fMag","Magnesium","mg"],["fZinc","Zinc","mg"],["fSel","Selenium","mcg"],
+  ["fCopper","Copper","mg"],["fMang","Manganese","mg"],["fIodine","Iodine","mcg"]
+];
+/* every food nutrient row (macros fFat/fCarb/fProt are saved as the food's own p/c/f) */
+const FOOD_ALL_ROWS = [...FOOD_LABEL_ROWS, ...FOOD_MORE_ROWS];
+const FOOD_MACRO_IDS = ["fFat","fCarb","fProt"];
+/* the micronutrients that accept %DV entry */
+const FOOD_PCT_IDS = new Set(["fVitD","fCalc","fIron","fPot", ...FOOD_MORE_ROWS.map(r=>r[0])]);
+function foodNutrRowHtml([id,n,u]){
+  const pct = FOOD_PCT_IDS.has(id)
     ? `<span class="pcthint" id="${id}Hint"></span><button type="button" class="pcttgl" data-for="${id}" aria-label="Enter as percent of daily value">%DV</button>` : "";
   return `<div class="cfrow"><span>${n} (${u})</span><span class="cfrowin">${pct}<input id="${id}" type="number" inputmode="decimal" placeholder="Optional"></span></div>`;
-}).join("");
+}
+document.getElementById("cFoodNutrBox").innerHTML = FOOD_LABEL_ROWS.map(foodNutrRowHtml).join("")
+  + `<details class="cmore"><summary>More vitamins &amp; minerals <span class="chint">optional · %DV works too</span></summary>${FOOD_MORE_ROWS.map(foodNutrRowHtml).join("")}</details>`;
 /* % Daily Value entry for the four micronutrients (2026.10.14-i, Jay's ask):
    many labels print only a % for Vitamin D / Calcium / Iron / Potassium, no
    mcg/mg amount. In % mode the field takes the % and converts it to the
    amount with the FDA daily value on save, so nutrient totals stay right. */
 let pctMode = {};
-const PCT_FIELDS = ["fVitD","fCalc","fIron","fPot"];
-const PCT_NAME = {fVitD:"Vitamin D", fCalc:"Calcium", fIron:"Iron", fPot:"Potassium"};
+const PCT_FIELDS = [...FOOD_PCT_IDS];
+const PCT_NAME = Object.fromEntries(FOOD_ALL_ROWS.filter(r=>FOOD_PCT_IDS.has(r[0])).map(r=>[r[0], r[1]]));
 function paintPctHint(id){
   const hint = document.getElementById(id+"Hint"); if(!hint) return;
   const v = parseFloat(document.getElementById(id).value) || 0;
@@ -922,6 +942,17 @@ cUnitBox.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{
   if(!sv.dataset.dirty) sv.value = "1 "+cUnit;
 });
 document.getElementById("cServ").addEventListener("input", e=>{ e.target.dataset.dirty = e.target.value.trim() ? "1" : ""; });
+/* amount chips beside Serving Size (2026.12.01): tap ½ and "1 cup" becomes "½ cup".
+   The chip only replaces the amount; the unit words stay as they are. */
+const SERV_QTY_CHIPS = ["¼","⅓","½","⅔","¾","1","1½","2","3"];
+const cQtyBox = document.getElementById("cQtyChips");
+cQtyBox.innerHTML = SERV_QTY_CHIPS.map(q=>`<button type="button" class="chip" data-q="${q}">${q}</button>`).join("");
+cQtyBox.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{
+  const sv = document.getElementById("cServ");
+  const p = parseServQty(sv.value);
+  const unitTxt = p ? p.rest : sv.value.trim();
+  sv.value = c.dataset.q+" "+(unitTxt || (cKind==="supp" ? cUnit : cFoodUnit));
+});
 document.querySelectorAll("#cKindChips .chip").forEach(c=>c.onclick=()=>{
   cKind = c.dataset.kind;
   document.querySelectorAll("#cKindChips .chip").forEach(x=>x.classList.toggle("sel", x===c));
@@ -962,15 +993,25 @@ function seedNutrRows(){
 /* Serving → grams, so plausibility checks run on a metric base.
    Household → metric equivalents per FDA (1 oz = 28.3495 g, 1 cup = 236.588 mL);
    mL≈g assumes water-like density, fine for a sanity check. */
-const FOOD_UNIT_G = {g:1, kg:1000, oz:28.3495, lb:453.592, ml:1, l:1000, "fl oz":29.5735, cup:236.588, tbsp:14.7868, tsp:4.92892};
+/* 2026.12.01: "1/2 cup" used to read as 1 g (the regex stopped at the "/"), which
+   tripped the "serving is only 1 g" warning. Fractions now parse through
+   parseServQty, and unit words take their plural and long forms. */
+const FOOD_UNIT_G = {g:1, gram:1, grams:1, kg:1000, oz:28.3495, ounce:28.3495, ounces:28.3495,
+  lb:453.592, lbs:453.592, pound:453.592, pounds:453.592,
+  ml:1, milliliter:1, milliliters:1, l:1000, liter:1000, liters:1000,
+  "fl oz":29.5735, "fl. oz":29.5735, "fluid ounce":29.5735, "fluid ounces":29.5735,
+  cup:236.588, cups:236.588, tbsp:14.7868, tbs:14.7868, tablespoon:14.7868, tablespoons:14.7868,
+  tsp:4.92892, teaspoon:4.92892, teaspoons:4.92892};
 function servingGrams(sTxt){
   const t = String(sTxt||"").trim();
   let m = t.match(/\(([\d.]+)\s*g\)/i);
   if(m && parseFloat(m[1])>0) return parseFloat(m[1]);
-  m = t.match(/^([\d.]+)\s*([a-zA-Z ]+)?/);
-  if(!m || !(parseFloat(m[1])>0)) return null;
-  const per = FOOD_UNIT_G[(m[2]||"g").trim().toLowerCase()];
-  return per ? parseFloat(m[1])*per : null;
+  const p = parseServQty(t.replace(/\([^)]*\)/g," "));
+  if(!p || !(p.q>0)) return null;
+  const words = p.rest.replace(/,.*$/,"").trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if(!words.length) return p.q; /* a bare number is grams */
+  for(const k of [words.slice(0,2).join(" "), words[0]]){ const per = FOOD_UNIT_G[k]; if(per) return p.q*per; }
+  return null; /* "1 serving", "1 slice" etc.: no weight to check against */
 }
 document.getElementById("cNutrAdd").onclick = addNutrRow;
 
