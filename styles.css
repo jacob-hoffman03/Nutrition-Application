@@ -1164,7 +1164,10 @@ body.reordering #progOverview{display:none}
 #insRows{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 #insRows .insrow{background:#fff;border:1px solid var(--line);border-radius:10px;padding:11px 12px;box-shadow:0 6px 18px rgba(84,84,180,.06)}
 #insRows .insrow b{font-size:13px;line-height:1.35}
-#insRows .insrow span{font-size:11.5px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+/* 2026.12.02-g: full text, no 3-line clamp (it cut sentences off mid-word). Cards in a row stretch to match. */
+#insRows{align-items:stretch}
+#insRows .insrow{display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+#insRows .insrow span{font-size:11.5px;line-height:1.45;display:block;margin-top:4px;overflow:visible}
 .hmstat{margin-left:auto;font-size:12px;font-weight:800;color:var(--acc-deep);background:var(--acc-soft);border-radius:9px;padding:3px 9px}
 .hmcell{border-radius:4px}
 
