@@ -148,7 +148,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.01-c";
+const APP_VERSION = "2026.12.01-d";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -592,7 +592,7 @@ function servingGrams(sTxt){
   for(const k of [words.slice(0,2).join(" "), words[0]]){ const per = FOOD_UNIT_G[k]; if(per) return p.q*per; }
   return null; /* "1 serving", "1 slice" etc.: no weight to check against */
 }
-/* ============ GRAMS PER SERVING + RAW/COOKED (2026.12.01-c) ============
+/* ============ GRAMS PER SERVING + RAW/COOKED (2026.12.01-d) ============
    Every food carries g = the weight of one serving in grams (required on the form).
    It is the one weight everything uses: logging in g/oz, the per-100 g view, the Bulk
    score's kcal per gram, the plausibility check and the day plan. Older foods without
@@ -678,7 +678,7 @@ function unitLabel(f, u){
   const other = f && f.wt==="raw" ? "cooked" : "raw";
   return u==="gx" ? "g "+other : u==="ozx" ? "oz "+other : u==="serv" ? "serving" : u;
 }
-/* Snapshot entry (2026.12.01-c): a logged entry keeps everything its day needs: the food's
+/* Snapshot entry (2026.12.01-d): a logged entry keeps everything its day needs: the food's
    numbers at that serving, its grams per serving, raw/cooked state, cost per serving,
    grocery flag and the amount as you typed it (150 g cooked). Editing or deleting the food
    later never changes a past day. Photos stay with the food by design. */
@@ -694,7 +694,7 @@ function snapEntry(f, qty, eq){
   if(eq && eq.u && eq.u!=="serv" && +eq.q>0) e.eq = {q:+eq.q, u:eq.u};
   return e;
 }
-/* Data check (2026.12.01-c): what's missing or doesn't add up on a food. Empty = clean. */
+/* Data check (2026.12.01-d): what's missing or doesn't add up on a food. Empty = clean. */
 function foodIssues(f){
   if(!f || f.kind==="supp") return [];
   const out = [], g = +f.g>0 ? +f.g : 0, cal = +f.cal||0, p = +f.p||0, c = +f.c||0, fat = +f.f||0;
@@ -825,7 +825,7 @@ const PHASE_SORT = {bulk:"bulk", lean:"lean", maintain:"bal"};
    per package. Cost per serving = pr/ps, so a $1 jar with 4 servings = $0.25
    each. Logged entries look the food up by name, so prices apply retroactively. */
 function foodUnitCost(f){ return (f && f.pr>0 && f.ps>0) ? f.pr/f.ps : 0; }
-function entryCost(e){ if(e && typeof e.uc==="number") return e.uc*(e.qty||1); /* snapshot price (2026.12.01-c) */ const f = findFood(e.n); return f ? foodUnitCost(f)*(e.qty||1) : 0; }
+function entryCost(e){ if(e && typeof e.uc==="number") return e.uc*(e.qty||1); /* snapshot price (2026.12.01-d) */ const f = findFood(e.n); return f ? foodUnitCost(f)*(e.qty||1) : 0; }
 function mealCost(items){ return (items||[]).reduce((a,e)=>a+entryCost(e),0); }
 function dayCost(d){ return MEALS.reduce((a,m)=>a+mealCost((d.meals||{})[m]||[]),0); }
 function fmtCost(v){ return "$"+v.toFixed(2); }
@@ -1085,7 +1085,7 @@ function renderDiary(){
       const eserv = e.s || "1 serving";
       /* 2026.11.30-h: the amount in the food's own units ("6 oz", "1½ cups cooked"); a
          supplement also lists what's in it; food entries no longer tack fiber/sodium on */
-      const amt = entryAmount(e); /* 2026.12.01-c: from the entry's own snapshot */
+      const amt = entryAmount(e); /* 2026.12.01-d: from the entry's own snapshot */
       const sub = (e.kind==="supp" && e.nutrs && e.nutrs.length)
         ? `${esc(amt)} · ${e.nutrs.map(x=>`${r1(x.amt)} ${esc(x.u)}`).join(" + ")}`
         : esc(amt);
@@ -2244,7 +2244,7 @@ function renderAnalysis(){
   const fib = fiberTotal(k), ft = fiberTarget();
   $("aFiber").innerHTML = '<div class="ana-frow"><span class="ana-ln">Fiber</span><div class="ana-ftrack"><i style="width:'+(ft>0 ? Math.min(100, fib/ft*100) : 0)+'%;background:'+MAC_COLOR.fi+'"></i></div>'+
     '<span class="ana-lv"><b>'+r1(fib)+'</b> / '+tgtTxt(ft)+' g</span></div>';
-  /* 3. biggest contributors: one row per food (2026.12.01-c: the same food logged at two
+  /* 3. biggest contributors: one row per food (2026.12.01-d: the same food logged at two
      meals used to show twice and split its share), amounts from each entry's snapshot */
   const d = S.days[k] || emptyDay(), byFood = new Map();
   MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{
@@ -2263,7 +2263,7 @@ function renderAnalysis(){
     : '<div class="ana-empty" style="padding:4px 0 2px">'+(isT ? "Log a meal and the foods that matter most show up here." : "Nothing was logged this day.")+'</div>';
   paintNutrients(k);
 }
-/* ---- data upgrade (2026.12.01-c), runs once ----
+/* ---- data upgrade (2026.12.01-d), runs once ----
    Foods get their grams per serving from an exact weight in their serving text where
    there is one; logged entries get the food's grams and raw/cooked state, so every day
    reads from its own snapshot. Prices are left off old entries on purpose: a price you

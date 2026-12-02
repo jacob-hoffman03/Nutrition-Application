@@ -1813,3 +1813,11 @@ button.dthumb > img{width:100%; height:100%; object-fit:cover;}
    ‹ This week › buttons always fit on a phone (the › button sat past the screen edge) */
 .ana-top > div:first-child{flex:1 1 auto; min-width:0;}
 .ana-top .ana-sub{white-space:normal;}
+/* Meal cards (2026.12.01-d): a flex item won't shrink below its content's natural width, so a
+   long food name or the "BULK PLAN" tag made the card wider than the sheet (the card ran off the
+   right edge on iPhone). Cards may shrink to the row; long names wrap instead of pushing out. */
+.mealidea{min-width:0; max-width:100%;}
+.mc-top{flex-wrap:wrap;}
+.mc-n{min-width:0; overflow-wrap:anywhere;}
+.mc-it > .mc-n{flex:1 1 auto;}
+.mc-q{flex:none;}
