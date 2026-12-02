@@ -85,11 +85,12 @@ const SEED = `S.customFoods.push(
   ev(`S.goals.mode="bulk"; S.goals.surplus=500; renderFoods();`);
   ok(/bulk plan/i.test(d.getElementById("dpTitle").textContent) && /you have left/.test(d.getElementById("dpSub").textContent), "card reads " + d.getElementById("dpTitle").textContent + " · " + d.getElementById("dpSub").textContent);
   d.getElementById("dpToggle").click();
-  const cards = d.querySelectorAll("#dpBody .mealidea");
-  ok(cards.length === 4 && /Bulk plan/i.test(cards[0].textContent), "Build my day shows 4 meals tagged Bulk plan");
+  const rowsDp = [...d.querySelectorAll("#dpBody .dp-row")]; /* 2026.12.02-b: one swipe row per meal */
+  const cards = rowsDp.map(r => r.querySelector(".mealidea"));
+  ok(rowsDp.length === 4 && cards.every(c => /Bulk plan/i.test(c.textContent)), "Build my day shows 4 meals, each led by its Bulk plan plate");
   cards[0].querySelector(".mc-add").click();
   ok(ev(`(S.days[todayStr()].meals.breakfast||[]).length`) > 0, "Add logs the planned breakfast");
-  ok(d.querySelectorAll("#dpBody .mealidea").length === 3 && !/Breakfast/.test([...d.querySelectorAll("#dpBody .dp-slot")].map(x => x.textContent).join()), "the plan re-builds around what you've logged");
+  ok(d.querySelectorAll("#dpBody .dp-row").length === 3 && !/Breakfast/.test([...d.querySelectorAll("#dpBody .dp-slot")].map(x => x.textContent).join()), "the plan re-builds around what you've logged");
 
   console.log("add sheet");
   ev(`openSheet("lunch")`); await tick();

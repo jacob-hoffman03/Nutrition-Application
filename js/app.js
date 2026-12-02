@@ -151,18 +151,20 @@ function paintSheetSmart(q){
   let h = "";
   /* 2026.11.30-g: whole meals built from foods you eat together (js/meals.js) replace
      the single-food "Fill the gap" rows; they're sized to what's left for this meal */
-  sheetMealIdeas = typeof mealIdeas==="function" && sheetMeal!=="supplements" ? mealIdeas(sheetMeal, viewDate(), 3) : [];
+  sheetMealIdeas = typeof mealIdeas==="function" && sheetMeal!=="supplements" ? mealIdeas(sheetMeal, viewDate(), 4) : [];
   /* 2026.12.01-b: the meal your goal plan puts here (js/meals.js dayPlan) leads the list —
      built from your saved foods and sized to your Bulk / Lean bulk / Maintain goal */
   if(typeof dayPlan==="function" && sheetMeal!=="supplements"){
     const dp = dayPlan(viewDate()), pm = dp.meals && dp.meals.find(m=>m.slot===sheetMeal);
-    if(pm && !sheetMealIdeas.some(m=>m.key.split("\u0001").sort().join("\u0001")===pm.key.slice(5))) sheetMealIdeas.unshift(pm);
-    sheetMealIdeas = sheetMealIdeas.slice(0, 3);
+    /* 2026.12.02-b: the plan's other options come next, so swiping right gives more meals to pick from */
+    const same = (x, y)=>x.key.replace(/^plan\u0001/,"").split("\u0001").sort().join("\u0001")===y.key.replace(/^plan\u0001/,"").split("\u0001").sort().join("\u0001");
+    const planned = pm ? [pm].concat(pm.alts || []).map((x,j)=>{ x.opt = j+1; return x; }) : [];
+    sheetMealIdeas = planned.concat(sheetMealIdeas.filter(m=>!planned.some(x=>same(x, m)))).slice(0, SHEET_MEAL_MAX);
   }
   /* 2026.12.01-k: the supplements that go with this meal ride along; adding the meal logs them to Supplements */
   if(typeof addSuppsToMeal==="function" && ["breakfast","lunch","dinner"].indexOf(sheetMeal)>=0) sheetMealIdeas.forEach(m=>addSuppsToMeal(m, sheetMeal, viewDate()));
   if(sheetMealIdeas.length)
-    h += '<div class="flabel" style="margin:6px 0 6px">Meals for '+esc((MEAL_LABEL[sheetMeal]||"").toLowerCase())+'</div><div class="mealrow">' + sheetMealIdeas.map((m,i)=>mealCardHtml(m, i)).join("") + '</div>';
+    h += '<div class="flabel mealrowhead" style="margin:6px 0 6px"><span>Meals for '+esc((MEAL_LABEL[sheetMeal]||"").toLowerCase())+'</span>'+swipeCountHtml(sheetMealIdeas.length)+'</div><div class="mealrow">' + sheetMealIdeas.map((m,i)=>mealCardHtml(m, i)).join("") + '</div>';
   if(sheetMeal==="supplements" && typeof suppPlan==="function") h += suppPlanHtml(viewDate());
   /* the Supplements sheet's go-tos are supplements only (they used to list foods there) */
   const gotos = gotoFoods(sheetMeal).filter(r=>sheetMeal!=="supplements" || (r.f && r.f.kind==="supp")).slice(0, 3);
@@ -173,8 +175,28 @@ function paintSheetSmart(q){
   smart.querySelectorAll(".arow2").forEach(r=>r.onclick=()=>{ const f=findFood(r.dataset.n); if(f) openDetail(f); });
   smart.querySelectorAll(".arow2 .aplus").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const f=findFood(b.dataset.n); if(f) openDetail(f); });
   bindMealCards();
+  wireSwipeCounts(smart);
 }
 let sheetMealIdeas = [];
+const SHEET_MEAL_MAX = 8;
+/* "1 of 5 · swipe →" next to a row of meal cards; it follows the card you're on (2026.12.02-b) */
+function swipeCountHtml(n){
+  return n>1 ? '<span class="swipecount" aria-live="polite"><b>1</b> of '+n+' · swipe <span aria-hidden="true">→</span></span>' : '';
+}
+function wireSwipeCounts(box){
+  if(!box) return;
+  box.querySelectorAll(".mealrow").forEach(row=>{
+    const head = row.previousElementSibling, lab = head && head.querySelector(".swipecount b");
+    if(!lab || row.dataset.swipe) return; row.dataset.swipe = "1";
+    const cards = ()=>[...row.querySelectorAll(".mealidea")];
+    row.addEventListener("scroll", ()=>{
+      const cs = cards(); if(!cs.length) return;
+      const x = row.scrollLeft + 4, step = cs.length>1 ? cs[1].offsetLeft - cs[0].offsetLeft : cs[0].offsetWidth;
+      const atEnd = row.scrollLeft + row.clientWidth >= row.scrollWidth - 4;
+      lab.textContent = String(atEnd ? cs.length : Math.min(cs.length, Math.max(1, Math.round(x/(step||1)) + 1)));
+    }, {passive:true});
+  });
+}
 /* wires each meal card's ± and Add (again after a card re-paints itself) */
 function bindMealCards(){
   const box = document.getElementById("sheetSmart"); if(!box) return;
@@ -232,7 +254,7 @@ function bindSuppPlan(box, ds, repaint){
 function mealCardHtml(m, i){
   const kc = m.items.reduce((a,it)=>a+it.f.cal*it.serv, 0), p = m.items.reduce((a,it)=>a+(it.f.p||0)*it.serv, 0);
   return '<div class="mealidea'+(m.isNew ? ' isnew' : '')+'" data-mi="'+i+'">'+
-    '<div class="mc-top"><span class="mc-kc"><b>'+Math.round(kc).toLocaleString()+'</b> kcal · <b>'+Math.round(p)+'</b> g protein</span>'+(m.isNew ? '<span class="mc-tag">New</span>' : '')+(m.isPlan ? '<span class="mc-tag plan">'+esc(m.tag||"Plan")+' plan</span>' : '')+'</div>'+
+    '<div class="mc-top"><span class="mc-kc"><b>'+Math.round(kc).toLocaleString()+'</b> kcal · <b>'+Math.round(p)+'</b> g protein</span>'+(m.isNew ? '<span class="mc-tag">New</span>' : '')+(m.isPlan ? '<span class="mc-tag plan">'+esc(m.tag||"Plan")+' plan</span>' : '')+(m.isAlt ? '<span class="mc-tag alt">Option '+(m.opt||2)+'</span>' : '')+'</div>'+
     m.items.map((it,j)=>{ const im = foodPhoto(it.f.n);
       const sup = it.f.kind==="supp"; /* 2026.12.01-k: a supplement that belongs with this meal; it logs to Supplements */
       return '<div class="mc-it'+(sup ? ' supp' : '')+'">'+(im ? '<span class="mc-th"><img src="'+im+'" alt=""></span>' : '<span class="mc-th mc-ph" aria-hidden="true">'+(sup ? MEAL_ICON.supplements : esc((it.f.n||"?").charAt(0).toUpperCase()))+'</span>')+
@@ -740,7 +762,10 @@ function renderDayPlan(){
   const T = todayStr(), dp = dayPlan(T), title = document.getElementById("dpTitle"), sub = document.getElementById("dpSub");
   const tg = document.getElementById("dpToggle"), body = document.getElementById("dpBody");
   title.textContent = "Today's "+dp.label.toLowerCase()+" plan";
-  dpMeals = (dp.meals || []).map(m=>typeof addSuppsToMeal==="function" && ["breakfast","lunch","dinner"].indexOf(m.slot)>=0 ? addSuppsToMeal(m, m.slot, T) : m);
+  /* 2026.12.02-b: each meal is a row you swipe: the plan's plate first, then other options */
+  const withSupps = m=>typeof addSuppsToMeal==="function" && ["breakfast","lunch","dinner"].indexOf(m.slot)>=0 ? addSuppsToMeal(m, m.slot, T) : m;
+  const dpRows = (dp.meals || []).map(m=>[m].concat(m.alts || []).map((x,j)=>{ x.opt = j+1; return withSupps(x); }));
+  dpMeals = [].concat.apply([], dpRows);
   if(dp.need==="goal"){ sub.textContent = "Set your goal on the Goals page and Fuel builds your day around it."; tg.style.display = "none"; body.style.display = "none"; return; }
   if(dp.need==="foods"){ sub.textContent = "Add at least 3 foods and Fuel builds your day from them."; tg.style.display = "none"; body.style.display = "none"; return; }
   if(dp.done || !dpMeals.length){ sub.textContent = "Today's calories are covered."; tg.style.display = "none"; body.style.display = "none"; return; }
@@ -754,7 +779,9 @@ function renderDayPlan(){
   const gw = goalChecks().filter(x=>x.lvl==="warn")[0]; /* the plan is only as good as the goal it aims at */
   body.innerHTML = (gw ? '<div class="goalwarn"><div class="warn"><b>Check your goal:</b> '+esc(gw.t)+'</div></div>' : '')+
     '<div class="dp-why">'+esc(dp.why)+(dp.logged.length ? " Already logged: "+dp.logged.map(m=>(MEAL_LABEL[m]||m).toLowerCase()).join(", ")+"." : "")+'</div><div class="dp-meals">'+
-    dpMeals.map((m,i)=>'<div class="dp-slot">'+esc(MEAL_LABEL[m.slot]||m.slot)+'</div>'+mealCardHtml(m, i)).join("")+'</div>';
+    dpRows.map(row=>'<div class="dp-slot"><span>'+esc(MEAL_LABEL[row[0].slot]||row[0].slot)+'</span>'+swipeCountHtml(row.length)+'</div>'+
+      '<div class="mealrow dp-row">'+row.map(m=>mealCardHtml(m, dpMeals.indexOf(m))).join("")+'</div>').join("")+'</div>';
+  wireSwipeCounts(body);
   bindIdeaCards(body, dpMeals, m=>{
     const rec = logItems(m.items, m.slot, T), kc = m.items.reduce((a,it)=>a+it.f.cal*it.serv, 0);
     haptic(); renderDayPlan();

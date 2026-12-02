@@ -1936,3 +1936,11 @@ button.dthumb > img{width:100%; height:100%; object-fit:cover;}
   -webkit-mask-image:linear-gradient(to bottom, #000 calc(100% - 18px), transparent); mask-image:linear-gradient(to bottom, #000 calc(100% - 18px), transparent);}
 .gpickscroll .grow:last-child{border-bottom:0; padding-bottom:18px;}
 .gpickscroll .gthumb, .gpickscroll .gthumbph{margin-left:4px;}
+/* ============ SWIPE FOR MORE MEALS (2026.12.02-b) ============ */
+.mealrowhead, .dp-slot{display:flex; align-items:baseline; justify-content:space-between; gap:8px;}
+.swipecount{font-size:11.5px; font-weight:700; color:var(--muted); letter-spacing:0; text-transform:none; white-space:nowrap;}
+.swipecount b{color:var(--acc);}
+.mc-tag.alt{background:var(--fill, #eef0f5); color:var(--acc-deep, var(--acc));}
+.dp-meals .mealrow{margin:0 -16px; padding:2px 16px 6px; scroll-padding:0 16px;}
+.dp-meals .mealrow .mealidea{flex:0 0 86%; width:auto;}
+.dp-meals .mealrow .mealidea:only-child{flex-basis:100%;}
