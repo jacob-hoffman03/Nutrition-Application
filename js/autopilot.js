@@ -142,7 +142,7 @@ function paintAutoZone(){
     }).join("");
   }
   var lr = document.getElementById("autoLastRun");
-  if(lr) lr.textContent = a.lastRun || "";
+  if(lr) lr.textContent = a.lastRun ? "Updated " + fmtD(a.lastRun) : ""; /* 2026.12.02-l: "Dec 2", not 2026-12-02 */
   /* Maintenance sparkline (2026.10.18-c, Jay's ask): the learned number as a
      line over its stored history (adaptiveHist, capped at 26 entries) —
      appended after the feed, same card, no new chrome. */

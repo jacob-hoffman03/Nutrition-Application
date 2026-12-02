@@ -173,7 +173,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.02-k";
+const APP_VERSION = "2026.12.02-l";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -1527,7 +1527,7 @@ function paintOutlook(){
   const toPlan = Math.max(0, o.maint + o.plan - o.eaten);
   if(!o.done && !(o.eaten>0)){ /* nothing logged yet: "losing 0.7 lb" at breakfast would be noise */
     set("none", "Gain or lose", "Nothing logged",
-      '<div class="wo-sub">You burn about '+Math.round(o.maint).toLocaleString()+' kcal a day. Eat that to hold steady'+(o.plan>0 ? ', or '+Math.round(o.maint+o.plan).toLocaleString()+' for your plan ('+W(o.planLbWk)+'/wk)' : '')+'. This updates as you log.</div>');
+      '<div class="wo-sub">You burn about '+Math.round(o.maint).toLocaleString()+' kcal a day'+(o.plan>0 ? ' · '+Math.round(o.maint+o.plan).toLocaleString()+' for your plan ('+W(o.planLbWk)+'/wk)' : '')+'.</div>');
     return;
   }
   const head = o.dir==="even" ? (o.done ? "Held steady" : "Holding steady")
@@ -1538,15 +1538,16 @@ function paintOutlook(){
   if(!o.done && o.toEven > 0) sub += " · eat "+Math.round(o.toEven).toLocaleString()+" more to break even";
   if(!o.done && o.plan > 0 && toPlan > 0) sub += ", "+Math.round(toPlan).toLocaleString()+" for your plan";
   const rows = ['<div class="wo-row wo-main"><span>'+when+'</span><b>'+W(o.lb, 2)+' · '+K(o.bal)+' kcal</b></div>'];
-  if(o.paceLbWk!=null) rows.push('<div class="wo-row"><span>Your pace · last '+o.paceDays+' full days'+(o.paceSkipped ? ' ('+o.paceSkipped+' partly logged left out)' : '')+'</span><b>'+W(o.paceLbWk)+'/wk · '+W(o.paceLbWk*30/7)+'/mo</b></div>');
-  rows.push('<div class="wo-row"><span>Your plan · '+K(o.plan)+' kcal/day</span><b>'+W(o.planLbWk)+'/wk</b></div>');
-  if(o.scaleLbWk!=null) rows.push('<div class="wo-row"><span>Your scale trend</span><b>'+W(o.scaleLbWk)+'/wk</b></div>');
+  /* 2026.12.02-l: short labels; the method note folds away */
+  if(o.paceLbWk!=null) rows.push('<div class="wo-row"><span>Pace · last '+o.paceDays+' full days'+(o.paceSkipped ? '<small> · '+o.paceSkipped+' partly logged left out</small>' : '')+'</span><b>'+W(o.paceLbWk)+'/wk · '+W(o.paceLbWk*30/7)+'/mo</b></div>');
+  rows.push('<div class="wo-row"><span>Plan · '+K(o.plan)+' kcal/day</span><b>'+W(o.planLbWk)+'/wk</b></div>');
+  if(o.scaleLbWk!=null) rows.push('<div class="wo-row"><span>Scale trend</span><b>'+W(o.scaleLbWk)+'/wk</b></div>');
   /* the food math and the scale should roughly agree; when they don't, maintenance is the usual suspect */
   const off = o.paceLbWk!=null && o.scaleLbWk!=null && Math.abs(o.paceLbWk - o.scaleLbWk) > 0.5;
   set(o.dir, head, W(o.lb, 2),
     '<div class="wo-sub">'+esc(sub)+'</div><div class="wo-rows">'+rows.join("")+'</div>'+
-    (off ? '<div class="wo-warn">Your log and your scale disagree by '+W(Math.abs(o.paceLbWk - o.scaleLbWk)).slice(1)+'/wk. Your maintenance may be off: the Calorie Check on Progress can correct it from your weigh-ins.</div>' : '')+
-    '<div class="wo-note">Estimate of body tissue at ~3,500 kcal per lb; the scale also moves with water day to day.</div>');
+    (off ? '<div class="wo-warn">Log and scale differ by '+W(Math.abs(o.paceLbWk - o.scaleLbWk)).slice(1)+'/wk — the Calorie Check on Progress can fix your maintenance.</div>' : '')+
+    '<details class="isrc wo-note"><summary>How this is worked out</summary><div class="irow">Eaten minus what you burn (your maintenance), at about 3,500 kcal per lb of body tissue. Real change runs a little slower over months (Hall 2011), and the scale also moves with water day to day.</div></details>');
 }
 function renderDiary(){
   const k = viewDate(), d = day(), g = S.goals, t = totals(k);
@@ -1590,10 +1591,11 @@ function renderDiary(){
   $("barF").style.width = barW(t.f,g.fat);
   const fib = fiberTotal(k);
   $("barFi").style.width = barW(fib,fiberTarget()); $("valFig").textContent = tgtTxt(fiberTarget());
-  $("valCv").textContent = r1(t.c); $("valCg").textContent = tgtTxt(g.carbs);
-  $("valPv").textContent = r1(t.p); $("valPg").textContent = tgtTxt(g.protein);
-  $("valFv").textContent = r1(t.f); $("valFg").textContent = tgtTxt(g.fat);
-  $("valFiv").textContent = r1(fib);
+  /* 2026.12.02-l: whole grams on the tiles ("134", not "134.3"); Nutrition Analysis keeps the decimals */
+  $("valCv").textContent = Math.round(t.c); $("valCg").textContent = tgtTxt(g.carbs);
+  $("valPv").textContent = Math.round(t.p); $("valPg").textContent = tgtTxt(g.protein);
+  $("valFv").textContent = Math.round(t.f); $("valFg").textContent = tgtTxt(g.fat);
+  $("valFiv").textContent = Math.round(fib);
 
   /* 2026.12.02-i: three panels that look alike — Breakfast to Dinner, then Snacks and
      Supplements, then Workout (js/workouts.js) */
@@ -1650,7 +1652,9 @@ function renderDiary(){
   const wtOz = waterTarget(viewDate())*8; /* target in oz; 0 = unset, logging still works */
   const oz = fluidOz(viewDate()); /* bottles + drinks from the food log (2026.12.02-h) */
   paintWaterBreak();
-  $("waterLabel").textContent = wtOz>0 ? waterNum(oz).toLocaleString()+" / "+waterFmt(wtOz) : waterFmt(oz); /* mL for metric (2026.12.01-l) */
+  /* mL for metric (2026.12.01-l); whole fl oz on the card (2026.12.02-l), the sheet keeps tenths */
+  const wN = v => waterMet() ? waterNum(v) : Math.round(+v||0);
+  $("waterLabel").textContent = wtOz>0 ? wN(oz).toLocaleString()+" / "+wN(wtOz).toLocaleString()+" "+waterUnit() : wN(oz).toLocaleString()+" "+waterUnit();
   $("waterFill").style.width = (wtOz>0 ? Math.min(oz/wtOz,1)*100 : 0)+"%";
   const br = $("bottleRow"); br.innerHTML = "";
   (S.bottles||[]).forEach(b=>{
@@ -2859,8 +2863,8 @@ function paintNutrients(k){
   }));
   const nn = document.getElementById("nutrNote");
   nn.textContent = (profileReady() ? "" : "Targets appear once your stats are complete (still needed: "+profileMissingText()+"). ") + (totalFoods
-    ? "Based on "+withNutr+" of "+totalFoods+" foods today — add vitamins & minerals when creating custom foods to fill the gaps."
-    : "No foods logged yet — add vitamins & minerals when creating custom foods to fill the gaps.");
+    ? "Based on "+withNutr+" of "+totalFoods+" foods today"+(withNutr<totalFoods ? " — custom foods can list vitamins & minerals." : ".")
+    : "No foods logged yet.");
   nn.style.display = "";
   if(!rows.length){
     box.innerHTML = `<div class="empty">No nutrient data yet.<br>Add vitamins &amp; minerals when creating custom foods.</div>`;
@@ -2868,7 +2872,8 @@ function paintNutrients(k){
     const groups = {};
     rows.forEach(r=>{ const c = nutrCat(r.disp); (groups[c] = groups[c]||[]).push(r); });
     box.innerHTML = NUTR_CAT_ORDER.filter(c=>groups[c]&&groups[c].length).map(c=>{
-      const rs = groups[c], collapsed = !!ncatCollapsed[c];
+      /* 2026.12.02-l: groups start folded (the count says how you're doing); tap one to open it */
+      const rs = groups[c], collapsed = ncatCollapsed[c]!==false;
       const tracked = rs.filter(r=>r.pct!=null), met = tracked.filter(nutrMet).length;
       return `<div class="ncat" data-c="${esc(c)}"><span class="ncat-t">${esc(c)}</span>`
         + `<span class="ncat-sub">${met}/${tracked.length}</span>`
@@ -2876,7 +2881,7 @@ function paintNutrients(k){
         + (collapsed ? "" : `<div class="ncat-body">${rs.map(nutrRowHtml).join("")}</div>`);
     }).join("");
     box.querySelectorAll(".ncat").forEach(el=>el.onclick=()=>{
-      const c = el.dataset.c; ncatCollapsed[c] = !ncatCollapsed[c]; saveNcatCollapsed(); paintNutrients(viewDate());
+      const c = el.dataset.c; ncatCollapsed[c] = !(ncatCollapsed[c]!==false); saveNcatCollapsed(); paintNutrients(viewDate());
     });
     box.querySelectorAll(".nrow").forEach(el=>el.onclick=()=>openNSheet(el.dataset.n));
   }

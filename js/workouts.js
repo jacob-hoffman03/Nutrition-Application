@@ -373,17 +373,18 @@ function woFuel(ds){
 }
 function woFuelWhy(f, side){
   const n = Math.round(f.need), x = f[side], P = Math.round(x.p);
+  /* 2026.12.02-l: one short line each; the timeline and the Training sheet carry the detail */
   if(side==="before"){
-    if(x.pend) return "Eat about "+n+" g protein with some carbs in the 4 h before "+fmtClock(f.s.start)+".";
+    if(x.pend) return "Eat ~"+n+" g protein + some carbs before "+fmtClock(f.s.start)+".";
     if(x.got===1) return P+" g protein in the 4 h before ✓";
-    if(x.got===0.5) return "Ate "+Math.round(x.k)+" kcal before, but only "+P+" g protein ("+n+" g helps).";
-    return "Trained fasted (nothing in the 4 h before), so protein right after counts more.";
+    if(x.got===0.5) return "Ate before, but only "+P+" g protein.";
+    return "Trained fasted — protein after counts more.";
   }
-  if(x.pend) return x.late ? "Missed the 2-hour window: "+Math.max(1, n-P)+" g protein by "+fmtClock(x.by)+" still counts half."
+  if(x.pend) return x.late ? "Late: "+Math.max(1, n-P)+" g protein by "+fmtClock(x.by)+" still counts half."
     : "Get "+Math.max(1, n-P)+" g protein by "+fmtClock(x.by)+".";
   if(x.got===1) return P+" g protein by "+fmtClock(x.by)+" ✓";
-  if(x.got===0.5) return "Protein came late (2–6 h after): half credit.";
-  return "No "+n+" g protein dose after training.";
+  if(x.got===0.5) return "Protein came late: half credit.";
+  return "No protein after training.";
 }
 /* the state the Gain or lose tile glows for: due = the window after is open and short,
    short = before or after came up short, ok = both covered */
@@ -582,7 +583,8 @@ function woRowsHTML(ds){
   let html = "";
   ses.forEach(s=>{
     if(s.hl){
-      const w = s.hl, sub = [fmtClock(w.start), w.m ? w.m+" min" : "", w.kcal ? w.kcal+" kcal" : "", w.km ? woDistDisp(w.km/1.609344)+" "+woDistUnit() : "", w.hr ? w.hr+" bpm avg" : ""].filter(Boolean).join(" · ");
+      /* the row keeps what matters at a glance; heart rate and the rest are one tap away */
+      const w = s.hl, sub = [fmtClock(w.start), w.km ? woDistDisp(w.km/1.609344)+" "+woDistUnit() : "", w.kcal ? w.kcal+" kcal" : ""].filter(Boolean).join(" · ");
       const x = stg[w.key], nw = woHlNew[w.key] > Date.now();
       const tag = x && x.st==="est" ? `<span class="wosrc wospl">${WO_SPLIT[x.sp].l}</span>` : "";
       html += `<div class="logrow worow wohl${nw ? " wonew" : ""}" data-wohl="${esc(w.key)}" role="button" tabindex="0"><span class="lthumb woth">${w.strength ? WK_ICON : WK_CARDIO_ICON}</span><span class="nm"><span class="nmt">${esc(w.n)}</span><span class="nmline"><span class="nmsub">${esc(sub)}</span>${tag}<span class="wosrc">Health</span></span></span><span class="kc">${w.m ? w.m+" min" : ""}</span><button class="logdel" data-wohide="${esc(w.key)}" aria-label="Remove ${esc(w.n)} from this day">×</button></div>`;
@@ -592,8 +594,8 @@ function woRowsHTML(ds){
       const im = woImg(e.n), pr = !!prs[e.id];
       const kcal = e.k==="c" ? woKcal(e) : 0;
       const sub = e.k==="c"
-        ? [+e.dist>0 && +e.dur>0 ? woDistDisp(+e.dist)+" "+woDistUnit() : "", +e.hr>0 ? Math.round(e.hr)+" bpm" : "", kcal>0 ? "~"+Math.round(kcal)+" kcal" : "", WO_EQ_LABEL[e.eq] && e.eq!=="other" ? WO_EQ_LABEL[e.eq] : ""].filter(Boolean).join(" · ") || "Cardio"
-        : woSummary(e)+(e.eq && WO_EQ_LABEL[e.eq] ? " · "+WO_EQ_LABEL[e.eq] : "");
+        ? [+e.dist>0 && +e.dur>0 ? woDistDisp(+e.dist)+" "+woDistUnit() : "", kcal>0 ? "~"+Math.round(kcal)+" kcal" : ""].filter(Boolean).join(" · ") || "Cardio"
+        : woSummary(e);
       const kc = e.k==="c" ? (+e.dur>0 ? Math.round(e.dur)+" min" : woDistDisp(+e.dist||0)+" "+woDistUnit()) : woSetsDone(e).length+" set"+(woSetsDone(e).length===1 ? "" : "s");
       html += `<div class="logrow worow${s.hl ? " woin" : ""}" data-woid="${esc(e.id)}" role="button" tabindex="0">${im ? `<span class="lthumb"><img src="${im}" alt=""></span>` : ""}<span class="nm"><span class="nmt">${esc(e.n)}</span><span class="nmline"><span class="nmsub">${esc(sub)}</span>${pr ? '<span class="wopr">PR</span>' : ""}</span></span><span class="kc">${kc}</span><button class="logdel" data-wodel="${esc(e.id)}" aria-label="Remove ${esc(e.n)}">×</button></div>`;
     });
@@ -628,16 +630,21 @@ function woCardEl(ds){
   const head = n && gr ? {l:"growth", v:gr.score} : rcs!=null ? {l:"recovery", v:rcs} : gr ? {l:"growth", v:gr.score} : null;
   const kc = n+" workout"+(n===1 ? "" : "s")+(head ? ` · <b class="wosc ${woTone(head.v)}">${head.v}</b> ${head.l}` : "");
   let html = `<div class="mrow noborder"><span class="mico" style="background:${WO_TINT}">${WK_ICON}</span><span class="mname">Workout</span><span class="mkcal">${kc}</span><button class="mcopy" data-wocopy="1" aria-label="Repeat a past workout">⧉</button><button class="madd" data-woadd="1" aria-label="Add a workout">+</button></div>`;
+  /* 2026.12.02-l: three small meters (score + bar) instead of a row of chips; fuel shows only
+     when there's something to do now (protein due after, or eat before a planned session) */
   if(gr || rcs!=null || ad){
-    const chip = (l, v, txt) => `<span class="wochip"><span>${l}</span><b class="${v==null ? "" : woTone(v)}">${txt}</b></span>`;
-    html += `<div class="wostrip" data-woinfo="1" role="button" tabindex="0" aria-label="Growth, recovery and adherence details"><span class="wochips">`
-      + (gr ? chip("Growth", gr.score, gr.score) : "")
-      + (rcs!=null ? chip("Recovery", rcs, rcs) : "")
-      + (ad ? chip("Week", Math.min(100, Math.round(ad.week.done/ad.week.target*100)), ad.week.done+"/"+ad.week.target) : "")
-      + (fa ? `<span class="wochip wof-${fa.kind}"><span>Fuel</span><b>${fa.kind==="ok" ? "✓" : fa.kind==="due" ? "due" : fa.kind==="plan" ? "plan" : "low"}</b></span>` : "")
-      + `</span><span class="chev2">›</span></div>`;
+    const stat = (l, v, txt) => `<span class="wostat"><span>${l}</span><b class="${v==null ? "" : woTone(v)}">${txt}</b><i><u class="${v==null ? "" : woTone(v)}" style="width:${v==null ? 0 : Math.max(4, Math.min(100, v))}%"></u></i></span>`;
+    const wk = ad ? ad.week : woWeek(ds);
+    html += `<div class="wostrip" data-woinfo="1" role="button" tabindex="0" aria-label="Growth, recovery and this week's workouts">`
+      + stat("Growth", gr ? gr.score : null, gr ? gr.score : "–")
+      + stat("Recovery", rcs, rcs!=null ? rcs : "–")
+      + stat("Week", Math.min(100, Math.round(wk.done/wk.target*100)), wk.done+"/"+wk.target)
+      + `<span class="chev2">›</span></div>`;
+    if(fa && (fa.kind==="due" || fa.kind==="plan")){
+      html += `<div class="wofuel wof-${fa.kind}" data-wofuel="1" role="button" tabindex="0"><span class="wofi" aria-hidden="true">${fa.kind==="due" ? WF_CLOCK : WF_FORK}</span><span>${esc(woFuelWhy(fa.f, fa.kind==="due" ? "after" : "before"))}</span></div>`;
+    }
   } else if(ds===todayStr() && !n){
-    html += `<div class="wostrip wohint" data-woinfo="1" role="button" tabindex="0">Log a workout with + for growth, recovery and adherence scores<span class="chev2">›</span></div>`;
+    html += `<div class="wostrip wohint" data-woinfo="1" role="button" tabindex="0">Tap + to log a workout<span class="chev2">›</span></div>`;
   }
   html += rows.html;
   card.innerHTML = html;
@@ -645,6 +652,12 @@ function woCardEl(ds){
   q("[data-woadd]").forEach(b=>b.onclick = ()=>woOpen({ds}));
   q("[data-wocopy]").forEach(b=>b.onclick = ()=>woOpen({ds, view:"repeat"}));
   q("[data-woinfo]").forEach(b=>{ b.onclick = ()=>woOpenInfo(ds); b.onkeydown = ev=>{ if(ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); b.click(); } }; });
+  /* the fuel line opens the Gain or lose card, where the timeline lives */
+  q("[data-wofuel]").forEach(b=>{ b.onclick = ()=>{
+    const box = document.getElementById("wOutlook"); if(!box) return;
+    if(!box.classList.contains("open")){ const hd = box.querySelector(".dhead"); if(hd) hd.click(); }
+    if(box.scrollIntoView) box.scrollIntoView({behavior:"smooth", block:"start"});
+  }; });
   q(".worow").forEach(r=>{
     r.onclick = ev=>{
       if(ev.target.closest(".logdel")) return;
@@ -670,19 +683,24 @@ function woCardEl(ds){
 /* ---------- Workout fuel: a timeline of what you ate around each workout ----------
    Shown in the Gain or lose card (which glows when the window after training is open and
    short, or when before/after came up short) and in the Training sheet. */
-function woFuelHTML(ds, al){
+function woFuelHTML(ds, al, full){
   al = al || woFuelAlert(ds); if(!al) return "";
   const live = ds===todayStr(), now = woNowMin();
+  const bad = x => x.pend || (x.got!=null && x.got<1);
+  const nameOf = f => { const items = f.s.items.map(e=>e.n); return f.s.hl ? f.s.hl.n : items.slice(0,2).join(", ")+(items.length>2 ? " +"+(items.length-2) : ""); };
+  /* 2026.12.02-l: the full timeline only for the workout that needs you (or the last one when
+     all is well); any other workout that day is one line */
+  const focus = full ? null : al.kind==="ok" ? {} : (al.f || al.fu[al.fu.length-1]);
   return `<div class="wf wf-${al.kind}">` + al.fu.map(f=>{
+    const names = nameOf(f);
+    const tip = bad(f.after) ? woFuelWhy(f, "after") : bad(f.before) ? woFuelWhy(f, "before") : "Fed before and after ✓";
+    if(focus && f!==focus) return `<div class="wf-mini${bad(f.after) || bad(f.before) ? " bad" : ""}"><b>${fmtClock(f.s.start)}</b><span>${esc(names || "Workout")}</span><em>${esc(tip)}</em></div>`;
     const span = Math.max(1, f.hi-f.lo), X = t => Math.max(0, Math.min(100, (t-f.lo)/span*100));
-    const items = f.s.items.map(e=>e.n), names = f.s.hl ? f.s.hl.n : items.slice(0,2).join(", ")+(items.length>2 ? " +"+(items.length-2) : "");
     const st = x => x.pend ? "pend" : x.got===1 ? "ok" : x.got===0.5 ? "half" : "low";
     const row = (lbl, x) => `<div class="wf-r wf-${st(x)}"><span>${lbl}</span><span class="wf-bar"><i style="--w:${Math.min(100, Math.round(x.p/f.need*100))}%"></i></span><b>${Math.round(x.p)}<small> / ${Math.round(f.need)} g</small></b></div>`;
     const dots = f.eats.filter(x=>x.p>=1).map(x=>`<span class="wf-dot${x.t<f.s.start ? " pre" : ""}" style="left:${X(x.t).toFixed(1)}%;--s:${Math.round(8+Math.min(10, x.p/4))}px" title="${esc(x.n)} · ${Math.round(x.p)} g protein"></span>`).join("");
     const nowM = live && now>=f.lo && now<=f.hi ? `<span class="wf-now" style="left:${X(now).toFixed(1)}%"></span>` : "";
-    const bad = x => x.pend || (x.got!=null && x.got<1);
-    const tip = bad(f.after) ? woFuelWhy(f, "after") : bad(f.before) ? woFuelWhy(f, "before") : "Fed before and after ✓";
-    return `<div class="wf-s"><div class="wf-h"><b>Around your workout</b><span>${fmtClock(f.s.start)}–${fmtClock(f.s.end)}${names ? " · "+esc(names) : ""}</span></div>`
+    return `<div class="wf-s"><div class="wf-h"><b>Around your workout</b><span>${fmtClock(f.s.start)}${names ? " · "+esc(names) : ""}</span></div>`
       + `<div class="wf-line" aria-hidden="true"><span class="wf-z pre" style="left:0;width:${X(f.s.start).toFixed(1)}%"></span><span class="wf-z wo" style="left:${X(f.s.start).toFixed(1)}%;width:${Math.max(2, X(f.s.end)-X(f.s.start)).toFixed(1)}%"></span><span class="wf-z post" style="left:${X(f.s.end).toFixed(1)}%;width:${(X(f.after.by)-X(f.s.end)).toFixed(1)}%"></span>${dots}${nowM}</div>`
       + `<div class="wf-ax"><span>${fmtClock(f.lo)}</span><span>train</span><span>${fmtClock(f.after.by)}</span></div>`
       + row("Before", f.before) + row("After", f.after)
@@ -690,6 +708,8 @@ function woFuelHTML(ds, al){
   }).join("") + `</div>`;
 }
 let woFuelLast = "";
+const WF_CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>';
+const WF_FORK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-2.5 5-2 8h2v10"/></svg>';
 const WF_BADGE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6.5 7v10M17.5 7v10M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></svg>';
 function woPaintFuel(ds){
   const box = document.getElementById("wOutlook"), body = document.getElementById("woBody");
@@ -727,7 +747,7 @@ function woInfoHTML(ds){
     + tile("Recovery", rc && rc.score!=null ? rc.score : null, rc ? "ready to train?" : "needs a workout in 14 days")
     + tile("Adherence", ad ? ad.score : null, ad ? ad.week.done+" of "+ad.week.target+" this week" : "log workouts")
     + `</div>`;
-  const fuel = woFuelHTML(ds);
+  const fuel = woFuelHTML(ds, null, true);
   if(fuel) h += `<div class="irow sc-sub"><b>Before and after training</b></div>` + fuel;
   if(gr){
     h += `<div class="irow sc-sub"><b>Muscle growth</b></div>` + woPartsHTML(gr.parts);
@@ -763,8 +783,8 @@ function woInfoHTML(ds){
   const manK = sesD.reduce((a,s)=>a+(s.hl && s.hl.kcal ? 0 : s.items.reduce((b,e)=>b+woKcal(e), 0)), 0);
   if(hlK+manK>0) h += `<div class="irow sc-sub"><b>Calories burned</b></div><div class="irow">About <b>${Math.round(hlK+manK).toLocaleString()} kcal</b>${hlK>0 && manK>0 ? " (Apple Health "+Math.round(hlK)+" + estimate "+Math.round(manK)+")" : hlK>0 ? " (Apple Health)" : " (estimate: MET × your weight × time)"}. Not added to your calorie goal: your activity level already counts your training.</div>`;
   else if(woDayList(ds).length && !(kg>0)) h += `<div class="irow sc-sub"><b>Calories burned</b></div><div class="irow">Add your weight in Your stats and Fuel estimates what each workout burned.</div>`;
-  h += `<div class="irow sc-sub"><b>Where the numbers come from</b></div>
-    <div class="irow wosrcs">10+ hard sets per muscle a week grows more (Schoenfeld et al. 2017); muscles that also worked count half a set (Pelland et al. 2024); sets taken closer to failure grow more (Robinson et al. 2024); each muscle twice a week (Schoenfeld, Ogborn &amp; Krieger 2016). Protein 1.6 g/kg a day (Morton et al. 2018). Before training: a meal with protein and carbs in the 4 h before; after: 0.25 g/kg (20–40 g) protein within 2 h, or within about 5 h of a protein meal you had before (ISSN, Kerksick et al. 2017; Aragon &amp; Schoenfeld 2013). An energy deficit lowers muscle building (Areta et al. 2014); one night without sleep cut it 18% (Lamon et al. 2021). Recovery: a hard session's load fades over about 72 h, 48 h before the same muscle goes hard again (NSCA); HRV 7-day average vs your normal, flagged below −0.5 SD (Plews et al. 2013). Calories: Compendium of Physical Activities (Herrmann et al. 2024) and ACSM's running and walking equations; 1-rep max: Epley. Scores are estimates from your log, not medical advice.</div>`;
+  h += `<details class="isrc"><summary>Where the numbers come from</summary>
+    <div class="irow wosrcs">10+ hard sets per muscle a week grows more (Schoenfeld et al. 2017); muscles that also worked count half a set (Pelland et al. 2024); sets taken closer to failure grow more (Robinson et al. 2024); each muscle twice a week (Schoenfeld, Ogborn &amp; Krieger 2016). Protein 1.6 g/kg a day (Morton et al. 2018). Before training: a meal with protein and carbs in the 4 h before; after: 0.25 g/kg (20–40 g) protein within 2 h, or within about 5 h of a protein meal you had before (ISSN, Kerksick et al. 2017; Aragon &amp; Schoenfeld 2013). An energy deficit lowers muscle building (Areta et al. 2014); one night without sleep cut it 18% (Lamon et al. 2021). Recovery: a hard session's load fades over about 72 h, 48 h before the same muscle goes hard again (NSCA); HRV 7-day average vs your normal, flagged below −0.5 SD (Plews et al. 2013). Calories: Compendium of Physical Activities (Herrmann et al. 2024) and ACSM's running and walking equations; 1-rep max: Epley. Scores are estimates from your log, not medical advice.</div></details>`;
   return h;
 }
 function woInfoContent(){ return {t:"Training", b:woInfoHTML(viewDate())}; }
@@ -953,12 +973,8 @@ function woPaintDetail(){
   const sub = (dr.k==="c" ? "Cardio" : dr.p.map(m=>WO_MUS_LABEL[m]).join(", ") || "Strength")+(WO_EQ_LABEL[dr.eq] && dr.eq!=="other" ? " · "+WO_EQ_LABEL[dr.eq] : "");
   let h = `<div class="dtop"><button class="dthumb wodthumb" id="woThumb" type="button" aria-label="Add a photo of this exercise" style="position:relative">${dr.img ? `<img src="${dr.img}" alt="">` : (dr.k==="c" ? WK_CARDIO_ICON : WK_ICON)}<span class="dcam">${typeof CAM_SVG!=="undefined" ? CAM_SVG : "📷"}</span></button><input type="file" id="woPhoto" accept="image/*" hidden>
     <div class="wonmw"><input class="woname" id="woName" value="${esc(dr.n)}" placeholder="Exercise name" autocomplete="off" aria-label="Exercise name"><span id="woSub">${esc(sub)}</span></div></div>`;
-  h += `<button type="button" class="wodettgl" id="woDetTgl">${WS.showDet ? "Hide type, equipment, muscles ‹" : "Type, equipment, muscles ›"}</button>`;
-  if(WS.showDet){
-    h += `<div class="card"><div class="dlabel">Type</div><div class="chips" id="woKind">${chips([["s","Strength"],["c","Cardio"]], v=>v===dr.k, "wk")}</div>
-      <div class="dlabel" style="margin-top:12px">Equipment</div><div class="chips" id="woEq">${chips(WO_EQ.map(e=>[e, WO_EQ_LABEL[e]]), v=>v===dr.eq, "we")}</div>
-      ${dr.k==="c" ? "" : `<div class="dlabel" style="margin-top:12px">Muscles <span class="wohintin">tap: main → also worked (½) → off</span></div><div class="chips" id="woMus">${WO_MUS.map(musChip).join("")}</div>`}</div>`;
-  }
+  /* 2026.12.02-l: what you did last time sits above the inputs, where it helps */
+  if(dr.last && !dr.id) h += `<div class="wonote woprev"><b>Last time</b> · ${new Date(dr.last.ds+"T12:00:00").toLocaleDateString(undefined,{month:"short", day:"numeric"})} · ${esc(woSummary(dr.last.e))}</div>`;
   if(dr.k==="c"){
     h += `<div class="card"><div class="dlabel">Cardio</div><div class="wogrid">
       <label>Minutes<input id="woDur" type="number" inputmode="decimal" min="0" value="${dr.dur!=="" && dr.dur!=null ? r1(+dr.dur) : ""}"></label>
@@ -972,8 +988,13 @@ function woPaintDetail(){
       <div class="dlabel" style="margin-top:14px">How hard? <span class="wohintin">reps you could still have done</span></div><div class="chips worir" id="woRir">${WO_RIR.map(r=>`<button type="button" class="chip${dr.rir===r.v ? " sel" : ""}" data-rir="${r.v}">${r.l}</button>`).join("")}</div>
       <div class="wonote" id="woCalc"></div></div>`;
   }
-  h += `<div class="card"><div class="wogrid"><label>Time<input id="woTime" type="time" value="${esc(dr.t||"")}"></label></div><label class="wonotes">Notes<textarea id="woNoteIn" rows="2" placeholder="Seat 4, grip wide…">${esc(dr.note||"")}</textarea></label></div>`;
-  if(dr.last && !dr.id) h += `<div class="wonote woprev">Last time (${new Date(dr.last.ds+"T12:00:00").toLocaleDateString(undefined,{month:"short", day:"numeric"})}): ${esc(woSummary(dr.last.e))}</div>`;
+  h += `<div class="wotimerow"><label for="woTime">Time</label><input id="woTime" type="time" value="${esc(dr.t||"")}"><button type="button" class="wodettgl" id="woDetTgl">${WS.showDet ? "Less ‹" : "More ›"}</button></div>`;
+  if(WS.showDet){
+    h += `<div class="card"><div class="dlabel">Type</div><div class="chips" id="woKind">${chips([["s","Strength"],["c","Cardio"]], v=>v===dr.k, "wk")}</div>
+      <div class="dlabel" style="margin-top:12px">Equipment</div><div class="chips" id="woEq">${chips(WO_EQ.map(e=>[e, WO_EQ_LABEL[e]]), v=>v===dr.eq, "we")}</div>
+      ${dr.k==="c" ? "" : `<div class="dlabel" style="margin-top:12px">Muscles <span class="wohintin">tap: main → also worked (½) → off</span></div><div class="chips" id="woMus">${WO_MUS.map(musChip).join("")}</div>`}
+      <label class="wonotes">Notes<textarea id="woNoteIn" rows="2" placeholder="Seat 4, grip wide…">${esc(dr.note||"")}</textarea></label></div>`;
+  }
   h += `<div class="dact"><button class="bigbtn" id="woLog">${dr.id ? "Save changes" : "Log workout"}</button>${dr.id ? '<button class="ghostbtn dremove" id="woDel">Remove from this day</button>' : '<button class="ghostbtn" id="woBack">← Back to exercises</button>'}</div>`;
   woBodyEl().innerHTML = h;
   woBindDetail();
@@ -991,7 +1012,8 @@ function woPaintCalc(){
     const b = woBestE1(e);
     if(b>0){
       const prev = woPrevBest(dr.n);
-      bits.push("Best set ≈ <b>"+woWDisp(b)+" "+woWUnit()+"</b> 1-rep max"+(prev>0 && b>prev+0.01 ? ' <span class="wopr">PR</span>' : prev>0 ? " (best "+woWDisp(prev)+")" : ""));
+      /* 2026.12.02-l: the previous best only when it's different from today's */
+      bits.push("≈ <b>"+woWDisp(b)+" "+woWUnit()+"</b> 1-rep max"+(prev>0 && b>prev+0.01 ? ' <span class="wopr">PR</span>' : prev>0 && b<prev-0.01 ? " (best "+woWDisp(prev)+")" : ""));
     }
     const hs = woHard(e); if(hs>0) bits.push(r1(hs)+" hard set"+(hs===1 ? "" : "s")+(dr.p.length ? " for "+dr.p.map(m=>WO_MUS_LABEL[m].toLowerCase()).join(", ") : ""));
     const k = woKcal(e); if(k>0) bits.push("~"+Math.round(k)+" kcal");
@@ -1055,7 +1077,7 @@ function woBindDetail(){
   num("woDist", v=>{ dr.dist = v==="" ? "" : (woMet() ? v/1.609344 : v); });
   num("woHr", v=>{ dr.hr = v; });
   $w("woTime").oninput = ()=>{ dr.t = $w("woTime").value; };
-  $w("woNoteIn").oninput = ()=>{ dr.note = $w("woNoteIn").value; };
+  const ni = $w("woNoteIn"); if(ni) ni.oninput = ()=>{ dr.note = ni.value; }; /* lives under More */
   $w("woLog").onclick = woCommit;
   const back = $w("woBack"); if(back) back.onclick = woListView;
   const del = $w("woDel");

@@ -55,7 +55,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   log("dinner", "Olive oil"); log("dinner", "Marinara sauce"); log("dinner", "IPA beer");
   ok(ev(`hyDay(todayStr()).drinks.length`) === 2, "olive oil, marinara and beer don't count as water");
   ev(`day().waterOz = 16; save(); renderDiary();`);
-  ok(Math.abs(ev(`fluidOz(todayStr())`) - 36.1) < 0.3 && /36\.1 \//.test($("waterLabel").textContent), "the water card shows bottles + drinks: " + $("waterLabel").textContent);
+  ok(Math.abs(ev(`fluidOz(todayStr())`) - 36.1) < 0.3 && /^36 \//.test($("waterLabel").textContent), "the water card shows bottles + drinks: " + $("waterLabel").textContent);
   ok(/From your log/.test($("waterFrom").textContent) && /Whole milk/.test($("waterFrom").textContent) && /Killer 2014/.test($("waterFrom").textContent), "the card lists where it came from, and that coffee counts");
   ok(Math.abs(ev(`dayTotals(todayStr()).waterRatio`) - ev(`fluidOz(todayStr())/(waterTarget(todayStr())*8)`)) < 1e-9, "everything that reads water (fatigue, medals, charts) sees the same total");
 

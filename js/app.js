@@ -2616,18 +2616,19 @@ function weeklyReviewData(){
   let tip;
   const wu = wUnit();
   const st = trendState();
+  /* 2026.12.02-l: one short line, the action first */
   if(goal>0 && avgCal < goal*0.9)
-    tip = "Averaging "+Math.round(avgCal).toLocaleString()+" of your "+Math.round(goal).toLocaleString()+" kcal goal — add ~"+Math.round(goal-avgCal).toLocaleString()+" kcal/day (a shake or an extra snack closes it).";
+    tip = "Add ~"+Math.round(goal-avgCal).toLocaleString()+" kcal a day — a shake or a snack closes the gap.";
   else if(pGoal>0 && pHit/logged.length < 0.7)
-    tip = "Protein landed "+pHit+" of "+logged.length+" days — anchor each meal with 30–40g and the average takes care of itself.";
+    tip = "Protein hit "+pHit+" of "+logged.length+" days — aim for 30–40 g at each meal.";
   else if(st.conf==="solid" && Math.abs(st.rateWk)<0.15 && logged.length>0 && adhHit/logged.length>=0.7 && S.goals.surplus>0)
-    tip = "Trend is flat across 2+ weeks at "+Math.round(adhHit/logged.length*100)+"% adherence — the goal itself is the ceiling now, not your effort. Check the Autopilot suggestion up top.";
+    tip = "Weight is flat at "+Math.round(adhHit/logged.length*100)+"% adherence — raise the goal (see Autopilot).";
   else if(wtChg!=null && wtChg < -0.2 && S.goals.weight > curBodyWeight())
-    tip = "Trend weight drifted "+wDisp(Math.abs(wtChg)).toFixed(1)+" "+wu+" down while bulking — the surplus isn't landing. Eat to the goal 7 days straight, then re-check.";
+    tip = "Down "+wDisp(Math.abs(wtChg)).toFixed(1)+" "+wu+" while bulking — eat to goal for 7 days, then re-check.";
   else if(wtChg!=null && wtChg > 1.5)
-    tip = "Trend weight up "+wDisp(wtChg).toFixed(1)+" "+wu+" this week — faster than a lean bulk needs. Slightly smaller surplus keeps it mostly muscle.";
+    tip = "Up "+wDisp(wtChg).toFixed(1)+" "+wu+" this week — a slightly smaller surplus keeps it lean.";
   else
-    tip = "Solid week — hold the line and re-check next week.";
+    tip = "Solid week — keep it going.";
   return {ok:true, n:logged.length, avgCal:Math.round(avgCal), goal:Math.round(goal),
           pHit, pGoal:Math.round(pGoal), wtChg, tip,
           adh:logged.length?Math.round(adhHit/logged.length*100):0,
@@ -2638,19 +2639,22 @@ function weeklyReviewData(){
 function paintWeeklyReview(){
   const r = weeklyReviewData(), card = document.getElementById("wkrevCard");
   if(!card) return;
-  if(!r.ok){ card.style.display = "none"; return; }
-  card.style.display = "";
-  const wu = wUnit();
-  document.getElementById("wkrevRange").textContent = "Last 7 days · "+r.n+" logged";
+  /* 2026.12.02-l: the ministats repeat the review (avg kcal, avg protein), so they show only
+     while there's no review yet; the streak moves into the review's header line */
+  const ms = document.querySelector("#wseg-sum .ministats");
+  if(!r.ok){ card.style.display = "none"; if(ms) ms.style.display = ""; return; }
+  card.style.display = ""; if(ms) ms.style.display = "none";
+  const wu = wUnit(), stk = streak();
+  document.getElementById("wkrevRange").textContent = "Last 7 days · "+r.n+" logged"+(stk>1 ? " · "+stk+"-day streak" : "");
   const pct = r.goal>0 ? Math.round(r.avgCal/r.goal*100) : 0;
-  const row = (l,v)=>'<div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line)"><span style="color:var(--muted)">'+l+'</span><b>'+v+'</b></div>';
+  const row = (l,v)=>'<div class="wkrow"><span>'+l+'</span><b>'+v+'</b></div>';
   document.getElementById("wkrevRows").innerHTML =
-    row("Avg intake", r.avgCal.toLocaleString()+" of "+r.goal.toLocaleString()+" kcal ("+pct+"%)") +
-    row("Adherence", r.adh+"% of days at 90%+ of goal") +
-    (r.best ? row("Best / worst day", r.best.d+" "+r.best.pct+"% · "+r.worst.d+" "+r.worst.pct+"%") : "") +
-    row("Protein days", r.pGoal>0 ? r.pHit+" of "+r.n+" at "+r.pGoal+"g+" : "—") +
-    (r.pace ? row("Pace to "+wDisp(S.goals.weight).toFixed(0)+" "+wu, fmtRate(r.pace.rateWk)+" "+wu+"/wk → ≈"+r.pace.etaDate+" ("+r.pace.rangeTxt+")") : "") +
-    row("Trend weight", r.wtChg==null ? "—" : (r.wtChg>=0?"+":"−")+wDisp(Math.abs(r.wtChg)).toFixed(1)+" "+wu+" this week");
+    row("Avg intake", r.avgCal.toLocaleString()+" kcal · "+pct+"%") +
+    row("Days on goal", Math.round(r.adh*r.n/100)+" of "+r.n) +
+    (r.best ? row("Best · worst", r.best.d+" "+r.best.pct+"% · "+r.worst.d+" "+r.worst.pct+"%") : "") +
+    row("Protein days", r.pGoal>0 ? r.pHit+" of "+r.n : "—") +
+    (r.pace ? row("Goal "+wDisp(S.goals.weight).toFixed(0)+" "+wu, "≈"+r.pace.etaDate) : "") +
+    row("Trend weight", r.wtChg==null ? "—" : (r.wtChg>=0?"+":"−")+wDisp(Math.abs(r.wtChg)).toFixed(1)+" "+wu+"/wk");
   document.getElementById("wkrevTip").textContent = r.tip;
 }
 function paintTrendChip(){
@@ -2747,10 +2751,11 @@ function paintInsights(){
   rows.sort((a,b)=> (a.conf==="solid"?0:1)-(b.conf==="solid"?0:1));
   const shown = rows.slice(0,4);
   const el = $("insRows"); el.innerHTML = "";
+  /* 2026.12.02-l: the card shows each finding's headline; the explanation opens on tap */
   shown.forEach(r=>{
     const b = document.createElement("button");
     b.className = "insrow";
-    b.innerHTML = "<b>"+esc(r.title)+(r.conf==="solid" ? "" : "<span class=\"insconf\">developing</span>")+"</b><span>"+esc(r.copy)+"</span>";
+    b.innerHTML = "<b>"+esc(r.title)+"</b>"+(r.conf==="solid" ? "" : "<span class=\"insconf\">developing</span>")+"<span class=\"chev2\">›</span>";
     b.onclick = ()=>openInfo("insight:"+r.key);
     el.appendChild(b);
   });
@@ -3366,9 +3371,11 @@ function infoContent(k){
   if(k.indexOf("insight:")===0){
     const ik = k.slice(8);
     const map = {adh:insightAdherenceVsTrend, pro:insightProteinVsTrend, tired:insightWaterVsTired, train:insightTrainingWeek, bloat:insightSodiumVsBloat};
-    const fn = map[ik]; if(!fn) return null;
-    const r = fn(); if(!r) return null;
-    return {t: r.title, b: `<div class="irow">${esc(r.copy)}</div><div class="irow">${r.ev}</div>`};
+    const fn = map[ik];
+    /* 2026.12.02-l: the correlation findings open too (they used to have no sheet) */
+    const r = fn ? fn() : (ik.indexOf("corr-")===0 ? correlationInsights().find(x=>x.key===ik) : null);
+    if(!r) return null;
+    return {t: r.title, b: `<div class="irow">${esc(r.copy)}</div><details class="isrc"><summary>How it's worked out</summary><div class="irow">${r.ev}</div></details>`};
   }
   if(k==="activity") return {t:"Activity level", b:
     `<div class="irow">Your activity pick <b>is the multiplier</b> on your BMR: maintenance = BMR × 1.2 (Sedentary) up to × 1.9 (Extra active). It also sets your water target. Nothing is assumed — no goal is calculated until you pick one.</div>
@@ -3502,12 +3509,14 @@ function infoContent(k){
      <div class="irow">Snapshots stay under ~4 MB total and silently skip before they can ever crowd out your real data — they protect against <b>in-app data corruption</b>, not a lost phone or cleared browser data.</div>
      <div class="irow">For a real off-phone backup, use <b>Settings › Export my data (JSON)</b> and keep the file somewhere safe.</div>`};
   if(k==="health") return {t:"Health data", b:
-    `<div class="irow"><b>Where it comes from:</b> the export the Health app makes (your picture › Export All Health Data). Fuel reads it on this phone and keeps one small summary per day, the last 400 days. Nothing is uploaded. Re-import to update; it's included in Export data.</div>
-     <div class="irow"><b>Count data from</b> starts where your watch data turns steady, so older, patchy readings don't skew your averages. You can move it yourself.</div>
-     <div class="irow"><b>Connected to your goal:</b> the export carries your birthday, sex, height, scale weigh-ins and body fat — the same stats your calorie goal is built on. <b>Use in your goal</b> lists what Fuel is missing or disagrees on; nothing changes until you tick it and tap Update. Your watch also measures your activity level (total burn ÷ resting burn), and one tap sets it.</div>
-     <div class="irow"><b>Seen in your data:</b> heart flags point at drinks from your diary and sleep and training from your watch, and the fatigue explainer shows your watch's sleep (the fatigue score itself stays based on what you eat and drink).</div>
+    `<div class="irow"><b>How:</b> in the Health app, tap your picture › Export All Health Data, then import the file here. It stays on this phone; nothing is uploaded. Import again to update.</div>
+     <div class="irow"><b>What it feeds:</b> workouts, sleep, HRV and resting heart rate go to your diary's Workout panel and Recovery score; birthday, height, weigh-ins and body fat can update your goal (nothing changes until you tap Update).</div>
+     <div class="irow"><b>Not medical advice.</b> It spots patterns; it can't diagnose. Chest pain, fainting or severe shortness of breath: call emergency services.</div>
+     <details class="isrc"><summary>More about your data</summary>
+     <div class="irow"><b>Kept:</b> one small summary per day, the last 400 days; it's included in Export data. <b>Count data from</b> starts where your watch data turns steady, so older, patchy readings don't skew your averages. You can move it yourself.</div>
+     <div class="irow"><b>Activity level:</b> your watch measures it (total burn ÷ resting burn), and one tap sets it.</div>
      <div class="irow"><b>Heart check</b> compares your last 7 days with your own normal (the earlier days you count), the way Apple's Vitals app does, plus a few fixed lines: resting heart rate 60–100 bpm (American Heart Association), blood oxygen 95–100%, and heart rate recovery over 12 bpm. It also lists the high, low and irregular rhythm alerts your Apple Watch raised.</div>
-     <div class="irow"><b>Not medical advice.</b> It spots patterns; it can't diagnose. Chest pain, fainting or severe shortness of breath: call emergency services.</div>`};
+     <div class="irow"><b>Seen in your data:</b> heart flags point at drinks from your diary and sleep and training from your watch; the fatigue explainer shows your watch's sleep.</div></details>`};
   if(k==="insights") return {t:"Progress insights", b:
     `<div class="irow">Correlation-style readouts from your own log — adherence vs weight trend, protein vs trend, water vs tiredness, training weeks, sodium vs bloat.</div>
      <div class="irow">They need a few weeks of consistent logging before they say anything useful, and they're <b>estimates, not medical advice</b> — sleep, stress, and illness matter too, and the app can't see those.</div>`};
@@ -3516,8 +3525,24 @@ function openInfo(k){
   const c = infoContent(k); if(!c) return;
   document.querySelectorAll(".sheet.open").forEach(x=>x.classList.remove("open")); /* 2026.10.09-h: never open under another sheet */
   document.getElementById("infoTitle").textContent = c.t;
-  document.getElementById("infoBody").innerHTML = c.b;
+  const body = document.getElementById("infoBody");
+  body.innerHTML = c.b;
+  infoFoldSources(body);
   document.getElementById("infoSheet").classList.add("open");
+}
+/* 2026.12.02-l: every sheet leads with what it means for you and your numbers; paragraphs
+   that cite research fold into one "Research and sources" link at the bottom. The first
+   paragraph always stays, so a sheet is never empty up top. */
+const INFO_CITE = /\bet al\.|\([^()]*\b(19|20)\d\d[a-z]?\)|\b(ISSN|NSCA|ACSM|WHO|NICE|CDC|AASM|USDA|FDA|EFSA|NIH|IOM|NHANES|Compendium)\b[^.]*\b(19|20)\d\d\b/;
+function infoFoldSources(body){
+  if(!body || body.querySelector("details.isrc")) return;
+  const rows = [...body.children].filter(el=>el.classList && el.classList.contains("irow"));
+  const cite = rows.filter((el, i)=>i>0 && !el.querySelector("button, input, select, textarea, svg, canvas, .bar, [data-x]") && INFO_CITE.test(el.textContent));
+  if(!cite.length) return;
+  const d = document.createElement("details"); d.className = "isrc";
+  d.innerHTML = "<summary>Research and sources</summary>";
+  cite.forEach(el=>d.appendChild(el));
+  body.appendChild(d);
 }
 function openGsec(name){
   document.querySelectorAll("#view-goals .gsec").forEach(s=>{

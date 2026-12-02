@@ -50,7 +50,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ok(top() === "Losing" && /If you stop eating now/.test(box().textContent), "1,000 eaten of 2,500: losing, if you stop now");
   ok(val() === "−0.43 lb", "−1,500 kcal ≈ −0.43 lb: " + val());
   ok(/1,000 eaten − 2,500 burned = −1,500 kcal/.test(box().textContent) && /eat 1,500 more to break even, 1,750 for your plan/.test(box().textContent), "spells out the math and the break-even");
-  ok(/Your plan · \+250 kcal\/day/.test(box().textContent) && /\+0\.5 lb\/wk/.test(box().textContent), "your plan's pace: +0.5 lb/week");
+  ok(/Plan · \+250 kcal\/day/.test(box().textContent) && /\+0\.5 lb\/wk/.test(box().textContent), "your plan's pace: +0.5 lb/week");
 
   console.log("live: logging more flips it");
   ev(`day().meals.dinner = [snapEntry(findFood("Meal"), 4)]; save(); renderDiary();`);
