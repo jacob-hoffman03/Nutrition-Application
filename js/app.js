@@ -572,6 +572,7 @@ function paintDPresets(){
 }
 function updateDetail(){
   const f = sheetFood, serv = dServings(), qi = document.getElementById("dQty");
+  if(typeof paintDIngs==="function") paintDIngs(f, serv); /* 2026.12.02-ab: a food made of foods shows its ingredients at this amount */
   if(document.activeElement!==qi) qi.value = Math.round(dQty*100)/100; /* ⅔ shows as 0.67, kept exact underneath */
   document.getElementById("dUnit").textContent = dMode!=="serv" ? "≈ "+trimNum(serv)+" servings" : (dUnit==="serv" ? servUnitLabel(f) : unitLabel(f, dUnit));
   /* what it is in the other measure: "= ½ cup" for 0.75 servings of a ⅔ cup serving, or "= 0.75 serving" */
@@ -697,7 +698,7 @@ function foodRowHtml(f){
 }
 function foodRowSub(f){
   let sub = Math.round(f.cal)+" kcal · "+esc(f.s);
-  if(Array.isArray(f.ing) && f.ing.length) sub += " · "+f.ing.length+" ingredient"+(f.ing.length===1 ? "" : "s"); /* 2026.12.02-aa */
+  if(Array.isArray(f.ing) && f.ing.length) sub += " · combo of "+f.ing.length+" food"+(f.ing.length===1 ? "" : "s"); /* 2026.12.02-aa */
   if(foodPer100 && f.kind!=="supp"){
     const g = foodGrams(f);
     sub = g>0 ? Math.round(f.cal/g*100)+" kcal · P "+r1(f.p/g*100)+" · C "+r1(f.c/g*100)+" · F "+r1(f.f/g*100)+" per 100 g"

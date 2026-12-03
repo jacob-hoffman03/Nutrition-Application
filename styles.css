@@ -2464,7 +2464,7 @@ body{letter-spacing:-.005em;}
    Two full circles. Outer: calories to maintenance over the top, the calorie zone under the bottom.
    Inner: the surplus over the top, Fatigue, Bloat and Adherence under the bottom, names curved along
    each arc. The numbers sit big in the middle (sized to the dial, so they shrink on narrow phones). */
-.prog-main.dial{display:block; position:relative; width:min(100%, 272px); aspect-ratio:320 / 330; margin:18px auto 0; z-index:1; container-type:inline-size;} /* 2026.12.02-s: smaller, so the intake card stays compact */
+.prog-main.dial{display:block; position:relative; width:min(100%, 272px); aspect-ratio:320 / 330; margin:8px auto 0; z-index:1; container-type:inline-size;} /* 2026.12.02-s: smaller, so the intake card stays compact */
 .prog-main.dial .ring{position:absolute; left:16.875%; top:17.5758%; width:66.25% !important; height:auto !important; aspect-ratio:1;}
 .dialarcs{position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; z-index:2;}
 .dial .ring .center{gap:2px;}
@@ -2482,7 +2482,7 @@ body{letter-spacing:-.005em;}
 .darc .dtrack{stroke:rgba(255,255,255,.2);}
 .darc .dfill{stroke:#fff; transition:stroke-dasharray .5s ease, stroke .3s;}
 .darc .dfill.dnone{opacity:0;}
-.darc .dout{stroke-width:22;} /* the maintenance line is the key line on the dial (2026.12.02-x) */
+.darc .dout{stroke-width:26;} /* the maintenance line is the key line on the dial; 2026.12.02-ab: thicker, sitting midway between the two bottom circles */
 .darc .dzout{stroke-width:14;} /* the zone line below */
 .darc .dover{stroke-linecap:round;} /* the surplus lies over the maintenance line, same size */
 .darc .dsur{stroke-width:10;} /* the surplus sits right against the maintenance line */
@@ -2623,7 +2623,7 @@ input[type=range]::-moz-range-thumb{border-color:var(--acc);}
 /* ============ MADE OF FOODS (2026.12.02-aa) ============
    A food built from your own foods. The label fields hide; the ingredients, how many
    servings it makes and the per-serving totals show instead. */
-#csheet.combo #cQtyChips, #csheet.combo #cVolChips, #csheet.combo #cGramsRow, #csheet.combo #cLiqSec, #csheet.combo #cCalRow{display:none !important;}
+#csheet.combo #cQtyChips, #csheet.combo #cVolChips, #csheet.combo #cGramsRow, #csheet.combo #cLiqSec, #csheet.combo #cCalRow, #csheet.combo #cMore{display:none !important;} /* 2026.12.02-ab: price, store and groceries belong to the single foods */
 .cing{display:grid; grid-template-columns:36px minmax(0,1fr) auto; gap:4px 10px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line);}
 .cing:last-child{border-bottom:none;}
 .cing-th{width:36px; height:36px; border-radius:6px; background:var(--m-breakfast-soft, #fff1e6); overflow:hidden; display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:700; color:var(--muted);}
@@ -2657,4 +2657,19 @@ input[type=range]::-moz-range-thumb{border-color:var(--acc);}
 .cing-res{display:flex; width:100%; align-items:center; gap:10px; border:none; border-bottom:1px solid var(--line); background:none; padding:10px 0; font-family:inherit; text-align:left; cursor:pointer;}
 .cing-res .cing-n b{font-size:14.5px;}
 .cing-res em{font-style:normal; color:var(--acc); font-weight:700; font-size:20px; margin-left:auto; padding-left:6px;}
-.nmsub .ingline{color:var(--muted);}
+/* 2026.12.02-ab: ingredient tags under a food made of foods (log sheet and diary), and its tap sheet */
+.ingtags{display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; max-width:100%;}
+.ingtag{font-size:10.5px; line-height:1.2; font-weight:600; color:#55555e; background:var(--fill, #f1f1f4); border-radius:4px; padding:2px 6px; white-space:nowrap; max-width:100%; overflow:hidden; text-overflow:ellipsis;}
+.ingtag em{font-style:normal; font-weight:500; color:var(--muted);}
+.dtop .dings{display:block; margin-top:2px;}
+.dtop .dings .ingtags{margin-top:6px;}
+.dtop .dings .ingtag{font-size:11px; color:#55555e;}
+.logrow .ingrow{max-height:38px; overflow:hidden;}
+.logrow.hasing{cursor:pointer;}
+.ingsheet{background:var(--card); border-radius:var(--radius); padding:2px 14px;}
+.ingsheet-row{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:11px 0; border-bottom:1px solid var(--line);}
+.ingsheet-row:last-child{border-bottom:none;}
+.ingsheet-row b{display:block; font-size:15px;}
+.ingsheet-row small{display:block; font-size:12.5px; color:var(--muted); margin-top:1px;}
+.ingsheet-row em{font-style:normal; font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap;}
+.ingsheet-lead{font-size:14px; font-weight:600; color:#3a3a42; line-height:1.4; margin:2px 2px 0;}

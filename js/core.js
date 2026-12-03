@@ -60,7 +60,7 @@ function stampDayGoals(){
   const today = todayStr(), g = S.goals||{};
   /* 2026.12.01-g: the macro targets travel with the calorie goal */
   const mac = (+g.protein>0 || +g.carbs>0 || +g.fat>0) ? {p:Math.round(+g.protein||0), c:Math.round(+g.carbs||0), f:Math.round(+g.fat||0)} : null;
-  /* 2026.12.02-aa: maintenance and activity travel with it too, so a past day's water target and
+  /* 2026.12.02-ab: maintenance and activity travel with it too, so a past day's water target and
      gain-or-lose read the burn you had that day, not today's */
   const mt = +g.maintenance>0 ? Math.round(+g.maintenance) : 0, act = (g.profile||{}).activityKey || "";
   Object.keys(S.days||{}).forEach(ds=>{
@@ -201,7 +201,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.02-aa";
+const APP_VERSION = "2026.12.02-ab";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -220,7 +220,7 @@ function normalizeData(s){
   const num = (o, k) => { if(o[k]===undefined || o[k]===null || o[k]==="") return; const v = +o[k]; o[k] = isFinite(v) ? v : 0; };
   const FOOD_NUMS = ["cal","p","c","f","g","pr","ps","yld"];
   s.customFoods = (s.customFoods||[]).filter(f => f && typeof f.n==="string" && f.n.trim());
-  /* 2026.12.02-aa: one food per name. Older data could hold two foods with the same name (say
+  /* 2026.12.02-ab: one food per name. Older data could hold two foods with the same name (say
      "Chicken breast" at 120 and at 187 kcal); the Foods page and the add sheet showed the newer one
      while editing, the helper and every lookup by name used the older one, so the same food logged
      different numbers depending on where you tapped. The newest copy wins (the one you saw and
@@ -1005,7 +1005,7 @@ function snapEntry(f, qty, eq){
   const uc = foodUnitCost(f); if(uc>0) e.uc = uc;
   if(typeof isGrocery==="function") e.groc = !!isGrocery(f);
   if(eq && eq.u && eq.u!=="serv" && +eq.q>0) e.eq = {q:+eq.q, u:eq.u};
-  /* 2026.12.02-aa: a food made of foods keeps what went into it, at this amount */
+  /* 2026.12.02-ab: a food made of foods keeps what went into it, at this amount */
   if(Array.isArray(f.ing) && f.ing.length && typeof comboEntryIng==="function") e.ing = comboEntryIng(f, qty);
   return e;
 }
@@ -1392,7 +1392,7 @@ function waterCalc(ds){
   ds = ds || viewDate();
   const g = S.goals;
   /* Water is always Auto (2026.10.21-d, Jay) — no manual target anymore. */
-  const tdee = dayMaint(ds), prof = dayProfile(ds); /* 2026.12.02-aa: a past day keeps the burn it was logged under */
+  const tdee = dayMaint(ds), prof = dayProfile(ds); /* 2026.12.02-ab: a past day keeps the burn it was logged under */
   if(!(tdee>0)) return {target:0, manual:false, tdee:0, perKcal:0, xw:dayHasXW(ds), tier:"—", unset:true, adds:[], baseMl:0}; /* blank slate: no phantom fallback */
   const pal = actPAL(prof);
   const perKcal = pal>=1.7 ? 1.2 : 1.0; /* IOM 1.0-1.5 mL/kcal; 1.2 cap for active tiers */
@@ -1464,7 +1464,7 @@ function ringPaint(eCal, mCal, tCal){
   dialFill($("ringMaint"), mFrac);
   const surp = $("ringSurp");
   dialFill(surp, sFrac);
-  surp.style.stroke = hasSur && eCal >= tCal ? CLR.good : CLR.mid; /* the surplus laid over maintenance: yellow while it fills, green at the goal (2026.12.02-aa) */
+  surp.style.stroke = hasSur && eCal >= tCal ? CLR.good : CLR.mid; /* the surplus laid over maintenance: yellow while it fills, green at the goal (2026.12.02-ab) */
   /* on a bulk the outer arc stops at maintenance and the rest shows as surplus; maintaining, maintenance is the whole goal */
   const mPct = mCal>0 ? Math.round((hasSur ? Math.min(mFrac,1) : mFrac)*100) : null;
   const mp = $("maintPctH"); if(mp) mp.textContent = mPct===null ? "–" : mPct+"%";
@@ -1537,7 +1537,7 @@ const KCAL_PER_LB = 3500;
 const OUTLOOK_EVEN = 100; /* within ±100 kcal reads as "holding steady" */
 function weightOutlook(ds){
   ds = ds || todayStr();
-  const g = S.goals || {}, maint = dayMaint(ds); /* 2026.12.02-aa: a past day keeps the maintenance it was logged under */
+  const g = S.goals || {}, maint = dayMaint(ds); /* 2026.12.02-ab: a past day keeps the maintenance it was logged under */
   if(!(maint>0)) return {need:"maint"};
   const eaten = totals(ds).cal, done = dayDone(ds), bal = eaten - maint;
   const dir = bal > OUTLOOK_EVEN ? "gain" : bal < -OUTLOOK_EVEN ? "lose" : "even";
@@ -1586,7 +1586,7 @@ function paintOutlook(){
      your plan does is green, holding steady when you plan to move (or drifting when you plan to hold)
      is yellow, moving the wrong way is red */
   const planDir = o.plan>0 ? "gain" : o.plan<0 ? "lose" : "even";
-  /* 2026.12.02-aa: the header is only the title; the state ("Losing −0.42 lb", "Nothing logged") shows when the tile opens */
+  /* 2026.12.02-ab: the header is only the title; the state ("Losing −0.42 lb", "Nothing logged") shows when the tile opens */
   const set = (dir, head, val, html)=>{ box.dataset.dir = dir;
     box.dataset.tone = dir==="none" ? "" : dir===planDir ? "good" : (dir==="even" || planDir==="even") ? "mid" : "bad";
     ic.innerHTML = WO_ICON[dir] || WO_ICON.none; hd.textContent = "Gain or lose";
@@ -1685,8 +1685,11 @@ function renderDiary(){
       const amt = entryAmount(e); /* 2026.12.01-g: from the entry's own snapshot */
       const sub = (e.kind==="supp" && e.nutrs && e.nutrs.length)
         ? `${esc(amt)} · ${e.nutrs.map(x=>`${r1(x.amt)} ${esc(x.u)}`).join(" + ")}`
-        : esc(amt) + (Array.isArray(e.ing) && e.ing.length ? ' · <span class="ingline">'+esc(e.ing.map(x=>x.n).join(", "))+'</span>' : "");
-      return `<div class="logrow">${im?`<span class="lthumb"${planFitAttr(findFood(e.n)||e)}><img src="${im}" alt=""></span>`:""}<span class="nm"><span class="nmt">${locPrefixHTML(entryLoc(e))}${esc(e.n)}</span><span class="nmline"><span class="nmsub">${sub}</span>${foodBadgeHTML(findFood(e.n)||e)}</span></span><span class="kc">${e.kind==="supp" && !(e.cal>0) ? "" : Math.round(e.cal)}</span><button class="logdel" data-m="${m}" data-id="${e.id}" aria-label="Remove ${esc(e.n)}">×</button></div>`;
+        : esc(amt);
+      /* 2026.12.02-ab: a food made of foods: its ingredients as small tags under the name; tap the row for the amounts */
+      const hasIng = Array.isArray(e.ing) && e.ing.length && typeof ingTagsHtml==="function";
+      const ingT = hasIng ? ingTagsHtml(e.ing.map(x=>({n:x.n})), "ingrow") : "";
+      return `<div class="logrow${hasIng ? " hasing" : ""}"${hasIng ? ` data-m="${m}" data-id="${e.id}" role="button" tabindex="0" aria-label="${esc(e.n)}: see what's in it"` : ""}>${im?`<span class="lthumb"${planFitAttr(findFood(e.n)||e)}><img src="${im}" alt=""></span>`:""}<span class="nm"><span class="nmt">${locPrefixHTML(entryLoc(e))}${esc(e.n)}</span><span class="nmline"><span class="nmsub">${sub}</span>${foodBadgeHTML(findFood(e.n)||e)}</span>${ingT}</span><span class="kc">${e.kind==="supp" && !(e.cal>0) ? "" : Math.round(e.cal)}</span><button class="logdel" data-m="${m}" data-id="${e.id}" aria-label="Remove ${esc(e.n)}">×</button></div>`;
     }).join("") : "";
     const wrap = document.createElement("div");
     wrap.innerHTML = html;
@@ -2721,9 +2724,10 @@ function paintScoreWheel(){
   paintWheel("bloatArcH","bloatNumH", b.score===null ? null : b.score/100, statusColor(toneFrac(100 - (b.score||0), 50, 75)), b.score===null ? "–" : b.score+"%");
 }
 /* the outer circle's bottom half: the calorie zone, filled to what you've eaten of your goal,
-   with a tick at maintenance. Same arc as the path in index.html: r 139 around (160, 164), from 174.22° → 5.78°
-   (its ends sit 14 units under the middle line, so the top arc and this one keep a clear gap). */
-const ZONE_ARC = {cx:160, cy:164, r:139, a0:174.22, a1:5.78};
+   with a tick at maintenance. Same arc as the path in index.html: r 139 around (160, 164), from 173.805° → 6.195°
+   (2026.12.02-ab: its ends sit 15 units under the middle line; the top arc's sit 21 over it, so the two
+   halves stop short of the middle with a clear gap). */
+const ZONE_ARC = {cx:160, cy:164, r:139, a0:173.805, a1:6.195};
 function zoneArcPt(frac, r){
   const a = (ZONE_ARC.a0 - (ZONE_ARC.a0-ZONE_ARC.a1)*Math.max(0, Math.min(1, frac)))*Math.PI/180;
   return [ZONE_ARC.cx + r*Math.cos(a), ZONE_ARC.cy + r*Math.sin(a)];
@@ -2760,7 +2764,7 @@ function wireDialArc(id, fn){
   el.addEventListener("click", fn);
   el.addEventListener("keydown", e=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); fn(); } });
 }
-/* 2026.12.02-aa: the score arcs show their value only; a tap shows the full name for a moment,
+/* 2026.12.02-ab: the score arcs show their value only; a tap shows the full name for a moment,
    and a tap on that name opens Day scores at its tab */
 const DIAL_TIP_NAME = {adh:"Adherence", fatigue:"Fatigue", bloat:"Bloat"};
 let dialTipTimer = null;

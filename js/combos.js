@@ -1,4 +1,4 @@
-/* ============ MADE OF FOODS (2026.12.02-aa) ============
+/* ============ COMBOS: A FOOD MADE OF YOUR FOODS (2026.12.02-aa; called "Combo" everywhere since 2026.12.02-ab) ============
    A food built from your own foods: a bacon, egg and cheese bagel is 5 slices of bacon,
    1 egg, 1 slice of cheese and 1 bagel. You pick the ingredients (foods you already have,
    a meal you already logged, or a new food made on the spot), say how many servings the
@@ -73,15 +73,15 @@ function comboCalc(ing, mk){
     cost: t.cost/mk, missingG,
     nutrs: nutrs.map(x=>({n:x.n, amt:Math.round(x.amt/mk*1000)/1000, u:x.u})).filter(x=>x.amt>0)};
 }
-/* writes the totals onto the food; an automatic price follows the ingredients, a typed one stays */
+/* writes the totals onto the food. 2026.12.02-ab: the price is always the ingredients' prices at the
+   amounts used (no typed price, store or grocery switch: those belong to the single foods) */
 function comboApply(rec){
   const t = comboCalc(rec.ing, rec.mk);
   rec.cal = t.cal; rec.p = t.p; rec.c = t.c; rec.f = t.f; rec.nutrs = t.nutrs;
   if(t.g>0) rec.g = t.g; else delete rec.g;
-  if(!(rec.pr>0) || rec.prAuto){
-    if(t.cost>0){ rec.pr = Math.round(t.cost*(rec.mk||1)*100)/100; rec.ps = rec.mk||1; rec.prAuto = true; }
-    else { delete rec.pr; delete rec.ps; delete rec.prAuto; }
-  }
+  if(t.cost>0){ rec.pr = Math.round(t.cost*(rec.mk||1)*100)/100; rec.ps = rec.mk||1; rec.prAuto = true; }
+  else { delete rec.pr; delete rec.ps; delete rec.prAuto; }
+  delete rec.loc; rec.groc = false;
   return rec;
 }
 /* an ingredient changed (or was renamed): foods made of it, and foods made of those, follow */
@@ -105,7 +105,34 @@ function comboContains(f, target, seen){
 /* what a logged entry shows went into it, at the amount logged */
 function comboEntryIng(f, qty){
   const scale = (+qty||0)/((+f.mk>0) ? +f.mk : 1);
-  return (f.ing||[]).map(it=>({n:it.n, a:ingAmtTxt(it, scale)}));
+  return (f.ing||[]).map(it=>({n:it.n, a:ingAmtTxt(it, scale), k:Math.round((+(it.snap||{}).cal||0)*ingServ(it)*scale)}));
+}
+/* small tags under a food's name: what went into it ("Chicken breast 4 oz", "Rice 2 cups cooked") */
+function ingTagsHtml(list, cls){
+  if(!Array.isArray(list) || !list.length) return "";
+  return '<span class="ingtags'+(cls ? " "+cls : "")+'">'+list.map(x=>'<span class="ingtag">'+esc(x.n)+(x.a ? ' <em>'+esc(x.a)+'</em>' : '')+'</span>').join("")+'</span>';
+}
+/* the Log food sheet: the tags follow the amount you're about to log */
+function paintDIngs(f, serv){
+  const box = document.getElementById("dIngs"); if(!box) return;
+  const on = f && Array.isArray(f.ing) && f.ing.length;
+  box.innerHTML = on ? ingTagsHtml(comboEntryIng(f, serv)) : "";
+  box.style.display = on ? "" : "none";
+}
+/* tap a logged food made of foods: what went into it, at the amount you logged */
+function comboOpenEntry(e){
+  if(!e || !Array.isArray(e.ing) || !e.ing.length) return;
+  const f = (S.customFoods||[]).find(x=>x.n===e.n);
+  const rows = e.ing.map(x=>'<div class="ingsheet-row"><span><b>'+esc(x.n)+'</b><small>'+esc(x.a||"")+'</small></span><em>'+(x.k!=null ? Math.round(x.k)+' kcal' : '')+'</em></div>').join("");
+  document.querySelectorAll(".sheet.open").forEach(x=>x.classList.remove("open"));
+  document.getElementById("infoTitle").textContent = e.n;
+  document.getElementById("infoBody").innerHTML =
+    '<div class="ingsheet-lead">'+esc(entryAmount(e))+' · '+Math.round(+e.cal||0)+' kcal · P '+r1(+e.p||0)+' · C '+r1(+e.c||0)+' · F '+r1(+e.f||0)+'</div>'
+    + '<div class="cfsec" style="margin:14px 2px 6px">'+e.ing.length+' ingredient'+(e.ing.length===1 ? "" : "s")+'</div>'
+    + '<div class="ingsheet">'+rows+'</div>'
+    + '<div class="cing-totnote" style="padding-top:10px">These are the amounts in what you logged. '+(f ? 'Editing the food changes what you log next, not this entry.' : 'The food has since been deleted; this entry keeps its numbers.')+'</div>'
+    + (f ? '<button type="button" class="bigbtn" data-ingedit="'+esc(f.n)+'" style="margin-top:12px">Edit '+esc(f.n)+'</button>' : '');
+  document.getElementById("infoSheet").classList.add("open");
 }
 
 /* ---------- the form ---------- */
@@ -117,14 +144,15 @@ function comboMode(on){
   const cs = $c("csheet"); if(!cs) return;
   cs.classList.toggle("combo", !!on);
   $c("cComboSec").style.display = on ? "" : "none";
+  /* 2026.12.02-ab: called a Combo everywhere (a meal or part of one); the title follows when you're creating */
+  const h2 = document.querySelector("#csheet h2");
+  if(h2 && !cEditing && /^Create (Custom Food|Combo)$/.test(h2.textContent)) h2.textContent = on ? "Create Combo" : "Create Custom Food";
   const sv = $c("cServ");
   sv.placeholder = on ? "e.g. 1 sandwich, 1 bowl" : "e.g. 1/2 cup, 100 g";
   if(on){
     if(!sv.dataset.dirty || /^\s*100\s*g\s*$/i.test(sv.value)) sv.value = "1 serving";
-    if(!cGrocTouched){ cGroc = false; paintCGroc(); } /* the ingredients are the groceries */
     paintCombo();
   } else {
-    if(!cGrocTouched){ cGroc = true; paintCGroc(); }
     if(!sv.dataset.dirty && cKind==="food") sv.value = "100 "+cFoodUnit;
   }
 }
@@ -145,8 +173,7 @@ function comboLoad(f){
   comboSelectKind();
   cIng = f.ing.map(it=>({n:it.n, q:+it.q||0, u:it.u||"serv", snap:JSON.parse(JSON.stringify(it.snap||{}))}));
   $c("cMk").value = trimNum(+f.mk>0 ? +f.mk : 1);
-  if(f.prAuto){ $c("cPrice").value = ""; $c("cPServ").value = ""; const cm = $c("cMore"); if(cm) cm.open = !!(f.loc || f.groc===true); }
-  document.querySelector("#csheet h2").textContent = "Edit Food";
+  document.querySelector("#csheet h2").textContent = "Edit Combo";
   paintCombo();
 }
 function ingUnitOpts(it){
@@ -177,7 +204,7 @@ function ingRowHtml(it, i){
 function paintCombo(){
   const box = $c("cIngList"); if(!box) return;
   box.innerHTML = cIng.length ? cIng.map(ingRowHtml).join("")
-    : '<div class="cing-empty">Add the foods that go into it, like bacon, egg, cheese and a bagel. Pick foods you already have, a meal you logged, or make a new one.</div>';
+    : '<div class="cing-empty">Add the foods that make up this combo, like bacon, egg, cheese and a bagel. Pick foods you already have, a meal you logged, or make a new one.</div>';
   paintComboTot();
 }
 function comboMk(){ const v = parseFloat($c("cMk").value); return v>0 ? v : 1; }
@@ -258,8 +285,7 @@ function closeIngPick(){ $c("cIngPick").hidden = true; paintCombo(); }
 /* ---------- a new ingredient made from inside the form ---------- */
 function comboDraft(){
   return {editing:cEditing, name:$c("cName").value, serv:$c("cServ").value, servDirty:$c("cServ").dataset.dirty||"",
-    mk:$c("cMk").value, ing:JSON.parse(JSON.stringify(cIng)), photo:cPhotoData, loc:$c("cLoc").value,
-    price:$c("cPrice").value, pserv:$c("cPServ").value, groc:cGroc, grocT:cGrocTouched,
+    mk:$c("cMk").value, ing:JSON.parse(JSON.stringify(cIng)), photo:cPhotoData,
     title:document.querySelector("#csheet h2").textContent, btn:$c("cSave").textContent};
 }
 function comboRestore(d){
@@ -268,8 +294,6 @@ function comboRestore(d){
   cEditing = d.editing;
   $c("cName").value = d.name; $c("cServ").value = d.serv; $c("cServ").dataset.dirty = d.servDirty;
   $c("cMk").value = d.mk; cIng = d.ing; setCPhoto(d.photo || "");
-  $c("cLoc").value = d.loc; $c("cPrice").value = d.price; $c("cPServ").value = d.pserv;
-  cGroc = d.groc; cGrocTouched = d.grocT; paintCGroc();
   document.querySelector("#csheet h2").textContent = d.title; $c("cSave").textContent = d.btn;
   paintCombo();
 }
@@ -280,7 +304,7 @@ function comboAfterSave(rec){
   comboAddFood(rec);
   paintCombo();
   const b = document.querySelector("#csheet .body"); if(b) b.scrollTop = 0;
-  if(typeof showToast==="function") showToast("Added "+rec.n+" to "+(d.name.trim() || "your food"));
+  if(typeof showToast==="function") showToast("Added "+rec.n+" to "+(d.name.trim() || "your combo"));
   return true;
 }
 function comboCancelIngredient(){
@@ -293,7 +317,7 @@ function comboCancelIngredient(){
 /* ---------- save ---------- */
 function comboSave(){
   const n = $c("cName").value.trim();
-  if(!n){ alert("Give it a name, like Bacon egg and cheese bagel."); return; }
+  if(!n){ alert("Give the combo a name, like Bacon egg and cheese bagel."); return; }
   if(!cIng.length){ alert("Add at least one ingredient."); return; }
   const sTxt = $c("cServ").value.trim() || "1 serving";
   if(!parseServQty(sTxt)){ alert("Enter the serving with an amount, like 1 sandwich or 1 bowl."); return; }
@@ -306,11 +330,7 @@ function comboSave(){
   if(cEditing && n!==cEditing && S.customFoods.some(x=>x.n===n)){ alert("You already have a food called \""+n+"\"."); return; }
   const rec = {n, s:sTxt, img:cPhotoData, kind:"food", unit:null, nutrs:[], xw:false, createdAt:Date.now(),
     ing:cIng.map(it=>({n:it.n, q:Math.round((+it.q||0)*100)/100, u:it.u, snap:it.snap})), mk:Math.round(mk*100)/100};
-  const pr = parseFloat($c("cPrice").value)||0, ps = parseFloat($c("cPServ").value)||0;
-  if(pr>0){ rec.pr = pr; rec.ps = ps>0 ? ps : 1; }
-  comboApply(rec);
-  const loc = $c("cLoc").value.trim(); if(loc) rec.loc = loc;
-  rec.groc = !!cGroc;
+  comboApply(rec); /* numbers, weight and price all from the ingredients; never a location or grocery item */
   if(cEditing){
     const ix = S.customFoods.findIndex(x=>x.n===cEditing);
     if(ix>=0){ rec.createdAt = S.customFoods[ix].createdAt || rec.createdAt; S.customFoods[ix] = rec; }
@@ -329,6 +349,24 @@ function comboSave(){
 /* ---------- wiring ---------- */
 (function(){
   if(typeof document==="undefined" || !$c("cIngList")) return;
+  /* a logged food made of foods opens its ingredients; Edit goes to the food */
+  const meals = $c("meals");
+  if(meals){
+    const open = ev=>{
+      const row = ev.target.closest(".logrow.hasing"); if(!row || ev.target.closest(".logdel")) return;
+      if(ev.type==="keydown"){ if(ev.key!=="Enter" && ev.key!==" ") return; ev.preventDefault(); }
+      const d = (S.days||{})[viewDate()] || {}, e = (((d.meals||{})[row.dataset.m])||[]).find(x=>x.id===row.dataset.id);
+      if(e) comboOpenEntry(e);
+    };
+    meals.addEventListener("click", open);
+    meals.addEventListener("keydown", open);
+  }
+  const ib = $c("infoBody");
+  if(ib) ib.addEventListener("click", ev=>{
+    const b = ev.target.closest("[data-ingedit]"); if(!b) return;
+    $c("infoSheet").classList.remove("open");
+    editCustomFood(b.dataset.ingedit);
+  });
   $c("cIngAdd").onclick = openIngPick;
   $c("cIngPickX").onclick = closeIngPick;
   $c("cIngSearch").addEventListener("input", paintIngPick);

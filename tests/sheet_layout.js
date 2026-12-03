@@ -122,14 +122,18 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ok(/^\d+%$/.test(pctTxt) && Math.abs(zDash - parseInt(pctTxt, 10)) <= 0.5, "the zone arc fills to the % of goal eaten: " + pctTxt + " → dash " + zDash);
   ok($("zoneName").textContent === "DEFICIT" && /^#e8484d$/i.test($("zoneG0").getAttribute("stop-color")), "under maintenance: DEFICIT, red (the shared scale) toward orange");
   const mx = +$("spMark").getAttribute("x1"), my = +$("spMark").getAttribute("y1");
-  const ang = Math.atan2(my - 164, mx - 160) * 180 / Math.PI, want = 174.22 - 168.44 * ev(`S.goals.maintenance/(S.goals.maintenance+S.goals.surplus)`);
+  const ang = Math.atan2(my - 164, mx - 160) * 180 / Math.PI, want = ev("ZONE_ARC.a0") - (ev("ZONE_ARC.a0") - ev("ZONE_ARC.a1")) * ev(`S.goals.maintenance/(S.goals.maintenance+S.goals.surplus)`);
   ok(Math.abs(ang - want) < 0.5 && Math.abs(Math.hypot(mx - 160, my - 164) - 130) < 0.5, "the tick sits on the arc at maintenance: " + ang.toFixed(1) + "° (want " + want.toFixed(1) + "°)");
   ok(/^\d\/5$/.test($("tiredNumH").textContent) && $("tiredWheelH").getAttribute("role") === "button" && $("tiredWheelH").getAttribute("tabindex") === "0", "score arcs read like 2/5 and are focusable buttons");
 
   console.log("diary dial: two full circles (2026.12.02-r)");
   const P = (dAttr) => { const m = dAttr.match(/^M([\d.]+) ([\d.]+)A([\d.]+) [\d.]+ 0 0 (\d) ([\d.]+) ([\d.]+)$/); return m && { x0: +m[1], y0: +m[2], r: +m[3], sweep: +m[4], x1: +m[5], y1: +m[6] }; };
   const top = P($("ringMaint").getAttribute("d")), bot = P($("spFill").getAttribute("d")), sTop = P($("ringSurp").getAttribute("d")), fat = P($("tiredArcH").getAttribute("d")), adh = P($("adhArcH").getAttribute("d"));
-  ok(top.r === bot.r && top.sweep === 1 && bot.sweep === 0 && top.y0 < 164 && bot.y0 > 164 && Math.abs(top.x0 - bot.x0) < 0.01 && Math.abs(top.x1 - bot.x1) < 0.01, "outer circle: maintenance over the top, the zone under the bottom, same radius");
+  /* 2026.12.02-ab: the top arc sits midway between the two bottom circles, and both halves stop short of the middle line */
+  ok(Math.abs(top.r - (bot.r + fat.r) / 2) < 0.01 && top.sweep === 1 && bot.sweep === 0 && fat.sweep === 0, "maintenance over the top, midway between the zone and the score circles: r " + top.r);
+  const capT = 13, capZ = 7, capS = 4; /* round caps reach half the stroke past each end */
+  ok(164 - (top.y0 + capT) >= 7 && (bot.y0 - capZ) - 164 >= 7 && (fat.y0 - capS) - 164 >= 7 && Math.abs((bot.y0 - capZ) - (fat.y0 - capS)) < 0.5, "top and bottom stop short of the middle line with a clear gap, the two bottom circles level");
+  ok(Math.abs(top.y0 - top.y1) < 0.01 && Math.abs(bot.y0 - bot.y1) < 0.01 && Math.abs(fat.y0 - adh.y1) < 0.01, "both sides match");
   ok(sTop.sweep === 1 && sTop.r === top.r && Math.abs(sTop.x0 - top.x0) < 0.01 && Math.abs(sTop.x1 - top.x1) < 0.01, "the surplus lies over the maintenance line, the same size (2026.12.02-x)");
   ok(!$("dial").querySelector(".ring > svg") && $("dial").querySelector(".ring #ringCenter") && $("dial").querySelector(".ring #aiFace"), "the middle keeps the numbers and the helper face, with no old ring circles");
   const mFr = ev(`totals(todayStr()).cal / S.goals.maintenance`), mPct = Math.round(mFr * 100);

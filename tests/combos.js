@@ -1,4 +1,4 @@
-/* Made of foods (2026.12.02-aa) and past-day maintenance for water and gain-or-lose.
+/* Combos: foods made of your foods (2026.12.02-aa) and past-day maintenance for water and gain-or-lose.
    Boots the real app in jsdom and drives the food form the way a tap would. */
 const { JSDOM } = require("jsdom");
 const html = require("./_harness").appHtml();
@@ -38,7 +38,8 @@ async function main() {
   console.log("building a bacon, egg and cheese bagel from your foods");
   $("newCustomBtn").click();
   d.querySelector('#cKindChips [data-kind="combo"]').click();
-  ok($("csheet").classList.contains("combo") && $("cComboSec").style.display === "" && $("cFoodNutrSec").style.display === "none", "Made of foods shows ingredients and hides the label fields");
+  ok(d.querySelector('#cKindChips [data-kind="combo"]').textContent === "Combo" && d.querySelector("#csheet h2").textContent === "Create Combo", "the type is called Combo, and so is the form");
+  ok($("csheet").classList.contains("combo") && $("cComboSec").style.display === "" && $("cFoodNutrSec").style.display === "none", "Combo shows ingredients and hides the label fields");
   ok($("cServ").value === "1 serving", "the serving starts as 1 serving");
   $("cIngAdd").click();
   ok(!$("cIngPick").hidden, "+ Add ingredient opens the picker");
@@ -60,6 +61,7 @@ async function main() {
   ok(na && near(na.amt, 137 * 5 + 71 + 450, 0.01) && ca && ca.amt === 150 && fib && fib.amt === 2, "every nutrient adds up, not just calories (sodium " + (na && na.amt) + " mg)");
   ok(B.groc === false && B.mk === 1 && B.s === "1 sandwich", "kept off the grocery list (its ingredients are the groceries)");
   ok(near(ev("foodUnitCost(S.customFoods.find(f=>f.n==='BEC bagel'))"), 2.5, 0.01) && B.prAuto === true, "cost comes from the ingredients: 5 slices of a $6 / 12 pack = $2.50");
+  ok(!("loc" in B), "no location of its own");
   ok(!$("csheet").classList.contains("open"), "the form closes on save");
 
   console.log("logging it is one entry that remembers what went in");
@@ -67,16 +69,35 @@ async function main() {
   const E = JSON.parse(ev("JSON.stringify(day().meals.breakfast[0])"));
   ok(E.cal === want && E.n === "BEC bagel", "one entry, the whole sandwich's calories");
   ok(E.ing && E.ing.length === 4 && E.ing[0].n === "Bacon" && E.ing[0].a === "5 slices", "the entry keeps its ingredients: " + JSON.stringify(E.ing && E.ing[0]));
-  ok(/Bacon, Egg, Cheese, Bagel/.test(d.getElementById("meals").textContent), "the diary row lists what's in it");
+  const row = [...d.querySelectorAll("#meals .logrow")].find(r => /BEC bagel/.test(r.textContent));
+  const tags = row ? [...row.querySelectorAll(".ingtag")].map(t => t.textContent) : [];
+  ok(tags.join("|") === "Bacon|Egg|Cheese|Bagel" && row.classList.contains("hasing"), "the diary row shows its ingredients as small tags under the name: " + tags.join(", "));
+  row.click();
+  ok($("infoSheet").classList.contains("open") && $("infoTitle").textContent === "BEC bagel", "tapping the logged food opens what's in it");
+  const irows = [...d.querySelectorAll("#infoBody .ingsheet-row")].map(r => r.textContent);
+  ok(irows.length === 4 && /Bacon5 slices215 kcal/.test(irows[0]) && /Bagel1 bagel270 kcal/.test(irows[3]), "each ingredient with its amount and calories: " + irows[0]);
+  ok(!!d.querySelector('#infoBody [data-ingedit="BEC bagel"]'), "with a button to edit the food");
+  $("infoSheet").classList.remove("open");
+  ev(`openSheet("lunch"); openDetail(findFood("BEC bagel"))`);
+  const dt = () => [...d.querySelectorAll("#dIngs .ingtag")].map(t => t.textContent);
+  ok($("dIngs").style.display === "" && dt()[0] === "Bacon 5 slices" && dt().length === 4, "logging it shows the ingredients under the name: " + dt().join(", "));
+  $("dPlus").click();
+  ok(dt()[0] === "Bacon 10 slices", "and they follow the amount: 2 servings = " + dt()[0]);
+  ev(`openDetail(findFood("Egg"))`);
+  ok($("dIngs").style.display === "none", "a plain food shows no ingredient tags");
+  ev(`document.querySelectorAll(".sheet.open").forEach(s=>s.classList.remove("open"))`);
   ev(`(function(){ const e = snapEntry(findFood("BEC bagel"), 2); ok2 = e.ing[0].a; })()`);
   ok(ev("ok2") === "10 slices", "two sandwiches = 10 slices of bacon");
-  ok(/4 ingredients/.test(ev(`foodRowSub(findFood("BEC bagel"))`)), "the Foods page says how many ingredients");
+  ok(/combo of 4 foods/.test(ev(`foodRowSub(findFood("BEC bagel"))`)), "the Foods page says it's a combo of 4 foods");
 
   console.log("change an ingredient: the food follows, the log doesn't");
   ev(`editCustomFood("Bacon")`);
   $("cCal").value = "50";
   $("cSave").click();
   ok(ev(`findFood("BEC bagel").cal`) === 50 * 5 + 72 + 80 + 270, "BEC bagel picks up the new bacon: " + ev(`findFood("BEC bagel").cal`));
+  ok(near(ev(`foodUnitCost(findFood("BEC bagel"))`), 2.5, 0.01), "its price still follows the bacon's");
+  ev(`editCustomFood("Bacon")`); $("cPrice").value = "12"; $("cSave").click();
+  ok(near(ev(`foodUnitCost(findFood("BEC bagel"))`), 5, 0.01), "a dearer pack of bacon ($12) makes the sandwich $5.00 on its own");
   ok(ev("day().meals.breakfast[0].cal") === want, "yesterday's... the logged entry keeps what it was logged with");
   ev(`editCustomFood("Bacon")`);
   $("cName").value = "Thick bacon";
@@ -85,8 +106,8 @@ async function main() {
 
   console.log("editing the food opens its ingredients");
   ev(`editCustomFood("BEC bagel")`);
-  ok($("csheet").classList.contains("combo") && d.querySelectorAll("#cIngList .cing").length === 4 && $("cMk").value === "1", "opens as Made of foods with its four ingredients");
-  ok($("cPrice").value === "", "an automatic price isn't shown as a typed one");
+  ok($("csheet").classList.contains("combo") && d.querySelectorAll("#cIngList .cing").length === 4 && $("cMk").value === "1", "opens as a Combo with its four ingredients");
+  ok(w.getComputedStyle($("cMore")).display === "none", "no price, store or grocery section: those belong to the single foods");
   $("cIngAdd").click();
   ok(![...d.querySelectorAll("#cIngResults [data-ifood]")].some(b => b.dataset.ifood === "BEC bagel"), "a food can't be picked as its own ingredient");
   $("cIngPickX").click();
