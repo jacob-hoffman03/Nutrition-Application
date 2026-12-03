@@ -191,7 +191,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.02-x";
+const APP_VERSION = "2026.12.02-y";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -1440,7 +1440,7 @@ function ringPaint(eCal, mCal, tCal){
   dialFill($("ringMaint"), mFrac);
   const surp = $("ringSurp");
   dialFill(surp, sFrac);
-  surp.style.stroke = hasSur && eCal >= tCal ? CLR.good : CLR.mid; /* the surplus laid over maintenance: yellow while it fills, green at the goal (2026.12.02-x) */
+  surp.style.stroke = hasSur && eCal >= tCal ? CLR.good : CLR.mid; /* the surplus laid over maintenance: yellow while it fills, green at the goal (2026.12.02-y) */
   /* on a bulk the outer arc stops at maintenance and the rest shows as surplus; maintaining, maintenance is the whole goal */
   const mPct = mCal>0 ? Math.round((hasSur ? Math.min(mFrac,1) : mFrac)*100) : null;
   const mp = $("maintPctH"); if(mp) mp.textContent = mPct===null ? "–" : mPct+"%";
@@ -1561,9 +1561,11 @@ function paintOutlook(){
      your plan does is green, holding steady when you plan to move (or drifting when you plan to hold)
      is yellow, moving the wrong way is red */
   const planDir = o.plan>0 ? "gain" : o.plan<0 ? "lose" : "even";
+  /* 2026.12.02-y: the header is only the title; the state ("Losing −0.42 lb", "Nothing logged") shows when the tile opens */
   const set = (dir, head, val, html)=>{ box.dataset.dir = dir;
     box.dataset.tone = dir==="none" ? "" : dir===planDir ? "good" : (dir==="even" || planDir==="even") ? "mid" : "bad";
-    ic.innerHTML = WO_ICON[dir] || WO_ICON.none; hd.textContent = head; vl.textContent = val; body.innerHTML = html; };
+    ic.innerHTML = WO_ICON[dir] || WO_ICON.none; hd.textContent = "Gain or lose";
+    vl.textContent = head==="Gain or lose" ? val : head+" "+val; body.innerHTML = html; };
   if(o.need==="maint"){
     set("none", "Gain or lose", "Set up", '<div class="wo-sub">Set your maintenance calories on the Goals page and this shows what today’s food does to your weight.</div>');
     return;
@@ -2694,8 +2696,9 @@ function paintScoreWheel(){
   paintWheel("bloatArcH","bloatNumH", b.score===null ? null : b.score/100, statusColor(toneFrac(100 - (b.score||0), 50, 75)), b.score===null ? "–" : b.score+"%");
 }
 /* the outer circle's bottom half: the calorie zone, filled to what you've eaten of your goal,
-   with a tick at maintenance. Same arc as the path in index.html: r 139 around (160, 164), 176° → 4°. */
-const ZONE_ARC = {cx:160, cy:164, r:139, a0:176, a1:4};
+   with a tick at maintenance. Same arc as the path in index.html: r 139 around (160, 164), from 174.22° → 5.78°
+   (its ends sit 14 units under the middle line, so the top arc and this one keep a clear gap). */
+const ZONE_ARC = {cx:160, cy:164, r:139, a0:174.22, a1:5.78};
 function zoneArcPt(frac, r){
   const a = (ZONE_ARC.a0 - (ZONE_ARC.a0-ZONE_ARC.a1)*Math.max(0, Math.min(1, frac)))*Math.PI/180;
   return [ZONE_ARC.cx + r*Math.cos(a), ZONE_ARC.cy + r*Math.sin(a)];
@@ -2732,7 +2735,7 @@ function wireDialArc(id, fn){
   el.addEventListener("click", fn);
   el.addEventListener("keydown", e=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); fn(); } });
 }
-/* 2026.12.02-x: the score arcs show their value only; a tap shows the full name for a moment,
+/* 2026.12.02-y: the score arcs show their value only; a tap shows the full name for a moment,
    and a tap on that name opens Day scores at its tab */
 const DIAL_TIP_NAME = {adh:"Adherence", fatigue:"Fatigue", bloat:"Bloat"};
 let dialTipTimer = null;

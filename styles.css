@@ -2484,7 +2484,7 @@ body{letter-spacing:-.005em;}
 .darc .dtrack{stroke:rgba(255,255,255,.2);}
 .darc .dfill{stroke:#fff; transition:stroke-dasharray .5s ease, stroke .3s;}
 .darc .dfill.dnone{opacity:0;}
-.darc .dout{stroke-width:18;} /* the maintenance line is the key line on the dial (2026.12.02-x) */
+.darc .dout{stroke-width:22;} /* the maintenance line is the key line on the dial (2026.12.02-x) */
 .darc .dzout{stroke-width:14;} /* the zone line below */
 .darc .dover{stroke-linecap:round;} /* the surplus lies over the maintenance line, same size */
 .darc .dsur{stroke-width:10;} /* the surplus sits right against the maintenance line */
@@ -2617,3 +2617,7 @@ input[type=range]::-moz-range-thumb{border-color:var(--acc);}
 .mrow .mname.mname-snacks{color:#d9722e;}
 .mrow .mname.mname-supplements{color:#b8891f;}
 .mico svg, .micoi svg{color:#111114;}
+
+/* 2026.12.02-y: the tile's state text sits in the open body, not the header */
+.wo-state{font-size:15px; font-weight:700; color:var(--muted); padding-bottom:0; line-height:1.3;}
+.wo-state:empty{display:none;}

@@ -22,8 +22,11 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   await tick();
   const ev = x => w.eval(x), $ = id => d.getElementById(id);
   const box = () => $("wOutlook");
-  const top = () => $("woHead").textContent;   /* the card's header: the main read */
-  const val = () => $("woVal").textContent;
+  /* 2026.12.02-y: the header is only the title; the state ("Losing −0.43 lb") sits in the open body */
+  const state = () => $("woVal").textContent;
+  const top = () => (state().match(/^(Losing|Gaining|Gained|Lost|Holding steady|Held steady)\b/) || [""])[0];
+  const val = () => state().replace(/^(Losing|Gaining|Gained|Lost|Holding steady|Held steady) /, "");
+  ok($("woHead").textContent === "Gain or lose", "the header is just the title");
 
   console.log("no maintenance yet");
   ev(`S.goals.maintenance = 0; renderDiary();`);

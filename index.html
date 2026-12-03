@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2026.12.02-x">
+<link rel="stylesheet" href="styles.css?v=2026.12.02-y">
 </head>
 <body>
 <div id="app">
@@ -88,9 +88,9 @@
           </defs>
           <!-- top half: maintenance (outer) and surplus (inner), filling left to right over the top -->
           <g class="darc dtop" id="calArcs" role="button" tabindex="0" aria-label="Your calorie goal">
-            <path class="dtrack dout" d="M21.34 154.30A139 139 0 0 1 298.66 154.30"/>
-            <path class="dfill dout dnone" id="ringMaint" d="M21.34 154.30A139 139 0 0 1 298.66 154.30" pathLength="100" stroke-dasharray="0 100"/>
-            <path class="dfill dout dnone dover" id="ringSurp" d="M21.34 154.30A139 139 0 0 1 298.66 154.30" pathLength="100" stroke-dasharray="0 100"/>
+            <path class="dtrack dout" d="M21.71 150.00A139 139 0 0 1 298.29 150.00"/>
+            <path class="dfill dout dnone" id="ringMaint" d="M21.71 150.00A139 139 0 0 1 298.29 150.00" pathLength="100" stroke-dasharray="0 100"/>
+            <path class="dfill dout dnone dover" id="ringSurp" d="M21.71 150.00A139 139 0 0 1 298.29 150.00" pathLength="100" stroke-dasharray="0 100"/>
             <text class="dlbl" text-anchor="middle"><textPath href="#ringMaintL" xlink:href="#ringMaintL" startOffset="50%"><tspan class="dk">MAINTENANCE </tspan><tspan class="dv" id="maintPctH">0%</tspan><tspan class="dk">  ·  SURPLUS </tspan><tspan class="dv" id="surpPctH">0%</tspan></textPath></text>
             <path class="dhit" d="M16.35 153.96A144 144 0 0 1 303.65 153.96"/>
             <path class="dhit" d="M33.31 155.14A127 127 0 0 1 286.69 155.14"/>
@@ -116,8 +116,8 @@
           </g>
           <!-- bottom half, outer circle: the calorie zone -->
           <g class="darc dzone" id="statusPill" role="button" tabindex="0" aria-label="Intake details">
-            <path class="dtrack dzout" d="M21.34 173.70A139 139 0 0 0 298.66 173.70"/>
-            <path class="dfill dzout" id="spFill" d="M21.34 173.70A139 139 0 0 0 298.66 173.70" pathLength="100" stroke-dasharray="0 100" stroke="url(#zoneGrad)"/>
+            <path class="dtrack dzout" d="M21.71 178.00A139 139 0 0 0 298.29 178.00"/>
+            <path class="dfill dzout" id="spFill" d="M21.71 178.00A139 139 0 0 0 298.29 178.00" pathLength="100" stroke-dasharray="0 100" stroke="url(#zoneGrad)"/>
             <line class="dmark" id="spMark" x1="160" y1="294" x2="160" y2="312"/>
             <text class="dlbl" text-anchor="middle"><textPath href="#statusPillL" xlink:href="#statusPillL" startOffset="50%"><tspan class="dv" id="progPct">0%</tspan><tspan class="dk"> OF GOAL · </tspan><tspan class="dk dz" id="zoneName">DEFICIT</tspan></textPath></text>
             <path class="dhit" d="M12.36 174.32A148 148 0 0 0 307.64 174.32"/>
@@ -132,12 +132,12 @@
     <div class="dpair" id="diaryPair">
     <!-- gain or lose, live from what you've eaten (2026.12.02-c); a drop-down like Energy today (2026.12.02-d) -->
     <div class="card dcard wout nosign" id="wOutlook">
-      <div class="whead dhead" data-d="outlook" role="button" tabindex="0" aria-label="Weight outlook details"><span class="dh-l" style="display:flex;align-items:center;gap:8px"><span class="sicon sm" id="woIcon"></span><b id="woHead">Gain or lose</b></span><span class="dh-r" style="display:flex;align-items:center;gap:8px"><span class="wlbl" id="woVal" aria-live="polite"></span><span class="chev2 dchev">›</span></span></div>
-      <div class="ddetail"><div class="pad" id="woBody"></div></div>
+      <div class="whead dhead" data-d="outlook" role="button" tabindex="0" aria-label="Weight outlook details"><span class="dh-l" style="display:flex;align-items:center;gap:8px"><span class="sicon sm" id="woIcon"></span><b id="woHead">Gain or lose</b></span><span class="dh-r" style="display:flex;align-items:center;gap:8px"><span class="chev2 dchev">›</span></span></div>
+      <div class="ddetail"><div class="pad wo-state" id="woVal" aria-live="polite"></div><div class="pad" id="woBody"></div></div>
     </div>
     <div class="card dcard" id="energyCard">
-      <div class="whead dhead" data-d="energy" role="button" tabindex="0" aria-label="Energy details"><span class="dh-l" style="display:flex;align-items:center;gap:8px"><span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2.5 5.5 13.5h4.8L10 21.5l7.5-11h-4.8L13 2.5z"/></svg></span><b>Energy today</b><button class="ginfo" id="energyInfo" aria-label="About energy check-ins">i</button></span><span class="dh-r" style="display:flex;align-items:center;gap:8px"><span class="wlbl" id="energyLabel"></span><span class="chev2 dchev">›</span></span></div>
-      <div class="ddetail"><div class="pad">
+      <div class="whead dhead" data-d="energy" role="button" tabindex="0" aria-label="Energy details"><span class="dh-l" style="display:flex;align-items:center;gap:8px"><span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2.5 5.5 13.5h4.8L10 21.5l7.5-11h-4.8L13 2.5z"/></svg></span><b>Energy today</b><button class="ginfo" id="energyInfo" aria-label="About energy check-ins">i</button></span><span class="dh-r" style="display:flex;align-items:center;gap:8px"><span class="chev2 dchev">›</span></span></div>
+      <div class="ddetail"><div class="pad wo-state" id="energyLabel"></div><div class="pad">
       <div class="energydots" id="energyDots"></div>
       </div></div>
     </div>
@@ -1193,16 +1193,16 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.02-x"></script>
-<script src="js/app.js?v=2026.12.02-x"></script>
-<script src="js/gestures.js?v=2026.12.02-x"></script>
-<script src="js/autopilot.js?v=2026.12.02-x"></script>
-<script src="js/health.js?v=2026.12.02-x"></script>
-<script src="js/meals.js?v=2026.12.02-x"></script>
-<script src="js/supps.js?v=2026.12.02-x"></script>
-<script src="js/workouts.js?v=2026.12.02-x"></script>
-<script src="js/assistant.js?v=2026.12.02-x"></script>
-<script src="js/talk.js?v=2026.12.02-x"></script>
-<script src="js/boot.js?v=2026.12.02-x"></script>
+<script src="js/core.js?v=2026.12.02-y"></script>
+<script src="js/app.js?v=2026.12.02-y"></script>
+<script src="js/gestures.js?v=2026.12.02-y"></script>
+<script src="js/autopilot.js?v=2026.12.02-y"></script>
+<script src="js/health.js?v=2026.12.02-y"></script>
+<script src="js/meals.js?v=2026.12.02-y"></script>
+<script src="js/supps.js?v=2026.12.02-y"></script>
+<script src="js/workouts.js?v=2026.12.02-y"></script>
+<script src="js/assistant.js?v=2026.12.02-y"></script>
+<script src="js/talk.js?v=2026.12.02-y"></script>
+<script src="js/boot.js?v=2026.12.02-y"></script>
 </body>
 </html>
