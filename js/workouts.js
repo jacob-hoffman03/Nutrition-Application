@@ -118,7 +118,7 @@ const woNowMin = () => { const n = new Date(); return n.getHours()*60+n.getMinut
 const woTone = v => v>=75 ? "hi" : v>=50 ? "mid" : "lo";
 function woLib(){ if(!Array.isArray(S.exercises)) S.exercises = []; return S.exercises; }
 function woFind(n){ const k = woKey(n); return woLib().find(x=>woKey(x.n)===k) || WO_CAT.find(x=>woKey(x.n)===k) || null; }
-function woImg(n){ const k = woKey(n), x = woLib().find(y=>woKey(y.n)===k); return (x && x.img) || ""; }
+function woImg(n){ const k = woKey(n), x = woLib().find(y=>woKey(y.n)===k); return (x && safeImg(x.img)) || ""; }
 function woDayList(ds){ const d = S.days && S.days[ds]; return d && Array.isArray(d.workouts) ? d.workouts : []; }
 function woSetsDone(e){ return (e.sets||[]).filter(s=>+s.r>0); }
 /* reps left in the tank → how much a set counts: 0–2 left full, 3–4 left 0.85, 5+ left half (Robinson et al. 2024) */
@@ -827,7 +827,7 @@ function woInfoHTML(ds){
   }
   if(hlK+manK>0) sqs.push(woSq("Burned", Math.round(hlK+manK).toLocaleString()+"<small> kcal</small>", null,
     hlK>0 && manK>0 ? "Apple Health "+Math.round(hlK)+" + estimate "+Math.round(manK) : hlK>0 ? "Apple Health "+Math.round(hlK)+" kcal" : "estimate from time × your weight", "", false));
-  else if(woDayList(ds).length && !(kg>0)) sqs.push(woSq("Burned", "–", null, "Add your weight in Your stats to estimate it."));
+  else if(woDayList(ds).length && !(kg>0)) sqs.push(woSq("Burned", "–", null, "Add your weight on Profile › About you to estimate it."));
   h += `<div class="wosqs">${sqs.join("")}</div>`;
   h += `<div class="wostep"><button type="button" data-wot="-1" aria-label="Fewer workouts a week">−</button><span><b>${wk.target}</b> workouts a week${+(S.goals||{}).woPerWk>0 ? "" : " (from your activity level)"}</span><button type="button" data-wot="1" aria-label="More workouts a week">+</button></div>`;
   const wd = []; for(let i=0;i<7;i++){ const k = addDays(wk.ws, i); wd.push(`<span class="${wk.days.indexOf(k)>=0 ? "on" : k>ds ? "fut" : ""}">${new Date(k+"T12:00:00").toLocaleDateString(undefined,{weekday:"narrow"})}</span>`); }
@@ -1045,7 +1045,7 @@ function woPaintDetail(){
   const chips = (arr, sel, attr) => arr.map(a=>`<button type="button" class="chip${sel(a[0]) ? " sel" : ""}" data-${attr}="${a[0]}">${a[1]}</button>`).join("");
   const musChip = m => { const st = dr.p.indexOf(m)>=0 ? "sel" : dr.s.indexOf(m)>=0 ? "half" : ""; return `<button type="button" class="chip ${st}" data-wm="${m}">${WO_MUS_LABEL[m]}${st==="half" ? " ½" : ""}</button>`; };
   const sub = (dr.k==="c" ? "Cardio" : dr.p.map(m=>WO_MUS_LABEL[m]).join(", ") || "Strength")+(WO_EQ_LABEL[dr.eq] && dr.eq!=="other" ? " · "+WO_EQ_LABEL[dr.eq] : "");
-  let h = `<div class="dtop"><button class="dthumb wodthumb" id="woThumb" type="button" aria-label="Add a photo of this exercise" style="position:relative">${dr.img ? `<img src="${dr.img}" alt="">` : (dr.k==="c" ? WK_CARDIO_ICON : WK_ICON)}<span class="dcam">${typeof CAM_SVG!=="undefined" ? CAM_SVG : "📷"}</span></button><input type="file" id="woPhoto" accept="image/*" hidden>
+  let h = `<div class="dtop"><button class="dthumb wodthumb" id="woThumb" type="button" aria-label="Add a photo of this exercise" style="position:relative">${safeImg(dr.img) ? `<img src="${safeImg(dr.img)}" alt="">` : (dr.k==="c" ? WK_CARDIO_ICON : WK_ICON)}<span class="dcam">${typeof CAM_SVG!=="undefined" ? CAM_SVG : "📷"}</span></button><input type="file" id="woPhoto" accept="image/*" hidden>
     <div class="wonmw"><input class="woname" id="woName" value="${esc(dr.n)}" placeholder="Exercise name" autocomplete="off" aria-label="Exercise name"><span id="woSub">${esc(sub)}</span></div></div>`;
   /* 2026.12.02-l: what you did last time sits above the inputs, where it helps */
   if(dr.last && !dr.id) h += `<div class="wonote woprev"><b>Last time</b> · ${new Date(dr.last.ds+"T12:00:00").toLocaleDateString(undefined,{month:"short", day:"numeric"})} · ${esc(woSummary(dr.last.e))}</div>`;

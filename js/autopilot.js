@@ -23,6 +23,9 @@ function autoCheckStall(){
   /* bulk-only for now: flat trend + strong adherence = the goal is the ceiling */
   var a = autoState(), g = S.goals;
   if(!(g.surplus > 0)) return;
+  /* 2026.12.03: when your data already adjusts the goal, a stall moves maintenance by itself;
+     a proposal on top would count the same gap twice */
+  if(g.calib !== false && g.calibInfo && g.calibInfo.state === "ok") return;
   var st = trendState();
   if(st.conf !== "solid" || st.rateWk == null) return;
   var comp = completeDayCals();
@@ -122,6 +125,16 @@ function paintAutoZone(){
   var maintVal = function(t){ var m = /→\s*([\d,]+)\s*kcal/.exec(t); return m ? parseInt(m[1].replace(/,/g, ""), 10) : null; };
   var fmtD = function(ds){ var p = String(ds || "").split("-"); if(p.length !== 3) return ds || ""; var mo = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]; return (mo[parseInt(p[1], 10) - 1] || "") + " " + parseInt(p[2], 10); };
   var pill = ' <span style="display:inline-block;font-size:10px;font-weight:800;letter-spacing:.6px;color:var(--acc);background:var(--acc-soft);border-radius:3px;padding:2px 8px;margin-left:2px;vertical-align:3px">CURRENT</span>';
+  /* 2026.12.03: the feed is written once a day, but your goal also moves when you weigh in or edit
+     your stats. When the newest entry isn't the maintenance your goal uses now, the hero is the live
+     number and every feed entry is history (it used to call a stale number CURRENT all day). */
+  var liveM = S.goals && S.goals.maintenance > 0 ? Math.round(S.goals.maintenance) : 0;
+  if(liveM > 0 && (curIx < 0 || maintVal(feed[curIx].t) !== liveM)){
+    html += '<div style="display:flex;align-items:baseline;gap:7px;padding:8px 0 10px;border-top:1px solid var(--line)"><b style="font-size:23px;letter-spacing:-.02em;color:var(--acc)">' + liveM.toLocaleString() + '</b>' +
+      '<span style="font-size:12px;color:var(--muted)">kcal maintenance</span>' + pill +
+      '<span style="margin-left:auto;color:var(--muted);font-size:12px">now</span></div>';
+    curIx = -1;
+  }
   if(feed.length){
     html += feed.map(function(f, ix){
       var v = maintVal(f.t);
@@ -177,14 +190,19 @@ function autoPilot(){
   if(a.lastRun !== today){
     a.lastRun = today;
     /* 1. FORMULA LAW (2026.10.21-b): once a day the goal re-derives from the
-       CURRENT profile (formula, through the single derivation). It moves only
-       if a profile input moved — the food log is never an input. A changed
+       CURRENT profile (formula, through the single derivation). It moves when
+       a profile input moved, or (2026.12.03, Adjust from my data on) when the
+       last 3 weeks of your own log and weigh-ins say so and add up. A changed
        number lands in the feed with its reason. */
     var prevMaint = g.maintenance || 0;
     commitGoals("formula");
     if(g.maintenance > 0 && prevMaint > 0 && g.maintenance !== prevMaint){
       changed = true;
-      autoLog("Maintenance \u2192 " + g.maintenance.toLocaleString() + " kcal — recalculated from your current weight (formula), not your food log.");
+      /* 2026.12.03: says what moved it: your stats, or your stats plus your last 3 weeks */
+      var ci = g.calibInfo || {}, fm = g.formula ? g.formula.maintenance : g.maintenance;
+      autoLog("Maintenance \u2192 " + g.maintenance.toLocaleString() + " kcal — " + (g.derived && g.derived.src === "formula+data"
+        ? "your stats (" + fm.toLocaleString() + ") " + (ci.adj >= 0 ? "+ " : "\u2212 ") + Math.abs(ci.adj).toLocaleString() + " from your last 3 weeks of logs and weigh-ins."
+        : "recalculated from your current stats."));
     }
     /* 2. stall / too-fast proposals — the one approve step */
     autoCheckStall();

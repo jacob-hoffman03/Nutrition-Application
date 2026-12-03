@@ -445,7 +445,10 @@ function aiGoalInfo(){
   if(!(tot>0)) return {t:"There's no calorie goal yet. More data needed: your "+esc(profileMissingText())+". Want to set it up?", opts:["Set up my goal"], mood:"sad"};
   const fg = g.formula || formulaGoal();
   let t = "Your goal is <b>"+aiN(tot)+" kcal</b> a day: maintenance "+aiN(g.maintenance);
-  if(fg && !(g.derived && g.derived.src==="auto-tune")) t += " ("+esc(String(fg.eq).split(":")[0])+" BMR "+aiN(fg.bmr)+" × "+esc(fg.tierLabel)+" "+fg.pal+")";
+  if(fg && !(g.derived && g.derived.src==="auto-tune")){
+    const adj = g.derived && g.derived.src==="formula+data" ? Math.round(g.maintenance - fg.maintenance) : 0; /* 2026.12.03 */
+    t += " ("+esc(String(fg.eq).split(":")[0])+" BMR "+aiN(fg.bmr)+" × "+esc(fg.tierLabel)+" "+fg.pal+(adj ? ", "+(adj>0 ? "+" : "−")+aiN(Math.abs(adj))+" from your last 3 weeks of logs and weigh-ins" : "")+")";
+  }
   if(g.surplus>0) t += " + "+aiN(g.surplus)+" surplus"+(g.surplusMode==="rate" && g.gainRate>0 ? " for +"+g.gainRate+" lb a week" : "");
   else t += ", no surplus (maintaining)";
   t += ". Macros: protein <b>"+aiN(g.protein)+" g</b>, carbs "+aiN(g.carbs)+" g, fat "+aiN(g.fat)+" g.";
@@ -1459,7 +1462,7 @@ function aiLogCardHTML(c){
       return '<div class="ai-item'+(multi ? ' ai-item-sm' : '')+'">'+(!multi ? '<span class="ai-th">'+aiThumb(it.f)+'</span>' : img ? '<span class="ai-th ai-th-sm"><img src="'+img+'" alt=""></span>' : '')+
       '<span class="ai-in"><b>'+locPrefixHTML(it.f.loc)+esc(it.f.n)+'</b><span>'+(multi ? esc(fmtAmount(it.f, it.serv))+" · "+aiN(it.f.cal*it.serv)+" kcal" : aiItemSub(it))+'</span></span>'+
       '<span class="ai-step"><button data-act="dec" data-i="'+i+'" aria-label="Less">−</button><button data-act="inc" data-i="'+i+'" aria-label="More">+</button></span></div>'; }).join("")+
-    (c.photo ? '<div class="ai-ph"><img src="'+c.photo+'" alt=""><span>Your photo goes with it</span></div>' : "")+
+    (safeImg(c.photo) ? '<div class="ai-ph"><img src="'+safeImg(c.photo)+'" alt=""><span>Your photo goes with it</span></div>' : "")+
     '<div class="ai-meals">'+MEALS.map(m=>'<button data-act="meal" data-m="'+m+'"'+(m===c.meal ? ' class="sel"' : '')+'>'+MEAL_LABEL[m]+'</button>').join("")+'</div>'+
     (c.note ? '<div class="ai-note">'+esc(c.note)+'</div>' : '')+
     '<button class="ai-go" data-act="add">Add to '+MEAL_LABEL[c.meal]+(c.ds!==todayStr() ? ' · '+esc(aiDayLbl(c.ds)) : '')+' · '+aiN(kc)+' kcal</button>';
@@ -1669,7 +1672,7 @@ const AI_CAM = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strok
     if(!file) return;
     downscalePhoto(file, 480, url=>{
       aiPhoto = url;
-      aiUserBubble('<img src="'+url+'" alt="Food photo">', "ai-photo");
+      aiUserBubble('<img src="'+safeImg(url)+'" alt="Food photo">', "ai-photo");
       AIM.msgs.push({r:"u", t:"[photo]", at:Date.now()}); aiSaveMem();
       const pd = aiPend && (aiPend.type==="food" || aiPend.type==="photo") ? aiPend : null;
       aiPend = {type:"photo", meal:pd ? pd.meal : null, ds:pd ? pd.ds : viewDate()};

@@ -107,7 +107,9 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ok(Math.round(ev(`bigMealKcal()`)) === 910, "…and 910+ at 2,600");
 
   log("breakfast", "Coffee");
-  ev(`S.days[todayStr()].meals.breakfast[0].t = Date.now() - 3600e3; save();`);
+  /* 2026.12.03: plenty of water, so the after-2-pm "water under half" rule can't add to the score
+     when the suite runs in the afternoon (this check failed after 2 pm) */
+  ev(`S.days[todayStr()].meals.breakfast[0].t = Date.now() - 3600e3; S.days[todayStr()].waterOz = 400; save();`);
   const tc = ev(`tiredLevel(todayStr())`);
   ok(/Coffee at .* is still working/.test(tc.why.join(" ")) && tc.score === 25, "coffee an hour ago is still lifting you (−5): " + tc.score);
   reset();

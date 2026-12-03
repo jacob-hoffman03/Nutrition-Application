@@ -32,7 +32,7 @@ document.getElementById("zoneX").onclick = ()=>document.getElementById("zoneShee
 function closeInfoSheet(){ document.getElementById("infoSheet").classList.remove("open"); }
 document.getElementById("infoScrim").onclick = closeInfoSheet;
 document.getElementById("infoX").onclick = closeInfoSheet;
-function foodThumb(f){ const im = f.img || foodPhoto(f.n); return im ? '<img src="'+im+'" alt="">' : (f.kind==="supp"?SUPP_ICON:FOOD_ICON); }
+function foodThumb(f){ const im = safeImg(f.img) || foodPhoto(f.n); return im ? '<img src="'+im+'" alt="">' : (f.kind==="supp"?SUPP_ICON:FOOD_ICON); }
 function sheetRowHtml(f, subExtra){
   const thumb = foodThumb(f);
   const diy = ""; /* 2026.12.01-c: every food is one you added now, so the DIY badge said nothing */
@@ -803,7 +803,7 @@ document.getElementById("foodSearch").addEventListener("input", renderFoods);
 const csheet = document.getElementById("csheet");
 let cPhotoData = "";
 function setCPhoto(data){
-  cPhotoData = data || "";
+  cPhotoData = safeImg(data);
   const prev = document.getElementById("cPhotoPreview");
   prev.style.display = cPhotoData ? "" : "none";
   if(cPhotoData) prev.src = cPhotoData; else prev.removeAttribute("src");
@@ -1382,8 +1382,50 @@ function targetRateBand(){
 }
 /* ============ WEIGHT GOAL + ANALYSIS (Progress) ============ */
 function sortedWeights(){ return (S.weights||[]).slice().sort((a,b)=>a.d<b.d?-1:1); }
+/* ============ ONE WEIGHT (2026.12.03) ============
+   The weigh-ins every goal, trend and check reads. A reading more than 5% of your weight (at least
+   3 kg / 6.6 lb) away from the readings on both sides of it, the same way, is a one-off: a typo,
+   weighing in clothes or shoes, the scale on carpet. A body doesn't move that much in a day (daily
+   swings are about 1–2%). It stays in your log and on the chart, but your goal weight, current
+   weight, rate and checks skip it. The newest reading has no later one yet, so a jump that big
+   waits for the next weigh-in to confirm it, or for you to say it's right (ok:1). Each day between
+   two readings widens the limit by 0.3 lb, so a month away from the scale isn't read as a spike. */
+function wJumpLim(w, gapDays){ return Math.max(6.6, 0.05*w) + 0.3*Math.max(0, (gapDays||1)-1); }
+let goodWMemo = {key:null, val:null};
+function goodWeights(){
+  const src = S.weights || [];
+  let key = src.length + ":";
+  for(let i=0;i<src.length;i++){ const p = src[i]; key += p.d + "=" + p.w + (p.ok ? "!" : "") + ","; }
+  if(goodWMemo.key===key) return goodWMemo.val;
+  const ws = src.slice().sort((a,b)=>a.d<b.d?-1:1);
+  const T = d => new Date(d+"T12:00:00").getTime()/864e5;
+  const gap = (a, b) => Math.max(1, Math.round(Math.abs(T(b.d)-T(a.d))));
+  const flagged = [];
+  const good = ws.filter((p, i)=>{
+    if(p.ok) return true;
+    const a = ws[i-1], b = ws[i+1];
+    const offA = a ? p.w - a.w : 0, offB = b ? p.w - b.w : 0;
+    const farA = !!a && Math.abs(offA) > wJumpLim(p.w, gap(a, p));
+    const farB = !!b && Math.abs(offB) > wJumpLim(p.w, gap(p, b));
+    let bad = false;
+    if(a && b) bad = farA && farB && Math.sign(offA)===Math.sign(offB); /* a spike, not a step */
+    else if(a) bad = farA; /* the newest reading waits for the next one */
+    else if(b){ const c = ws[i+2]; bad = farB && !!c && Math.abs(b.w-c.w) <= wJumpLim(b.w, gap(b, c)); } /* the first, when the next two agree */
+    if(bad) flagged.push({d:p.d, w:p.w, off: a ? offA : offB, ref: a || b, newest: !!a && !b});
+    return !bad;
+  });
+  goodWMemo = {key, val:{all:ws, good, flagged, latest: ws.length ? ws[ws.length-1] : null,
+    held: flagged.length && flagged[flagged.length-1].newest ? flagged[flagged.length-1] : null}};
+  return goodWMemo.val;
+}
+/* the newest weigh-in is right after all: it counts from now on */
+function confirmWeighIn(d){
+  const p = (S.weights||[]).find(x=>x.d===d); if(!p) return;
+  p.ok = 1;
+  syncWeightFromLog(p.w, p.d);
+}
 function curBodyWeight(){
-  const ws = sortedWeights();
+  const ws = goodWeights().good; /* 2026.12.03: a one-off reading isn't your weight */
   if(ws.length) return ws[ws.length-1].w;
   const p = S.goals.profile||{};
   return p.weightLb>0 ? p.weightLb : 0;
@@ -1394,7 +1436,7 @@ function curBodyWeight(){
    latest one (the same window as the Progress trend). One weigh-in in that
    window = that weigh-in; no weigh-ins = the weight typed in your profile. */
 function goalWeight(){
-  const ws = sortedWeights();
+  const ws = goodWeights().good; /* 2026.12.03: one-off readings stay out */
   if(ws.length){
     const T = p => new Date(p.d+"T12:00:00").getTime(), last = ws[ws.length-1];
     const win = ws.filter(p => T(p) > T(last) - 7*864e5);
@@ -1409,7 +1451,7 @@ function goalWeight(){
    Happy Scale/Libra/MacroFactor convention) — raw daily noise (±1-2%) misleads. Falls back
    to raw when too sparse for a trend. Display stats (hi/lo/change) stay on raw. */
 function weightTrend(){
-  const ws = sortedWeights();
+  const ws = goodWeights().good;
   if(ws.length < 2) return null;
   const T = p => new Date(p.d+"T12:00:00").getTime();
   const ma = trendMA(ws).filter(m=>m.n>=2);
@@ -1508,7 +1550,7 @@ function trendState(){
    the early-half and recent-half trend rates: when the pace itself is wobbly,
    the range widens honestly instead of pretending precision. */
 function rateConfidence(){
-  const ws = sortedWeights();
+  const ws = goodWeights().good;
   if(ws.length < 4) return null;
   const ma = trendMA(ws).filter(m=>m.n>=2);
   if(ma.length < 4) return null;
@@ -1532,7 +1574,7 @@ function weightPlan(){
   return {rateWk:r, label: !(g.maintenance>0) ? "No plan yet" : r<=0 ? "Maintain" : r<=0.55 ? "Lean bulk" : "Bulk"};
 }
 function wgCore(){
-  const g = S.goals.weight>0 ? S.goals.weight : 0, ws = sortedWeights(), cur = curBodyWeight();
+  const g = S.goals.weight>0 ? S.goals.weight : 0, ws = goodWeights().good, cur = curBodyWeight();
   if(!(g>0) || !(cur>0)) return {set:g>0, g, cur, reached:false, need:0};
   const start = S.goals.weightStart>0 ? S.goals.weightStart : (ws.length ? ws[0].w : cur);
   const startD = S.goals.weightStartD || (!(S.goals.weightStart>0) && ws.length ? ws[0].d : "");
@@ -1706,7 +1748,7 @@ function insightSodiumVsBloat(){
 function suggestedMilestone(){
   const cur = curBodyWeight(); if(!(cur>0)) return null;
   const g = S.goals.weight;
-  const ws = sortedWeights();
+  const ws = goodWeights().good;
   const startW = ws.length ? ws[0].w : ((S.goals.profile||{}).weightLb>0 ? S.goals.profile.weightLb : cur);
   let dir = 0, passed = false;
   if(g>0){
@@ -1846,12 +1888,12 @@ function paintWtAnalysis(){
     bv.textContent = "—"; pill.style.display = "none"; mark.style.display = "none"; verdict.textContent = ""; comp.innerHTML = "";
     document.getElementById("bmiLbls").innerHTML = ""; document.getElementById("bmiBar").style.background = "";
     note.innerHTML = (bs.needH && bs.needW)
-      ? `Log your weight below and add your height in <button class="linkbtn bmi-go-prof">Goals › Profile</button> for BMI, a healthy range, and rate stats.`
+      ? `Log your weight below and add your height in <button class="linkbtn bmi-go-prof">Profile › About you</button> for BMI, a healthy range, and rate stats.`
       : bs.needH
-      ? `Add your height in <button class="linkbtn bmi-go-prof">Goals › Profile</button> for BMI and your healthy weight range.`
+      ? `Add your height in <button class="linkbtn bmi-go-prof">Profile › About you</button> for BMI and your healthy weight range.`
       : `Log your weight below for BMI and rate stats.`;
     const go = note.querySelector(".bmi-go-prof");
-    if(go) go.onclick = ()=>{ commitGoalsInputs(); save(); renderGoals(); showView("goals"); };
+    if(go) go.onclick = ()=>{ commitGoalsInputs(); save(); showView("body"); };
     stats.innerHTML = ""; ctx.textContent = ""; ctx.style.display = "none"; BMI_CTX = "";
     return;
   }
@@ -1863,7 +1905,7 @@ function paintWtAnalysis(){
   /* the verdict: the category in plain words, against the scale that applies to you */
   const sexWord = bs.sex==="m" ? "boy" : "girl";
   if(bs.mode==="teen"){
-    verdict.textContent = bs.needSex ? "Add your sex in Goals › Your stats: under 20, BMI is judged against others your age and sex."
+    verdict.textContent = bs.needSex ? "Add your sex on Profile › About you: under 20, BMI is judged against others your age and sex."
       : bs.label+" for a "+Math.floor(bs.months/12)+"-year-old "+sexWord+" · "+ordinal(bs.pct)+" percentile (CDC)";
   } else {
     const range = bs.cat==="under" ? "under 18.5" : bs.cat==="healthy" ? (bs.lower ? "18.5–22.9" : "18.5–24.9") : bs.cat==="over" ? (bs.lower ? "23–27.4" : "25–29.9")
@@ -1897,9 +1939,9 @@ function paintWtAnalysis(){
   }
   comp.innerHTML = rows.length
     ? rows.map(r=>'<div class="bcrow"><span class="bcl">'+esc(r[0])+'</span><b>'+esc(r[1])+'</b><span class="bcs">'+esc(r[2])+'</span></div>').join("")
-    : (bs.mode!=="teen" ? '<div class="bcnone">Add your waist in <button class="linkbtn bmi-go-prof">Goals › Your stats</button> to see waist-to-height and an estimated body fat. BMI can’t tell muscle from fat; your waist can.</div>' : "");
+    : (bs.mode!=="teen" ? '<div class="bcnone">Add your waist in <button class="linkbtn bmi-go-prof">Profile › About you</button> to see waist-to-height and an estimated body fat. BMI can’t tell muscle from fat; your waist can.</div>' : "");
   const go2 = comp.querySelector(".bmi-go-prof");
-  if(go2) go2.onclick = ()=>{ commitGoalsInputs(); save(); renderGoals(); showView("goals"); };
+  if(go2) go2.onclick = ()=>{ commitGoalsInputs(); save(); showView("body"); };
   /* weight rate stats (unchanged) */
   const tr = weightTrend(), f1 = v => (v>=0?"+":"")+wDisp(v).toFixed(1);
   stats.innerHTML = tr ? [
@@ -1917,7 +1959,7 @@ function paintWtAnalysis(){
   else if(high && bs.whtr!=null && bs.whtr<0.5 && bs.whtrApplies) c = "BMI reads "+bs.label.toLowerCase()+", but your waist is under half your height (NICE's healthy band). That points to muscle, not belly fat, carrying the extra BMI.";
   else if(high && bs.whtr!=null && bs.whtrApplies) c = "BMI and your waist-to-height ratio both point to extra central fat. Waist is the better guide to health risk (NICE NG246).";
   else if(high && bs.whtr!=null) c = "At BMI 35 and up, BMI alone already marks high risk; NICE uses waist-to-height alongside BMI below 35.";
-  else if(high) c = "BMI can't tell muscle from fat. Add your waist in Goals › Your stats: waist-to-height shows which one is carrying the extra BMI.";
+  else if(high) c = "BMI can't tell muscle from fat. Add your waist on Profile › About you: waist-to-height shows which one is carrying the extra BMI.";
   else c = "In the healthy range. BMI still can't separate muscle from fat, so lifters often read higher than their body fat suggests.";
   if(bs.mode==="older") c += " At 65+, a large meta-analysis (Winter 2014) found risk rose below BMI 23, and BMI 25–29.9 wasn't linked with higher mortality.";
   if(bs.lower && bs.mode!=="teen") c += " You're using NICE's lower cut-offs (overweight from 23, obesity from 27.5).";
@@ -1929,9 +1971,13 @@ function paintCalCheck(){
   wrap.style.display = "none";
   const vs = document.getElementById("calCheckVerdict");
   const setV = t => { if(vs) vs.textContent = t; };
-  const ws = (S.weights||[]).slice().sort((a,b)=>a.d<b.d?-1:1);
-  if(ws.length < 4){ out.textContent = "Log your weight for 2+ weeks (at least 4 weigh-ins) and this compares your real rate of gain against your target."; setV("Needs data"); return; }
+  /* 2026.12.03: your last 4 weeks of weigh-ins that count. It used to read every weigh-in you
+     ever logged, so two months in it graded the average of both months, not where you are now,
+     and a one-off reading counted. */
   const T = p => new Date(p.d+"T12:00:00").getTime();
+  const cut4 = T({d:todayStr()}) - 28*864e5;
+  const ws = goodWeights().good.filter(p=>T(p)>=cut4);
+  if(ws.length < 4){ out.textContent = "Log your weight for 2+ weeks (at least 4 weigh-ins in the last 4 weeks) and this compares your real rate of gain against your target."; setV("Needs data"); return; }
   const spanD = Math.round((T(ws[ws.length-1])-T(ws[0]))/86400000);
   if(spanD < 14){ out.textContent = "Need weigh-ins spanning 2+ weeks ("+spanD+"d so far). Daily weight swings ±1–2%, so 2–3 weeks reveals the real trend."; setV("Needs data"); return; }
   /* Split the span into halves by date (not by count) so the two windows never overlap. */
@@ -1956,6 +2002,20 @@ function paintCalCheck(){
      90% of the calorie goal means the food — not the target — is the problem. */
   const goal = goalTotal(), avgC = avgCompleteIntake();
   const underAte = suggest>0 && goal>0 && avgC!=null && avgC < 0.9*goal;
+  /* 2026.12.03: with "Adjust from my data" on, the goal already follows this data every day, so
+     there's nothing to apply by hand (a manual nudge on top would count the same gap twice) */
+  const cbOn = S.goals.calib !== false && S.goals.maintenance>0;
+  const ci = S.goals.calibInfo || {};
+  if(cbOn && suggest && !underAte){
+    msg += (suggest>0 ? "Below target. " : "Above target. ") + (ci.state==="ok"
+      ? "Your goal already adjusts from your log and weigh-ins ("+(ci.adj>=0?"+":"−")+Math.abs(ci.adj||0)+" kcal today). Give it 2–3 weeks."
+      : ci.state==="low" || ci.state==="high"
+        ? "Your log and your weight don't add up yet, so your goal stays on your stats. See Calorie Goal › How it's set."
+        : "Your goal starts adjusting from your data once you have 2+ weeks of full days and weigh-ins.");
+    out.textContent = msg;
+    setV(suggest>0 ? "Below target" : "Above target");
+    return;
+  }
   if(!suggest){
     msg += "On target — hold steady and re-check in 2–3 weeks.";
   } else if(underAte){
@@ -2293,7 +2353,7 @@ function paintWtStats(){
      kept out of the daily glance */
   const box = document.getElementById("wStatTiles");
   if(!box) return;
-  const ws = sortedWeights(), wu = wUnit();
+  const ws = goodWeights().good, wu = wUnit(); /* 2026.12.03: a one-off reading is never the highest or lowest */
   const f1 = v => wDisp(v).toFixed(1);
   const sgn = v => (v>0?"+":v<0?"\u2212":"")+f1(Math.abs(v));
   if(ws.length===0){ box.innerHTML = ""; return; }
@@ -2312,7 +2372,7 @@ function paintWtStats(){
    A projection (weeks to goal) is shown only when the trend is actually moving
    toward the goal — flat or away-from-goal trends just say so, plainly. */
 function wtStatusText(){
-  const ws = sortedWeights(), wu = wUnit();
+  const ws = goodWeights().good, wu = wUnit();
   const f1 = v => wDisp(v).toFixed(1);
   const sgn = v => (v>=0?"+":"\u2212")+f1(Math.abs(v));
   if(!ws.length) return "Log your first weigh-in and this becomes your trend.";
@@ -2409,6 +2469,7 @@ function paintDayCharts(){
   }
 }
 function renderProgress(){
+  renderPhotoStrip(); /* 2026.12.03: progress photos are a Progress panel now */
   if(typeof paintHeatmap==="function") paintHeatmap(); /* defined in a later script block — same guard as paintAutoZone in renderDiary */
   (function(){ var s=S.weekSeg||"cal";
     document.querySelectorAll("#weekSeg .segbtn").forEach(function(x){x.classList.toggle("on",x.dataset.seg===s);});
@@ -2494,15 +2555,16 @@ function renderProgress(){
   const wd = document.getElementById("weightDate");
   if(wd){ wd.max = todayStr(); if(!wd.value || wd.value>todayStr()) wd.value = todayStr(); }
   /* hero circle: just the current weight, unit, and latest weigh-in date */
-  const lastW = w.length ? w[w.length-1] : null;
+  /* 2026.12.03: a newest reading held as a one-off (About you › Data match) isn't shown as your weight */
+  const gwv = goodWeights(), lastW = gwv.good.length ? gwv.good[gwv.good.length-1] : (w.length ? w[w.length-1] : null);
   document.getElementById("wtCircleNum").textContent = lastW ? wDisp(lastW.w).toFixed(1) : "—";
   document.getElementById("wtCircleUnit").textContent = wu;
   document.getElementById("wtCircleDate").textContent = lastW
-    ? new Date(lastW.d+"T12:00:00").toLocaleDateString(undefined,{month:"numeric",day:"numeric",year:"2-digit"})
+    ? new Date(lastW.d+"T12:00:00").toLocaleDateString(undefined,{month:"numeric",day:"numeric",year:"2-digit"}) + (gwv.held ? " · 1 held" : "")
     : "No weigh-ins yet";
   /* detail sheet hero: one smoothed trend number + one plain-language status
      line, so daily noise never reads as the headline */
-  const wma = trendMA(w);
+  const wma = trendMA(gwv.good.length ? gwv.good : w);
   const trendW = wma.length && wma[wma.length-1].n>=2 ? wma[wma.length-1].w : (lastW ? lastW.w : 0);
   document.getElementById("wtTrendNum").textContent = lastW ? wDisp(trendW).toFixed(1) : "—";
   document.getElementById("wtTrendUnit").textContent = wu;
@@ -2528,10 +2590,7 @@ function renderProgress(){
   wh.querySelectorAll(".wdel:not(.wpdel)").forEach(b=> b.onclick = ()=>{
     const dstr = new Date(b.dataset.d+"T12:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric"});
     if(!confirm("Delete the "+dstr+" weigh-in?")) return;
-    S.weights = S.weights.filter(p=>p.d!==b.dataset.d);
-    const rest = S.weights.slice().sort((a,c)=>a.d<c.d?-1:1);
-    if(rest.length) syncWeightFromLog(rest[rest.length-1].w, rest[rest.length-1].d);
-    else { S.goals.profile.weightLb = 0; S.goals.profHash = profHash(); commitGoals("weight-cleared"); } /* 2026.11.25-c: the goal blanks too. No weigh-ins left: blank-slate the synced weight so maintenance/BMI math can't use a ghost number (2026.09.24-x) */
+    deleteWeighIn(b.dataset.d); /* no weigh-ins left: the synced weight blanks so no ghost number is used (2026.09.24-x) */
     save(); renderProgress();
   });
   wh.querySelectorAll(".wpdel").forEach(b=> b.onclick = ()=>{
@@ -2628,7 +2687,7 @@ function weeklyReviewData(){
   let best=null, worst=null;
   if(goal>0 && logged.length){ const by=logged.filter(x=>x.g>0).sort((a,b)=>(a.cal/a.g)-(b.cal/b.g)); worst=by[0]; best=by[by.length-1]; }
   let wtChg = null;
-  const ws = sortedWeights();
+  const ws = goodWeights().good; /* 2026.12.03: a one-off reading isn't a week's change */
   if(ws.length>=2){
     const ma = trendMA(ws), T = p=>new Date(p.d+"T12:00:00").getTime();
     const now = ma[ma.length-1];
@@ -2712,7 +2771,7 @@ function pearson(xs, ys){
 }
 function trendWeightByDay(){
   /* date -> latest trend-MA weight on or before that date (carry-forward) */
-  const ws = sortedWeights(); if(ws.length<2) return {};
+  const ws = goodWeights().good; if(ws.length<2) return {}; /* 2026.12.03: one-off readings stay out */
   const ma = trendMA(ws), map = {};
   let j=0, last=null;
   for(let i=45;i>=0;i--){
@@ -2795,7 +2854,7 @@ function paintTrajectory(){
   const p = goalProjection(), gs = weightGoalState();
   const head = $("trajHead"), sub = $("trajSub"), pctEl = $("trajPct"), fill = $("trajBarFill"), wrap = $("trajBarWrap");
   const g = S.goals.weight, wu = wUnit(), cur = curBodyWeight();
-  const ws = sortedWeights(), start = gs.set && gs.start>0 ? gs.start : (ws.length ? ws[0].w : cur);
+  const ws = goodWeights().good, start = gs.set && gs.start>0 ? gs.start : (ws.length ? ws[0].w : cur);
   const pct = gs.set ? (gs.pct||0) : 0;
 
   if(!p.ok){
@@ -3076,7 +3135,7 @@ function commitMacroInputs(){
 }
 function renderGoalsProfile(){
   const p = S.goals.profile, met = p.units==="met";
-  document.querySelectorAll("#pfUnits .chip").forEach(c=>c.classList.toggle("sel", c.dataset.u===p.units));
+  paintUnitsPick();
   document.querySelectorAll("#pfSex .chip").forEach(c=>c.classList.toggle("sel", c.dataset.x===p.sex));
   /* 2026.11.25-c: an unset field is empty, not "0"; age shows your age today.
      2026.12.01-h: heights keep one decimal (5 ft 10.5 in, 178.1 cm) and never read 5 ft 12 in */
@@ -3127,9 +3186,10 @@ function avgCompleteIntake(){ const r=completeDayCals(); return r.cals.length?r.
    maintenance, surplus and macros are DERIVED state — this is the only function
    allowed to write them. Maintenance has exactly ONE source now: the basic
    formula from the CURRENT profile — Mifflin-St Jeor BMR (Katch-McArdle when
-   body fat is known) x the activity multiplier. The food log NEVER moves the
-   goal (Jay, 2026-10-21: not based on food I eat — only my weight); the number
-   moves only when a profile input moves: weight, height, age, sex, activity.
+   body fat is known) x the activity multiplier. Until 2026.12.03 the food log
+   never moved the goal (Jay, 2026-10-21: not based on food I eat — only my weight);
+   since then believable data adjusts it (see YOUR STATS + YOUR DATA below), and the
+   formula-only rule is the "Adjust from my data" switch turned off.
    No profile stats (or no sex, which Mifflin needs) -> no number is presented
    at all. The learned/adaptive engine still exists for the Calorie Check and
    insights, but it no longer writes this number. A manual maintOverride (the
@@ -3157,14 +3217,57 @@ function formulaGoal(){
           maintenance: Math.round(bmr*pal), eq, wKg: Math.round(wKg*10)/10, hCm: Math.round(hCm*10)/10,
           age, weightLb: Math.round(gw.lb*10)/10, weightSrc: gw.src};
 }
+/* ============ YOUR STATS + YOUR DATA (2026.12.03) ============
+   The user's ask (2026-12-03): "a spot on goal based on collected data and starting data". This
+   replaces the formula-only rule of 2026.10.21, which stays one switch away (Calorie Goal › Adjust
+   from my data, off).
+   - Starting data: the formula above, from your stats.
+   - Collected data: the same 21 days of complete logs and weight trend the learned estimate has
+     always used (intake − weekly change × 3,500 ÷ 7; overfeeding studies put the cost of a pound
+     gained at about 3,000–3,650 kcal, Forbes 1986, Diaz 1992).
+   - Blend: the data counts in proportion to how much there is: 21 complete days and 12 weigh-ins
+     make it 75%; the formula always keeps 25%, and the change is capped at ±400 kcal, so one odd
+     month can't run away with your goal.
+   - A learned number that can't be true is never used. Under 1.2 × your BMR means you'd burn less
+     than a person lying still: food is missing from the log, or the scale moved for another reason
+     (water, creatine, a new scale). Over 2.3 × BMR, or more than 25% from your stats, is the same
+     story the other way. Then the goal stays on your stats and the page says why. */
+const CAL_MAX_W = 0.75, CAL_CAP = 400;
+function calibrationCalc(fg){
+  if(fg===undefined) fg = formulaGoal();
+  const on = S.goals.calib !== false;
+  if(!fg) return {on, ok:false, state:"nostats", F:0, adj:0, w:0};
+  const F = fg.maintenance, base = {on, F, bmr:fg.bmr, adj:0, w:0, D:null};
+  const T = p => new Date(p.d+"T12:00:00").getTime(), cut = T({d:todayStr()}) - 21*864e5;
+  const nW = goodWeights().good.filter(p=>T(p)>=cut).length;
+  base.nW = nW;
+  const r = adaptiveCalc();
+  if(!r.ok){
+    base.days = r.days||0; base.span = r.span||0; base.logged = r.logged||0;
+    return Object.assign(base, {ok:false, state: r.reason==="shift" ? "shift" : "data", shift:r.shift||null});
+  }
+  const D = r.value, lo = Math.round(fg.bmrRaw*1.2), hi = Math.round(fg.bmrRaw*2.3);
+  Object.assign(base, {D, avg:r.avg, rateWk:r.rateWk, days:r.days, span:r.span, logged:r.logged||0, lo, hi});
+  if(D < lo || D < F*0.75) return Object.assign(base, {ok:false, state:"low"});
+  if(D > hi || D > F*1.25) return Object.assign(base, {ok:false, state:"high"});
+  const w = CAL_MAX_W * Math.min(1, r.days/21) * Math.min(1, nW/12);
+  const adj = Math.max(-CAL_CAP, Math.min(CAL_CAP, Math.round((D-F)*w/10)*10));
+  return Object.assign(base, {ok:true, state:"ok", w, adj});
+}
 function commitGoals(reason, maintOverride){
   const g = S.goals;
   let src;
   if(maintOverride>0){ g.maintenance = Math.round(maintOverride); src = "auto-tune"; g.formula = formulaGoal(); }
   else {
     const fg = formulaGoal();
-    if(fg){ g.maintenance = fg.maintenance; src = "formula"; g.formula = fg; }
-    else { g.maintenance = 0; src = "nodata"; g.formula = null; /* no stats -> no number, never a guess */ }
+    if(fg){
+      const cb = calibrationCalc(fg);
+      g.calibInfo = {state:cb.state, adj:cb.adj, w:Math.round((cb.w||0)*100), D:cb.D, days:cb.days||0, at:todayStr()};
+      if(cb.on && cb.ok && cb.adj){ g.maintenance = fg.maintenance + cb.adj; src = "formula+data"; }
+      else { g.maintenance = fg.maintenance; src = "formula"; }
+      g.formula = fg;
+    }
+    else { g.maintenance = 0; src = "nodata"; g.formula = null; g.calibInfo = null; /* no stats -> no number, never a guess */ }
   }
   applyModePct();      /* preset modes: surplus stays glued to its % of maintenance */
   autoDeriveMacros();  /* macros follow the goal unless he locked them manually */
@@ -3243,7 +3346,7 @@ function adaptiveCalc(){
   const WIN=21, MIN_DAYS=10, MIN_SPAN=10;
   if(!(S.goals.profile.weightLb>0)) return {ok:false, reason:"profile"};
   const comp=completeDayCals(WIN), cals=comp.cals, partial=comp.partial, logged=comp.logged||0;
-  const ws=sortedWeights(), T=p=>new Date(p.d+"T12:00:00").getTime();
+  const ws=goodWeights().good, T=p=>new Date(p.d+"T12:00:00").getTime(); /* 2026.12.03: one-off readings stay out here too */
   const cutoff=new Date(todayStr()+"T12:00:00").getTime()-WIN*86400000;
   /* EWMA smoothing before differencing: water weight must not whipsaw the number */
   /* v4 (2026.10.15-a): trend from the DAILY-step series, not per-weigh-in
@@ -3316,7 +3419,7 @@ function refreshAdaptive(){
   const last=g.adaptiveHist[g.adaptiveHist.length-1];
   if(!last||last.d!==todayStr()) g.adaptiveHist.push({d:todayStr(), v});
   if(g.adaptiveHist.length>26) g.adaptiveHist=g.adaptiveHist.slice(-26);
-  g.adTuneNote="Adaptive TDEE "+todayStr()+": estimate "+v.toLocaleString()+" kcal from your trend (info only — your Calorie Goal uses the profile formula)."; /* 2026.10.21-e (audit): refreshAdaptive no longer sets maintenance since the formula law */
+  g.adTuneNote="Adaptive TDEE "+todayStr()+": estimate "+v.toLocaleString()+" kcal from your trend. Your Calorie Goal blends it with your stats when it's believable (2026.12.03)."; /* 2026.10.21-e (audit): refreshAdaptive no longer sets maintenance itself; commitGoals' calibration does */
   return prev==null||v!==prev;
 }
 function applyAdaptive(){
@@ -3354,9 +3457,10 @@ function paintFormulaTable(fg){
 }
 function syncWeightFromLog(newLb, dateStr){
   const p = S.goals.profile;
-  const sw = sortedWeights(), latest = sw.length ? sw[sw.length-1] : null;
-  /* backdated entries must not rewind the profile weight — it tracks the latest weigh-in */
-  const effW = (!latest || dateStr>=latest.d) ? newLb : latest.w;
+  /* backdated entries must not rewind the profile weight — it tracks the latest weigh-in.
+     2026.12.03: the latest one that counts: a one-off jump waits for the next weigh-in */
+  const sw = goodWeights().good, latest = sw.length ? sw[sw.length-1] : null;
+  const effW = latest ? latest.w : newLb;
   const changed = Math.abs(effW - (p.weightLb||0)) >= 0.05;
   p.weightLb = effW;
   let tuned = false;
@@ -3377,9 +3481,16 @@ function syncWeightFromLog(newLb, dateStr){
 /* Goals section explainers shown behind the ⓘ buttons */
 function infoContent(k){
   if(k==="training") return typeof woInfoContent==="function" ? woInfoContent() : null; /* 2026.12.02-i: js/workouts.js */
+  if(k==="aboutyou") return {t:"About you", b: /* 2026.12.03 */
+    uiCap(`<b>Your stats are where your goal starts.</b> Sex, age, height, weight and activity give what you burn a day (BMR × activity). Add body fat and it uses your lean mass instead.`)
+    + `<div class="irow"><b>Data match:</b> what you log and weigh is checked against that number. Over 3 weeks, what you ate minus how your weight moved shows what you really burn. When the two add up, your goal moves toward your data (Calorie Goal › How it's set › Adjust from my data).</div>
+       <div class="irow"><b>Weight:</b> your goal uses the average of your weigh-ins over 7 days, so one salty or dehydrated morning doesn't move it. A reading far from the ones around it (a typo, travel) is held until your next weigh-in backs it up, or you tap It's right.</div>
+       <div class="irow"><b>Days logged in full:</b> a day counts when it's logged start to finish. Partly logged days are left out, so a missed snack can't make it look like you burn less.</div>
+       <div class="irow"><b>When they don't add up:</b> if your log says you burn less than your body does at rest, some food probably isn't logged, or the scale moved for another reason (water, creatine, a new scale). Your goal then stays on your stats.</div>
+       <div class="irow"><b>Activity:</b> pick the level that matches a usual week. With Apple Health, your watch's measured burn shows under it. Watch calorie estimates can be off by about a quarter, so it's a check, not the answer.</div>`};
   if(k==="goaldetail"){
     const g = S.goals, fg = g.formula || formulaGoal(), tot = goalTotal();
-    if(!fg || !(tot>0)) return {t:"Your calorie goal", b:`<div class="irow">Add your sex, age, height and weight in <b>Your stats</b> and your goal is calculated from them — never from your food log.</div>`};
+    if(!fg || !(tot>0)) return {t:"Your calorie goal", b:`<div class="irow">Add your sex, age, height, weight and activity on <b>Profile › About you</b>. Your goal is worked out from them, then checked against what you log and weigh.</div>`};
     const s2 = g.surplus>0 ? g.surplus : 0, xwG = dayWorkBurn(viewDate()); /* 2026.12.02-ad */
     const proj = s2>0 ? "\u2248 +" + (s2*7/3500).toFixed(2) + " lb/week at this surplus" : "At maintenance — no surplus";
     /* 2026.12.02-p: the three numbers as squares, the math folded */
@@ -3387,17 +3498,17 @@ function infoContent(k){
     return {t:"Your calorie goal", b:
       uiCap(`<b>Your daily goal</b> is maintenance plus your surplus, from your stats and weigh-ins.`+(xwG ? ` On a day you train, what Apple Health says you moved above a usual day is added between them (the orange stage on the dial).` : ``))
       + uiSqs([uiSq("Daily goal", kc(tot+xwG), null, xwG ? Math.round(tot).toLocaleString()+" + "+Math.round(xwG).toLocaleString()+" workout · "+proj : proj, {wide:true}),
-               uiSq("Maintenance", kc(g.maintenance), null, "BMR \u00d7 "+fg.pal+" ("+esc(fg.tierLabel)+")"),
+               uiSq("Maintenance", kc(g.maintenance), null, "BMR \u00d7 "+fg.pal+" ("+esc(fg.tierLabel)+")"+(g.derived && g.derived.src==="formula+data" && g.formula ? " "+(g.maintenance>=g.formula.maintenance ? "+" : "\u2212")+Math.abs(Math.round(g.maintenance-g.formula.maintenance))+" from your data" : "")),
                uiSq("Surplus", "+"+kc(s2), null, s2>0 ? "on top of maintenance" : "none: you're maintaining")]
                .concat(xwG ? [uiSq("Workout"+(viewDate()===todayStr() ? " today" : ""), "+"+kc(xwG), null, "Apple Health, above a usual day · tap the orange chip to leave it out", {wide:true})] : []))
       + uiFold("How it's worked out", "", `<div class="irow">BMR ${fg.bmr.toLocaleString()} \u00d7 ${fg.pal} (${fg.tierLabel}) at ${(+fg.weightLb).toLocaleString()} lb \u2014 ${fg.eq}.</div>
-       <div class="irow">Your food log never moves this number. It changes only when your weight or stats change.</div>`, false)};
+       <div class="irow">${g.calib !== false ? "With Adjust from my data on (Calorie Goal › How it's set), your last 3 weeks of fully logged days and weigh-ins correct it by up to ±400 kcal, but only when they add up. Otherwise it changes when your weight or stats change." : "Adjust from my data is off, so your food log doesn't move this number. It changes when your weight or stats change."}</div>`, false)};
   }
   if(k==="athlete" || k==="engine") return {t:"How your number works", b:
     `<div class="irow"><b>From your stats, nothing assumed.</b> Maintenance = your BMR × your activity multiplier. BMR is Mifflin-St Jeor from your sex, age, height and weight — or Katch-McArdle (lean mass) if you enter body fat. Until all five of sex, age, height, weight and activity are filled in, no number is shown at all.</div>
      <div class="irow"><b>Your weigh-ins keep it current.</b> The weight used is the average of your weigh-ins over the 7 days ending at your latest one, so one salty or dehydrated morning can't move your targets. Every new weigh-in recalculates everything right away. Night weigh-ins are kept separate and never move it.</div>
      <div class="irow"><b>Your age keeps up.</b> Age counts up each year from the day you entered it.</div>
-     <div class="irow"><b>Your food log never changes the goal.</b> The Calorie Check on Progress compares your weight trend with your target and can suggest a change — it only applies one if you tap it.</div>
+     <div class="irow"><b>Your own data corrects it.</b> With Adjust from my data on (Calorie Goal › How it's set), your last 3 weeks of fully logged days and your weight trend show what you really burn. The more of it there is, the more it counts (up to 75%, never more than ±400 kcal), and a number that can't be true (less than your body burns at rest, or far above your stats) is never used. Off: the goal comes from your stats only.</div>
      <div class="irow"><b>Gain rate:</b> adds the surplus on top — rate × 500 kcal (so +1.5 lb/wk = +750). Maintain adds nothing.</div>
      <div class="irow"><b>Macros:</b> protein 2.2 g/kg of that same weight, fat 25% of the goal, carbs fill the rest (or your own split) — re-derived every time the goal changes.</div>`};
   /* 2026.09.22-h: Progress insight rows open their evidence here */
@@ -3474,8 +3585,8 @@ function infoContent(k){
      <div class="irow"><b>What BMI can't see:</b> muscle vs fat. The AMA (2023) calls BMI alone an imperfect measure for one person. Add your waist and the card shows waist-to-height (NICE: 0.4–0.49 healthy, 0.5–0.59 increased risk, 0.6+ further increased; "keep your waist under half your height"), body fat estimated as relative fat mass (Woolcott & Bergman 2018: 64 − 20 × height ÷ waist, +12 for women, which tracked DXA scans better than BMI), lean mass and FFMI (Kouri 1995). A body-fat % you enter yourself always wins over the estimate.</div>
      <div class="irow"><b>Protein above BMI 30:</b> grams per kg of total weight overshoot when much of it is fat, so your protein target uses your weight at BMI 30 instead, unless your waist is under half your height.</div>`};
   if(k==="calcheck") return {t:"How this checks your target", b:
-    `<div class="irow">Needs <b>4+ weigh-ins spanning 2+ weeks</b>. It splits the span into halves by date and compares the average weight of each half — that gives your real %/week against the target band (0.25–0.5%/week for lean gains).</div>
-     <div class="irow">If you're clearly off-target and it's been 3+ weeks since the last tune, Fuel can nudge maintenance ±150 kcal — at most once every 2 weeks, and only with your tap.</div>`};
+    `<div class="irow">Needs <b>4+ weigh-ins spanning 2+ weeks</b> in the last 4 weeks. It splits that span into halves by date and compares the average weight of each half, which gives your real %/week against the target band (0.25–0.5%/week for lean gains, Iraki et al. 2019). A one-off reading more than 5% off its neighbours is left out.</div>
+     <div class="irow">With <b>Adjust from my data</b> on (Calorie Goal), your goal follows your log and weigh-ins every day, so there's nothing to apply here. With it off, Fuel can nudge your surplus ±150 kcal when you're clearly off target, at most once every 3 weeks and only with your tap.</div>`};
   if(k==="waterinfo") return {t:"Water target", b:
     `<div class="irow"><b>Auto</b> builds your target from maintenance + activity (<b>IOM 1.0–1.5 mL/kcal</b>) — that's the glasses count next to the title. Tap a bottle to log it.</div>
      <div class="irow"><b>Counts toward it:</b> your bottles plus drinks you log as food (milk, coffee, tea, juice, shakes, soup). Coffee hydrates like water at normal amounts (Killer 2014). Alcohol doesn't count.</div>
@@ -3527,7 +3638,7 @@ function infoContent(k){
      <div class="irow">Full detail per phase lives in <b>Quit tracker › Timeline</b>.</div>`};
   if(k==="nutrients") return {t:"Nutrient targets", b:
     `<div class="irow">Combined from everything logged today. Tap a nutrient to set your own daily target.</div>
-     <div class="irow"><b>No targets until your profile is complete</b> (Calorie Goal › Your stats). Then every vitamin and mineral uses the official <b>RDA or AI for your sex and age</b> (NIH / NASEM Dietary Reference Intakes, adults 19+).</div>
+     <div class="irow"><b>No targets until your profile is complete</b> (Profile › About you). Then every vitamin and mineral uses the official <b>RDA or AI for your sex and age</b> (NIH / NASEM Dietary Reference Intakes, adults 19+).</div>
      <div class="irow"><b>From your goal:</b> fiber is 14 g per 1,000 kcal; saturated fat and added sugars are capped at 10% of your calorie goal each (Dietary Guidelines 2020–2025). <b>Potassium</b> uses the NASEM 2019 adequate intake, <b>sodium</b> the 2,300 mg limit.</div>
      <div class="irow">A target you set yourself always wins. "Reset to FDA defaults" clears your own targets and goes back to these personal ones.</div>`};
   if(k==="energy") return {t:"Energy check-in", b:
@@ -4205,7 +4316,8 @@ function openMedalCase(){
 
 function avatarHTML(pr, px){
   const initial = ((pr.name||"").trim().charAt(0)||"•").toUpperCase();
-  return pr.img ? `<img src="${pr.img}" alt="Profile photo">` : `<span>${initial}</span>`;
+  const im = safeImg(pr.img);
+  return im ? `<img src="${im}" alt="Profile photo">` : `<span>${esc(initial)}</span>`;
 }
 function renderProfileStrip(){
   const pr = S.profile || {name:"", img:""};
@@ -4305,7 +4417,173 @@ function renderGoals(){
   paintGainProj();
   updateMacroSplit(); paintWater();
   if(typeof paintGoalsHealth==="function") paintGoalsHealth(); /* js/health.js: Apple Health stats + watch-measured activity */
+  paintGoalHow();
+  const bv = document.getElementById("view-body"); if(bv && bv.classList.contains("active")) paintBodyMatch();
 }
+/* ============ ABOUT YOU + HOW IT'S SET (2026.12.03) ============
+   The user's ask: "improve profile > data match so user intake is accurate and it gives a spot on
+   goal based on collected data and starting data". About you holds the stats the goal starts from
+   and a Data match card: the weight the goal uses (a one-off reading is held, with It's right /
+   Delete it), how much of the last 3 weeks is logged start to finish, what your stats and your own
+   data each say you burn, and whether they agree. The Calorie Goal page shows how the number is
+   built (stats, data correction, gain rate) with the switch for the data correction. Every line
+   reads the functions the goal itself runs on (goodWeights, goalWeight, formulaGoal,
+   calibrationCalc, the stamped S.goals.formula), so these pages can't disagree with the goal. */
+function htText(inches, met){
+  if(!(inches>0)) return "";
+  if(met) return Math.round(inches*2.54)+" cm";
+  let ft = Math.floor(inches/12), inch = Math.round((inches-ft*12)*10)/10;
+  if(inch>=12){ ft += 1; inch = Math.round((inch-12)*10)/10; }
+  return ft+" ft "+inch+" in";
+}
+function profileLine(noWeight){
+  const p = S.goals.profile||{}, parts = [];
+  if(p.sex) parts.push(/^f/i.test(p.sex) ? "Female" : "Male");
+  const age = effAge(p); if(age>0) parts.push(age+" yrs");
+  const ht = htText(p.heightIn, p.units==="met"); if(ht) parts.push(ht);
+  const gw = goalWeight(); if(gw.lb>0 && !noWeight) parts.push(wDisp(gw.lb).toFixed(1)+" "+wUnit());
+  const t = actTier(p); if(t) parts.push(t.label);
+  return parts.join(" · ");
+}
+const shortDate = d => new Date(d+"T12:00:00").toLocaleDateString(undefined,{month:"short", day:"numeric"});
+function bodyMatch(){
+  const g = S.goals, p = g.profile||{}, gw = goodWeights(), ready = profileReady(), wu = wUnit(), on = g.calib !== false;
+  const fg = ready ? formulaGoal() : null, cb = calibrationCalc(fg);
+  const kc = v => Math.round(v).toLocaleString()+" kcal", f1 = v => wDisp(v).toFixed(1);
+  const rows = [];
+  if(!ready) rows.push({lvl:"warn", t:"Your stats", v:"Missing", s:"Add your "+profileMissingText()+" below. Your goal starts from them."});
+  else if(fg) rows.push({lvl:"ok", t:"Your stats say", v:kc(fg.maintenance), s:"What you burn a day: "+String(fg.eq).split(":")[0]+" BMR "+fg.bmr.toLocaleString()+" × "+fg.tierLabel+" "+fg.pal+"."});
+  const gwt = goalWeight(), last = gw.latest;
+  if(!last) rows.push({lvl:"info", t:"Weight your goal uses", v:p.weightLb>0 ? f1(p.weightLb)+" "+wu : "—",
+    s:"No weigh-ins yet, so it's the weight below. Weigh in a few mornings a week and your goal follows your 7-day average."});
+  else {
+    const lastG = gw.good.length ? gw.good[gw.good.length-1] : last;
+    const ago = Math.round((new Date(todayStr()+"T12:00:00") - new Date(lastG.d+"T12:00:00"))/864e5);
+    const agoT = ago<=0 ? "today" : ago===1 ? "yesterday" : ago+" days ago";
+    rows.push({lvl: ago>10 ? "warn" : "ok", t:"Weight your goal uses", v:f1(gwt.lb)+" "+wu,
+      s:gwt.src.charAt(0).toUpperCase()+gwt.src.slice(1)+" · last counted weigh-in "+agoT+(ago>10 ? ". Weigh in so your goal keeps up with you." : ".")});
+  }
+  if(gw.held){ const h = gw.held;
+    rows.push({lvl:"warn", k:"held", d:h.d, t:"Held for a check", v:shortDate(h.d)+" · "+f1(h.w)+" "+wu,
+      s:(h.off>0 ? "+" : "−")+f1(Math.abs(h.off))+" "+wu+" from the weigh-in before it, more than a body changes that fast. A typo or a one-off (a salty meal, travel) shouldn't move your goal, so it counts once your next weigh-in backs it up."});
+  }
+  const older = gw.flagged.filter(f=>!(gw.held && f.d===gw.held.d)).length;
+  if(older) rows.push({lvl:"info", t:"One-off readings left out", v:String(older),
+    s:"Each is far from the readings on both sides, so it stays in your history but not in your trend or goal."});
+  if(ready){
+    const full = cb.days||0;
+    rows.push({lvl: full>=14 ? "ok" : "info", t:"Days logged in full", v:full+" of 21",
+      s: full>=14 ? "Enough to check your stats against what really happens." : "Your own data counts once 10+ full days and 10+ days of weigh-ins are in. A day counts when it's logged start to finish."});
+  }
+  if(ready && cb.D!=null){
+    const sub = cb.state==="ok"
+      ? "From what you ate and how your weight moved. " + (on ? "Your goal uses "+Math.round(cb.w*100)+"% of the difference: "+(cb.adj>=0 ? "+" : "−")+Math.abs(cb.adj)+" kcal." : "Not used: Adjust from my data is off (Calorie Goal).")
+      : cb.state==="low" ? "Less than your body burns at rest ("+cb.lo.toLocaleString()+" kcal), so some food probably isn't logged, or your weight moved for another reason (water, creatine, a new scale). Your goal stays on your stats."
+      : "Far more than your stats say: some food may be logged twice, or you're losing water weight. Your goal stays on your stats.";
+    rows.push({lvl: cb.state==="ok" ? "ok" : "warn", t:"Your data says", v:kc(cb.D), s:sub});
+  } else if(ready && cb.state==="shift" && cb.shift){
+    rows.push({lvl:"info", t:"Your data says", v:"Restarting", s:"Your weight stepped around "+shortDate(cb.shift)+" (a new scale, or water). Your data restarts from there and counts again after about 10 days."});
+  }
+  let st;
+  if(!ready) st = {lvl:"warn", t:"Add your stats to set your goal"};
+  else if(gw.held) st = {lvl:"warn", t:"A weigh-in is held for a check"};
+  else if(cb.state==="low" || cb.state==="high") st = {lvl:"warn", t:"Your log and your weight don't add up yet"};
+  else if(cb.state==="ok" && on) st = {lvl:"ok", t: cb.adj ? "Goal tuned to your data ("+(cb.adj>0 ? "+" : "−")+Math.abs(cb.adj)+" kcal)" : "Your data agrees with your stats"};
+  else if(cb.state==="ok") st = {lvl:"info", t:"Goal from your stats only"};
+  else st = {lvl:"info", t:"Goal from your stats · learning from your log"};
+  return {rows, st, cb};
+}
+function paintBodyMatch(){
+  const box = document.getElementById("bodyMatch"); if(!box) return;
+  const m = bodyMatch();
+  box.innerHTML = '<div class="bm-head '+m.st.lvl+'"><i class="bm-dot"></i>'+esc(m.st.t)+'</div>' + m.rows.map(r=>
+    '<div class="bm-row '+r.lvl+'"><div class="bm-top"><b>'+esc(r.t)+'</b><span>'+esc(r.v)+'</span></div><div class="bm-sub">'+esc(r.s)+'</div>'
+    +(r.k==="held" ? '<div class="bm-act"><button type="button" class="chip" data-bm="okw" data-d="'+esc(r.d)+'">It\'s right</button><button type="button" class="chip bm-del" data-bm="delw" data-d="'+esc(r.d)+'">Delete it</button></div>' : '')
+    +'</div>').join("");
+}
+function renderBody(){
+  renderGoalsProfile();
+  paintBodyMatch();
+  if(typeof paintGoalsHealth==="function") paintGoalsHealth();
+}
+/* the weigh-in is gone everywhere: the goal follows the newest one that's left */
+function deleteWeighIn(d){
+  S.weights = (S.weights||[]).filter(p=>p.d!==d);
+  const rest = S.weights.slice().sort((a,c)=>a.d<c.d?-1:1);
+  if(rest.length) syncWeightFromLog(rest[rest.length-1].w, rest[rest.length-1].d);
+  else { S.goals.profile.weightLb = 0; S.goals.profHash = profHash(); commitGoals("weight-cleared"); } /* 2026.11.25-c: no weigh-ins left, the synced weight blanks and so does the goal */
+}
+document.getElementById("bodyMatch").addEventListener("click", e=>{
+  const b = e.target.closest("[data-bm]"); if(!b) return;
+  const d = b.getAttribute("data-d");
+  if(b.getAttribute("data-bm")==="okw") confirmWeighIn(d);
+  else { if(!confirm("Delete the "+shortDate(d)+" weigh-in?")) return; deleteWeighIn(d); }
+  save(); renderBody(); renderDiary();
+});
+function paintGoalHow(){
+  const box = document.getElementById("goalHowRows"); if(!box) return;
+  const g = S.goals, on = g.calib !== false, ci = g.calibInfo || {}, tot = goalTotal();
+  const n = v => Math.round(v).toLocaleString(), sg = v => (v>=0 ? "+" : "−")+Math.abs(Math.round(v)).toLocaleString();
+  const row = (t, s, v, cls) => '<div class="ghow-row'+(cls ? " "+cls : "")+'"><span><b>'+esc(t)+'</b>'+(s ? '<span>'+esc(s)+'</span>' : "")+'</span><em>'+esc(v)+'</em></div>';
+  const tg = document.getElementById("calibTgl"), tr = document.getElementById("calibRow");
+  if(tg) tg.classList.toggle("on", on);
+  if(tr) tr.setAttribute("aria-checked", on ? "true" : "false");
+  const bv = document.getElementById("goalBodyVal"); if(bv) bv.textContent = profileLine() || "Add your stats";
+  const note = document.getElementById("goalHowNote");
+  if(!(g.maintenance>0)){
+    box.innerHTML = '<div class="ghow-empty">Add your stats on About you and your goal is worked out from them, then checked against what you log.</div>';
+    if(note) note.textContent = "";
+    return;
+  }
+  const fm = g.formula && g.formula.maintenance>0 ? g.formula : null;
+  const statsM = fm ? fm.maintenance : g.maintenance;
+  const adj = g.derived && g.derived.src==="formula+data" ? g.maintenance - statsM : 0;
+  const dataSub = !on ? "Off" : ci.state==="ok" ? "Last 3 weeks of your log and weigh-ins" : ci.state==="low" || ci.state==="high" ? "Not used: doesn't add up yet" : ci.state==="shift" ? "Restarting after a weight step" : "Learning: needs 10+ full days";
+  const rate = g.surplusMode==="rate" && g.gainRate>0 ? "+"+g.gainRate+" lb a week" : g.surplus>0 ? ({lean:"Lean bulk", bulk:"Bulk"})[g.mode] || "Surplus" : "Maintain";
+  box.innerHTML =
+    row("Your stats", fm ? "BMR "+n(fm.bmr)+" × "+fm.tierLabel+" "+fm.pal : "Maintenance", n(statsM)) +
+    row("Your data", dataSub, adj ? sg(adj) : "±0") +
+    row("Gain rate", rate, g.surplus>0 ? sg(g.surplus) : "±0") +
+    row("Eat daily", "", n(tot)+" kcal", "tot");
+  if(note){
+    const gw = goalWeight().lb, lo = gw*0.0025, hi = gw*0.005, wu = wUnit();
+    let t = !on ? "Your goal comes from your stats only. Turn this on to let your own log and weigh-ins correct it."
+      : ci.state==="ok" ? "Over the last 3 weeks you burned about "+n(ci.D)+" kcal a day; your goal moves "+(ci.w||0)+"% of the way there."
+      : ci.state==="low" || ci.state==="high" ? "Your log and your weight don't add up yet, so your goal stays on your stats. About you › Data match says why."
+      : "Your own data starts counting after 10+ fully logged days and 10+ days of weigh-ins.";
+    if(gw>0) t += " Lean gain: research suggests 0.25–0.5% of your weight a week ("+wDisp(lo).toFixed(1)+"–"+wDisp(hi).toFixed(1)+" "+wu+" for you) keeps fat gain low.";
+    note.textContent = t;
+  }
+}
+function toggleCalib(){
+  S.goals.calib = S.goals.calib === false; /* off → on, on → off */
+  commitGoals("calib");
+  save(); renderGoals(); renderDiary();
+  showToast(S.goals.calib ? "Your goal adjusts from your data" : "Your goal uses your stats only");
+}
+document.getElementById("calibRow").addEventListener("click", toggleCalib);
+document.getElementById("calibRow").addEventListener("keydown", e=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); toggleCalib(); } });
+document.getElementById("goalBodyRow").onclick = ()=>showView("body");
+document.getElementById("bodyInfo").onclick = ()=>openInfo("aboutyou");
+function bodyBackNav(){ if(!(window.__goBack && window.__goBack())) showView(viewReturn); }
+document.getElementById("bodyBack").onclick = bodyBackNav;
+document.getElementById("bodyDone").onclick = ()=>{
+  commitGoalsInputs();
+  if(!profileReady()){ showToast("Still needed: "+profileMissingText()); focusMissingStat(); return; }
+  S.goals.macroAuto = true;
+  commitGoals("calculate");
+  save(); renderDiary(); bodyBackNav();
+};
+function focusMissingStat(){
+  const first = {sex:"pfSex", age:"pfAge", height:(S.goals.profile.units==="met" ? "pfHtCm" : "pfHtFt"), weight:"pfWeight", activity:"pfAct"}[profileMissing()[0]];
+  const el = document.getElementById(first);
+  if(el){ if(el.scrollIntoView) el.scrollIntoView({block:"center"}); if(el.focus) el.focus(); }
+}
+(function(){
+  const pb = document.getElementById("pfBody"); if(!pb) return;
+  pb.addEventListener("click", ()=>showView("body"));
+  pb.addEventListener("keydown", e=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); showView("body"); } });
+})();
 /* Macro split: read-only analysis (2026.10.14-i). Percentages are % of the daily
    calorie goal, uncapped — if the numbers go past 100% that's the truth. */
 function updateMacroSplit(){
@@ -4393,7 +4671,7 @@ document.querySelectorAll("#pfAct .chip").forEach(c=>c.onclick=()=>{
 document.querySelectorAll("#pfUnits .chip").forEach(c=>c.onclick=()=>{
   commitGoalsInputs();
   S.goals.profile.units = c.dataset.u;
-  save(); renderGoalsProfile();
+  save(); renderGoalsProfile(); renderAll(); /* 2026.12.03: Settings › Units, so every screen redraws in them */
 });
 document.querySelectorAll("#pfBmiScale .chip").forEach(c=>c.onclick=()=>{
   commitGoalsInputs();
@@ -4412,7 +4690,7 @@ function paintXWTgl(){ const c=document.getElementById("cXW"), b=document.getEle
 document.getElementById("cXWRow").onclick = ()=>{ const c=document.getElementById("cXW"); c.checked=!c.checked; paintXWTgl(); };
 document.querySelectorAll("#goalMode .chip").forEach(c=>c.onclick=()=>{
   commitGoalsInputs();
-  if(!(S.goals.maintenance>0)){ alert(profileReady() ? "Tap Calculate & Save first." : "Add your " + profileMissingText() + " under Your stats first — the gain rate builds on your maintenance."); return; }
+  if(!(S.goals.maintenance>0)){ alert(profileReady() ? "Tap Calculate & Save first." : "Add your " + profileMissingText() + " on Profile › About you first — the gain rate builds on your maintenance."); return; }
   const r = parseFloat(c.dataset.r);
   S.goals.gainRate = r;
   S.goals.surplusMode = "rate";
@@ -4422,26 +4700,37 @@ document.querySelectorAll("#goalMode .chip").forEach(c=>c.onclick=()=>{
 });
 document.getElementById("goalsDone").onclick = ()=>{
   commitGoalsInputs();
-  /* THE one calculation (2026.10.21-b): the formula, from the profile
-     inputs on this page. The food log is never consulted. One button. */
+  /* THE one calculation (2026.10.21-b): the formula from your stats (About you since 2026.12.03),
+     corrected by your own log and weigh-ins when they add up (calibrationCalc). One button. */
   S.goals.macroAuto = true;
   if(S.goals.nutrTargets) delete S.goals.nutrTargets["Fiber"]; /* fiber is auto now */
   commitGoals("calculate");
   save(); paintAdaptive(); renderGoals(); renderDiary();
   /* never silently "not work": if there's still nothing to calculate from, put the cursor on the missing weight field */
   /* 2026.11.25-c: never leave with a blank goal and no reason — say what is missing and stay */
-  if(!profileReady()){ showView("goals"); showToast("Still needed: "+profileMissingText()); const first = {sex:"pfSex", age:"pfAge", height:(S.goals.profile.units==="met"?"pfHtCm":"pfHtFt"), weight:"pfWeight", activity:"pfAct"}[profileMissing()[0]]; const el = document.getElementById(first); if(el){ if(el.scrollIntoView) el.scrollIntoView({block:"center"}); if(el.focus) el.focus(); } return; }
+  /* 2026.12.03: the stats live on About you now, so that's where a missing one is filled in */
+  if(!profileReady()){ showView("body"); showToast("Still needed: "+profileMissingText()); focusMissingStat(); return; }
   showView("profile");
 };
 /* Typed values commit on every field change (blur/return), so nothing the user
    typed can ever be lost or silently reverted — Calculate & Save finalizes. */
-["pfAge","pfHtFt","pfHtIn","pfHtCm","pfWeight","pfFat","pfWaist"].forEach(id=>document.getElementById(id).addEventListener("change", ()=>{ commitGoalsInputs(); save(); paintMaintNote(); })); /* 2026.10.21-e (audit): pfWaist was the only stats field with no instant commit */
+["pfAge","pfHtFt","pfHtIn","pfHtCm","pfWeight","pfFat","pfWaist"].forEach(id=>document.getElementById(id).addEventListener("change", ()=>{
+  commitGoalsInputs();
+  if(profileReady()) commitGoals("profile"); /* 2026.12.03: FORMULA LAW for typed stats too: the goal always matches the page */
+  save(); paintMaintNote(); paintBodyMatch(); renderDiary();
+})); /* 2026.10.21-e (audit): pfWaist was the only stats field with no instant commit */
 document.getElementById("goalsBack").onclick = ()=>{ commitGoalsInputs(); save(); showView(viewReturn); };
 
 /* ============ SETTINGS ============ */
+/* Settings › Units (2026.12.03): an older profile with no units saved is imperial */
+function paintUnitsPick(){
+  const u = ((S.goals||{}).profile||{}).units==="met" ? "met" : "imp";
+  document.querySelectorAll("#pfUnits .chip").forEach(c=>c.classList.toggle("sel", c.dataset.u===u));
+}
 function renderSettings(){
   const g = S.goals;
   renderProfileCard();
+  paintUnitsPick();
   /* Profile hero (2026.10.14-i): painted from S.goals — the same stored
      maintenance/surplus/macros the Goals page runs on. Never the formula. */
   const hg = document.getElementById("pfHeroGoal");
@@ -4530,7 +4819,7 @@ function grocNutrLine(f){
   return s;
 }
 function grocThumb(f){
-  const im = f && (f.img || foodPhoto(f.n));
+  const im = f && (safeImg(f.img) || foodPhoto(f.n));
   const fit = f ? planFitAttr(f) : "";
   if(im) return `<img class="gthumb" src="${im}" alt=""${fit}>`;
   return `<span class="gthumbph"${fit}>${FOOD_ICON}</span>`;
@@ -4871,7 +5160,7 @@ document.getElementById("wipeBtn").onclick = ()=>{
 let curView = "diary";
 let viewReturn = "diary"; /* 2026.10.11-d: subview backs return to the tab you came from */
 const MAIN_TABS = ["diary","progress","foods","profile"];
-const SUB_VIEWS = ["quit","medals","info","goals","snaps","worksched","analysis","settings","groceries","health","hmetric"]; /* 2026.10.21-e (audit): "calendar" had no view section — a stray showView("calendar") would have blanked the screen */
+const SUB_VIEWS = ["quit","medals","info","goals","body","snaps","worksched","analysis","settings","groceries","health","hmetric"]; /* 2026.10.21-e (audit): "calendar" had no view section — a stray showView("calendar") would have blanked the screen */
 /* 2026.09.22-o: body no longer scrolls — the active .view owns the scroll, so
    scroll helpers target it instead of window. */
 function activeViewEl(){ return document.querySelector(".view.active"); }
@@ -4880,6 +5169,8 @@ function showView(v){
   /* leaving the Goals page by any path (tab bar, back arrow, Done) commits typed
      values first — a tap can never silently wipe an edit */
   if(curView==="goals" && v!=="goals"){ commitGoalsInputs(); save(); }
+  /* 2026.12.03: leaving About you keeps what was typed and the goal follows it */
+  if(curView==="body" && v!=="body"){ commitGoalsInputs(); if(profileReady()) commitGoals("profile"); save(); }
   if(curView!==v && MAIN_TABS.indexOf(curView)>=0 && SUB_VIEWS.indexOf(v)>=0){ viewReturn = curView; }
   curView = v;
   document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active", x.id==="view-"+v));
@@ -4901,12 +5192,13 @@ function showView(v){
   if(v==="foods") renderFoods();
   if(v==="analysis") renderAnalysis();
   if(v==="goals") renderGoals();
+  if(v==="body") renderBody();
   const av = activeViewEl(); if(av) av.scrollTop = 0;
   paintSigned();
 }
 /* 2026.09.22-k: Apple-Photos-style reorder — compact row list with drag handles, checkmark saves */
-const PROG_UNITS = ["body","week","heatmap","auto"];
-const PROG_TITLES = {body:"Weight",week:"This week",heatmap:"Consistency",auto:"Autopilot"};
+const PROG_UNITS = ["body","week","heatmap","photos","auto"]; /* 2026.12.03: progress photos moved here from Settings */
+const PROG_TITLES = {body:"Weight",week:"This week",heatmap:"Consistency",photos:"Progress photos",auto:"Autopilot"};
 const LINES_SVG = '<svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg>';
 const CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>';
 function progUnits(){ return Array.prototype.slice.call(document.querySelectorAll("#progOverview .punit")); }
@@ -5003,10 +5295,12 @@ function prHandleDown(e){
 /* 2026.11.25-a: Groceries, the calorie card and the streaks are all
    rearrangeable (the ≡ button used to have only one panel to move);
    Settings stays pinned at the bottom of Profile. */
-const PROF_UNITS = ["groceries","goals","streaks","health"];
-const PROF_TITLES = {groceries:"Groceries", goals:"Calorie goal", streaks:"Habit Trackers", health:"Health data"};
+/* 2026.12.03: your plan, About you (stats + data match), Apple Health, habits, then Tools (Groceries,
+   Medals and Work schedule in one list; an order saved with "groceries" keeps its place as "tools") */
+const PROF_UNITS = ["goals","body","health","streaks","tools"];
+const PROF_TITLES = {goals:"Your plan", body:"About you", health:"Apple Health", streaks:"Habits", tools:"Tools"};
 function profOrder(){
-  let saved = (S && Array.isArray(S.profOrder)) ? S.profOrder.filter(function(p){ return PROF_UNITS.indexOf(p)>=0; }) : [];
+  let saved = (S && Array.isArray(S.profOrder)) ? S.profOrder.map(function(p){ return p==="groceries" ? "tools" : p; }).filter(function(p){ return PROF_UNITS.indexOf(p)>=0; }) : [];
   if(saved.length < 2) saved = []; /* one panel can't express an order (old saves were ["streaks"]) */
   const out = saved.filter(function(p, i){ return saved.indexOf(p)===i; });
   /* 2026.11.30-a: a panel added in a later version slots in right after the
@@ -5090,41 +5384,28 @@ function renderProfile(){
   if(av) av.innerHTML = avatarHTML(pr);
   const nm = document.getElementById("pfName");
   if(nm) nm.textContent = pr.name || "You";
-  const ws = sortedWeights(), lw = ws.length ? ws[ws.length-1] : null;
+  const ws = goodWeights().good, wu = wUnit(); /* 2026.12.03: a held one-off reading isn't your weight */
   const ndays = Object.keys(S.days||{}).filter(function(k){ return !isLocked(k)&&dayHasData(S.days[k]); }).length;
+  const sk = streak(); /* 2026.12.03: your weight is on the About you card; the header says how you're doing */
   const sub = document.getElementById("pfSub");
-  if(sub) sub.textContent = ndays+" day"+(ndays===1?"":"s")+" logged"+(lw ? " · "+wDisp(lw.w).toFixed(1)+" "+wUnit() : "");
+  if(sub) sub.textContent = ndays+" day"+(ndays===1?"":"s")+" logged"+(sk>1 ? " · "+sk+"-day streak" : "");
   paintPfStreaks();
   if(typeof paintPfHealth==="function") paintPfHealth(); /* js/health.js loads after this file */
 
-  const p = S.goals.profile || {};
-  const hIn = p.heightIn || 0;
-  const curW = curBodyWeight();
-  const wLb = curW > 0 ? curW : (lw ? lw.w : (p.weightLb || 0));
-  const wu = wUnit();
+  /* About you card: who the goal is for, the three numbers it runs on, and whether your data agrees */
   const bsP = bodyStats(), bmi = bsP.ok ? bsP.bmiR : 0; /* the same BMI as the Progress card (2026.12.01-h) */
-
-  const cal = document.getElementById("pfCal");
-  if(cal){
-    const t = totals(viewDate()), g = goalTotal();
-    const pct = g>0 ? Math.min(100, Math.round(t.cal/g*100)) : 0;
-    cal.innerHTML =
-      '<div class="prog-top"><span class="prog-label">Today\u2019s calories</span><span class="prog-date">'+esc(new Date().toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"}))+'</span></div>'+
-      '<div class="prog-main"><div class="prog-pct"><b>'+Math.round(t.cal).toLocaleString()+'</b><span>'+(g>0 ? "of "+Math.round(g).toLocaleString()+" kcal goal" : "set your goal")+'</span></div>'+
-      '<div class="pf-calbar"><i style="width:'+pct+'%"></i></div></div>';
-  }
+  const gwl = goalWeight().lb, maint = S.goals.maintenance>0 ? Math.round(S.goals.maintenance) : 0;
+  const bs = document.getElementById("pfBodySub"); if(bs) bs.textContent = profileLine(true) || "Add your stats to set your goal"; /* the weight is the first tile */
   const mx = document.getElementById("pfMetrics");
   if(mx){
-    const maint = S.goals.maintenance>0 ? Math.round(S.goals.maintenance) : 0;
     const tile = function(v,l){ return '<div class="pf-met"><b>'+v+'</b><span>'+l+'</span></div>'; };
     mx.innerHTML =
-      tile(wLb>0 ? wDisp(wLb).toFixed(1)+" "+wUnit() : "\u2013", "Weight") +
+      tile(gwl>0 ? wDisp(gwl).toFixed(1)+" "+wu : "\u2013", "Weight") +
       tile(bmi>0 ? bmi.toFixed(1) : "\u2013", "BMI") + /* same number, same weight as Progress */
-      tile(maint>0 ? maint.toLocaleString()+" kcal" : "\u2013", "Maintenance") +
-      tile(streak(), "Day streak") +
-      tile(ndays, "Days logged") +
-      tile(ws.length, "Weigh-ins");
+      tile(maint>0 ? maint.toLocaleString() : "\u2013", "Maintenance");
   }
+  const pm = document.getElementById("pfMatch");
+  if(pm){ const st = bodyMatch().st; pm.className = "pf-match "+st.lvl; pm.innerHTML = '<i class="bm-dot"></i>'+esc(st.t)+(ws.length ? '<span>'+ws.length+' weigh-in'+(ws.length===1 ? "" : "s")+'</span>' : ""); }
   applyProfLayout();
 }
 let profEditing = false;

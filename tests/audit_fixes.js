@@ -61,6 +61,10 @@ async function main() {
     ok(w.eval("S.goals.surplus") === 750, "calcheck setup: rate-mode surplus 750");
     /* craft weigh-ins: fast gain (actual rate above the bulk band) -> suggest -150 */
     w.eval(`S.weights = []; for(let i=0;i<12;i++){ const d = addDays(todayStr(), -40 + i*3); S.weights.push({d, w: 120 + i*1.3}); } save(); showView("progress"); paintCalCheck();`);
+    /* 2026.12.03: with "Adjust from my data" on (the default) the goal follows the data by itself, so no manual Apply */
+    ok(w.eval(`document.getElementById("calCheckApply").style.display`) === "none" && /from your data|from your log/.test(w.eval(`document.getElementById("calCheckOut").textContent`)),
+      "calcheck: no manual Apply while your data adjusts the goal: " + w.eval(`document.getElementById("calCheckOut").textContent`).slice(0, 90));
+    w.eval(`S.goals.calib = false; commitGoals("t"); save(); paintCalCheck();`);
     const shown = w.eval(`document.getElementById("calCheckApply").style.display !== "none"`);
     ok(shown, "calcheck: Apply offered for out-of-band trend");
     /* steep crafted gain (+2.39%/wk vs a 0.71-1.66 band) deterministically suggests -150 */

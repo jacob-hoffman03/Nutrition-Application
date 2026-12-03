@@ -51,7 +51,7 @@ const warnsSeen = w => w.__warns || [];
           [ys]: { meals: { breakfast: [{ id: "a1", n: "Oats", cal: 300, p: 10, c: 54, f: 6, q: 1, t: y.getTime() }], lunch: [], dinner: [], snacks: [] } },
           [ds]: { meals: { breakfast: [{ id: "a2", n: "Eggs", cal: 140, p: 12, c: 1, f: 10, q: 1, t: t.getTime() }], lunch: [], dinner: [], snacks: [] } }
         },
-        customFoods: [], favorites: [], weights: [{ d: ds, lb: 180 }], pmWeights: []
+        customFoods: [], favorites: [], weights: [{ d: ds, w: 180 }], pmWeights: []
       };
       const { w, errors } = boot({ "fuel.v1": JSON.stringify(state) });
       await sleep(400);
@@ -65,7 +65,10 @@ const warnsSeen = w => w.__warns || [];
       /* 3. once app.js is loaded, a save stamps the day's goal again */
       w.eval("save()");
       const after = JSON.parse(w.localStorage.getItem("fuel.v1"));
-      ok(after.days[ds].goal === 2850, "a later save stamps today's goal (2600 + 250), got " + after.days[ds].goal);
+      /* 2026.12.03: the fixture's weigh-in was stored as {lb:180}, a shape Fuel never writes; it used to
+         block the formula, so the custom 2600 survived. It's {w:180} now, so the stats set the goal. */
+      const want = w.eval("goalTotal()");
+      ok(want > 2600 && after.days[ds].goal === want, "a later save stamps today's goal (" + want + "), got " + after.days[ds].goal);
       ok(after.days[ys].goal === 2850, "a past day without a goal gets one stamped, got " + after.days[ys].goal);
 
       /* 4. a real storage failure still warns and names the error */

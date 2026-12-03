@@ -230,7 +230,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.02-ae";
+const APP_VERSION = "2026.12.03-a";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -241,6 +241,35 @@ const defGoals = () => ({maintenance:0, surplus:0, protein:0, carbs:0, fat:0, wa
    cleared storage). The app starts blank — there is no bundled backup to restore. */
 let freshBoot = false;
 let corruptBoot = false, corruptRaw = ""; /* 2026.10.09-h: fuel.v1 existed but would not parse */
+/* ============ A PHOTO IS ONLY EVER A PHOTO (2026.12.03) ============
+   Photos are drawn into the page straight from what's stored: your foods, bottles, exercises,
+   profile and progress photos, and whatever a backup file you restore carries. Only a real
+   picture is drawn: a data:image/… photo (what the camera and photo picker give the app) or a
+   blob: preview. Anything else draws nothing — a web address (drawing it would ask another
+   server for it, telling that server you opened the app) or text that breaks out of the
+   picture tag into page code (a backup someone hands you could carry exactly that).
+   normalizeData() drops bad photo fields on every load and restore; every place that draws a
+   photo also passes it through safeImg(). The check is the start of the photo plus a search for
+   the characters that could end the picture tag's src="…" — fast enough (300 photos in ~2 ms) to
+   run on every redraw without remembering anything. */
+const SAFE_IMG_HEAD = /^(?:data:image\/(?:png|jpe?g|gif|webp|heic|heif|avif|bmp);base64,|blob:)/;
+function safeImg(s){
+  return (typeof s==="string" && s.length < 16e6 && SAFE_IMG_HEAD.test(s) && s.indexOf('"')<0 && s.indexOf("'")<0
+    && s.indexOf("<")<0 && s.indexOf(">")<0 && s.indexOf("`")<0 && s.indexOf(" ")<0) ? s : "";
+}
+/* every photo field Fuel keeps; a bad one is removed (the item itself stays) */
+function cleanPhotos(s){
+  const fix = o => { if(o && typeof o==="object" && "img" in o && o.img && !safeImg(o.img)) delete o.img; };
+  (s.customFoods||[]).forEach(fix);
+  if(Array.isArray(s.bottles)) s.bottles.forEach(fix);
+  if(Array.isArray(s.exercises)) s.exercises.forEach(fix);
+  Object.values(s.days||{}).forEach(d => { const ms = d && d.meals; if(ms) Object.keys(ms).forEach(m => Array.isArray(ms[m]) && ms[m].forEach(fix)); });
+  if(s.foodPhotos && typeof s.foodPhotos==="object") Object.keys(s.foodPhotos).forEach(k => { if(!safeImg(s.foodPhotos[k])) delete s.foodPhotos[k]; });
+  if(s.profile && typeof s.profile==="object"){
+    fix(s.profile);
+    if(Array.isArray(s.profile.photos)) s.profile.photos = s.profile.photos.filter(p => p && safeImg(p.img));
+  }
+}
 /* 2026.12.02-a data check on every load. Totals add numbers, so one value saved as text
    ("120" + 50 = "12050") or as NaN quietly breaks every chart it touches. This turns
    number fields back into numbers, drops foods and list items with no name, and merges
@@ -287,6 +316,13 @@ function normalizeData(s){
     else byName.set(it.n, Object.assign({}, it, {qty: q, done: !!it.done}));
   });
   s.groceries = [...byName.values()];
+  /* 2026.12.03: a day and a weigh-in only ever have a YYYY-MM-DD date. Anything else (no screen
+     can open it, charts sort it wrongly, and a backup could use it to carry page code into the
+     weight list) is dropped; weights read as numbers. */
+  const isDate = k => typeof k==="string" && /^\d{4}-\d\d-\d\d$/.test(k);
+  if(s.days && typeof s.days==="object") Object.keys(s.days).forEach(k => { if(!isDate(k)) delete s.days[k]; });
+  ["weights","pmWeights"].forEach(key => { if(Array.isArray(s[key])) s[key] = s[key].filter(p => p && isDate(p.d) && +p.w > 0 && isFinite(+p.w)).map(p => { p.w = +p.w; return p; }); });
+  cleanPhotos(s);
   return s;
 }
 function load(){
@@ -457,8 +493,12 @@ function renderNudge(isToday){
   nb.innerHTML =
     `<span class="nico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg></span>`+
     `<span class="ntxt">${label} is overdue<small>You usually eat around ${fmtClock(od.at)}</small></span>`+
-    `<button class="nlog" onclick="openSheet('${od.m}')">Log</button>`+
-    `<button class="nx" aria-label="Dismiss" onclick="dismissNudge('${od.m}')">×</button>`;
+    `<button class="nlog" type="button">Log</button>`+
+    `<button class="nx" type="button" aria-label="Dismiss">×</button>`;
+  /* 2026.12.03: plain listeners — no code inside the page's markup, so the security policy can
+     refuse every inline script (anything injected included) */
+  nb.querySelector(".nlog").onclick = () => openSheet(od.m);
+  nb.querySelector(".nx").onclick = () => dismissNudge(od.m);
 }
 /* 2026.09.27-c: extracted so backup-restore can re-run it on pre-split backups.
    Iterates LEARN_MEALS only — 2026.09.27-b crashed here on supplement entries
@@ -614,7 +654,7 @@ function profileMissingText(){ return profileMissing().map(k=>PROFILE_FIELD_LABE
    - Adults 20+: WHO/CDC categories — under 18.5 underweight, 18.5–24.9 healthy,
      25–29.9 overweight, 30–34.9 / 35–39.9 / 40+ obesity class 1 / 2 / 3. The category
      is read from the rounded number you see, so the label and the number always agree.
-   - Lower thresholds (your choice in Goals › Your stats): NICE NG246 — for South Asian,
+   - Lower thresholds (your choice on Profile › About you): NICE NG246 — for South Asian,
      Chinese, other Asian, Middle Eastern, Black African or African-Caribbean family
      backgrounds, risk starts at a lower BMI: overweight 23–27.4, obesity 27.5+
      (classes 2 and 3 at 32.5 and 37.5).
@@ -804,7 +844,7 @@ function myFoods(){
 }
 /* Entry photos: logged meals don't carry a second copy of the library photo —
    the food library is the source of truth; display resolves it by entry name. */
-function entryImg(e){ if(e&&e.img) return e.img; return foodPhoto(e&&e.n); }
+function entryImg(e){ return (e && safeImg(e.img)) || foodPhoto(e&&e.n); }
 /* ============ ONE PHOTO PER FOOD (2026.11.30-h) ============
    A photo you attach while adding or logging a food belongs to that food,
    everywhere: library rows, the diary, meal ideas, the helper. Your own foods
@@ -812,12 +852,12 @@ function entryImg(e){ if(e&&e.img) return e.img; return foodPhoto(e&&e.n); }
    S.foodPhotos by name. The newest photo wins. */
 function foodPhoto(name){
   if(!name) return null;
-  const cf = (S.customFoods||[]).find(f=>f.n===name); if(cf && cf.img) return cf.img;
-  const g = S.foodPhotos && S.foodPhotos[name]; if(g) return g;
-  const lf = findFood(name); return (lf && lf.img) || null;
+  const cf = (S.customFoods||[]).find(f=>f.n===name); if(cf && safeImg(cf.img)) return cf.img;
+  const g = S.foodPhotos && safeImg(S.foodPhotos[name]); if(g) return g;
+  const lf = findFood(name); return (lf && safeImg(lf.img)) || null;
 }
 function setFoodPhoto(name, img){
-  if(!name || !img || !/^data:image\//.test(img)) return;
+  if(!name || !safeImg(img)) return;
   const cf = (S.customFoods||[]).find(f=>f.n===name);
   if(cf) cf.img = img;
   else (S.foodPhotos = S.foodPhotos || {})[name] = img;
@@ -1715,6 +1755,31 @@ function paintOutlook(){
     (off ? '<div class="wo-warn">Log and scale differ by '+W(Math.abs(o.paceLbWk - o.scaleLbWk)).slice(1)+'/wk — the Calorie Check on Progress can fix your maintenance.</div>' : '')+
     '<details class="isrc wo-note"><summary>How this is worked out</summary><div class="irow">Eaten minus what you burn (your maintenance), at about 3,500 kcal per lb of body tissue. Real change runs a little slower over months (Hall 2011), and the scale also moves with water day to day.'+(L && L.paceA!=null ? ' With today’s Apple Health export, what you’ve moved above a usual day (your average active calories) is added to today’s burn and to the goal on the dial (the orange Workout stage); your maintenance already counts a usual day. Tap the orange chip in the dial to leave it out.' : '')+'</div></details>');
 }
+/* ============ DIARY SUMMARY BAR (2026.12.03) ============
+   Once the dial scrolls away, a slim bar keeps the day's numbers on screen while you log further
+   down: eaten, left (or over) and protein, carbs and fat so far. Tap it to go back to the top. It
+   shows only while the dial is out of view (IntersectionObserver; without one it stays hidden). */
+function paintDiarySum(k, t, tCal, left, mg){
+  if(!$("dSum")) return;
+  const r = v => Math.round(v).toLocaleString();
+  $("dSumDay").textContent = k===todayStr() ? "Today" : new Date(k+"T12:00:00").toLocaleDateString(undefined,{weekday:"short", day:"numeric"});
+  $("dSumEat").textContent = r(t.cal);
+  $("dSumLeft").textContent = tCal>0 ? r(Math.abs(left)) : "–";
+  $("dSumLeftL").textContent = tCal>0 ? (left>=0 ? "left" : "over") : "no goal";
+  $("dSumMac").innerHTML = [["P", t.p, mg.p, "protein"], ["C", t.c, mg.c, "carbs"], ["F", t.f, mg.f, "fat"]]
+    .map(([l, v, g, n]) => '<span aria-label="'+n+' '+r(v)+(g>0 ? ' of '+r(g) : '')+' g"><em>'+l+'</em>'+r(v)+'</span>').join("");
+}
+(function(){
+  const bar = document.getElementById("dSum"), view = document.getElementById("view-diary"), dial = view && view.querySelector(".progcard");
+  if(!bar || !dial || typeof IntersectionObserver!=="function") return;
+  new IntersectionObserver(es => {
+    const show = !es[es.length-1].isIntersecting && view.classList.contains("active") && view.scrollTop > 40;
+    bar.classList.toggle("show", show);
+    bar.setAttribute("aria-hidden", show ? "false" : "true");
+    bar.tabIndex = show ? 0 : -1;
+  }, {root: view, threshold: 0, rootMargin: "-56px 0px 0px 0px"}).observe(dial);
+  bar.addEventListener("click", () => { if(view.scrollTo) view.scrollTo({top:0, behavior:"smooth"}); else view.scrollTop = 0; });
+})();
 function renderDiary(){
   const k = viewDate(), d = S.days[k] || emptyDay(), g = S.goals, t = totals(k); /* 2026.12.02-ae: reading a day no longer adds an empty one to your data */
   renderProfileStrip();
@@ -1752,6 +1817,7 @@ function renderDiary(){
   $("barC").style.width = barW(t.c,mg.c);
   $("barP").style.width = barW(t.p,mg.p);
   $("barF").style.width = barW(t.f,mg.f);
+  paintDiarySum(k, t, tCal, left, mg);
   const fib = fiberTotal(k);
   $("barFi").style.width = barW(fib,fiberTarget()); $("valFig").textContent = tgtTxt(fiberTarget());
   /* 2026.12.02-l: whole grams on the tiles ("134", not "134.3"); Nutrition Analysis keeps the decimals */
@@ -1784,7 +1850,7 @@ function renderDiary(){
       /* 2026.12.02-ab: a food made of foods: its ingredients as small tags under the name; tap the row for the amounts */
       const hasIng = Array.isArray(e.ing) && e.ing.length && typeof ingTagsHtml==="function";
       const ingT = hasIng ? ingTagsHtml(e.ing.map(x=>({n:x.n})), "ingrow") : "";
-      return `<div class="logrow${hasIng ? " hasing" : ""}"${hasIng ? ` data-m="${m}" data-id="${e.id}" role="button" tabindex="0" aria-label="${esc(e.n)}: see what's in it"` : ""}>${im?`<span class="lthumb"${planFitAttr(findFood(e.n)||e)}><img src="${im}" alt=""></span>`:""}<span class="nm"><span class="nmt">${locPrefixHTML(entryLoc(e))}${esc(e.n)}</span><span class="nmline"><span class="nmsub">${sub}</span>${foodBadgeHTML(findFood(e.n)||e)}</span>${ingT}</span><span class="kc">${e.kind==="supp" && !(e.cal>0) ? "" : Math.round(e.cal)}</span><button class="logdel" data-m="${m}" data-id="${e.id}" aria-label="Remove ${esc(e.n)}">×</button></div>`;
+      return `<div class="logrow${hasIng ? " hasing" : ""}"${hasIng ? ` data-m="${m}" data-id="${esc(e.id)}" role="button" tabindex="0" aria-label="${esc(e.n)}: see what's in it"` : ""}>${im?`<span class="lthumb"${planFitAttr(findFood(e.n)||e)}><img src="${im}" alt=""></span>`:""}<span class="nm"><span class="nmt">${locPrefixHTML(entryLoc(e))}${esc(e.n)}</span><span class="nmline"><span class="nmsub">${sub}</span>${foodBadgeHTML(findFood(e.n)||e)}</span>${ingT}</span><span class="kc">${e.kind==="supp" && !(e.cal>0) ? "" : Math.round(e.cal)}</span><button class="logdel" data-m="${m}" data-id="${esc(e.id)}" aria-label="Remove ${esc(e.n)}">×</button></div>`;
     }).join("") : "";
     const wrap = document.createElement("div");
     wrap.innerHTML = html;
@@ -1826,8 +1892,8 @@ function renderDiary(){
   (S.bottles||[]).forEach(b=>{
     const btn = document.createElement("button");
     btn.className = "bottle";
-    btn.innerHTML = b.img
-      ? '<img src="'+b.img+'" alt=""><span>'+esc(b.name)+" · "+waterFmt(b.oz)+'</span>'
+    btn.innerHTML = safeImg(b.img)
+      ? '<img src="'+safeImg(b.img)+'" alt=""><span>'+esc(b.name)+" · "+waterFmt(b.oz)+'</span>'
       : "<b>+"+waterFmt(b.oz)+"</b><span>"+esc(b.name)+"</span>";
     btn.title = b.name+" — "+waterFmt(b.oz);
     btn.onclick = ()=>{ const dd=day(); dd.waterOz=Math.round(((dd.waterOz||0)+b.oz)*10)/10; (dd.waterHist=dd.waterHist||[]).push(b.oz); save(); renderDiary(); };
@@ -1840,7 +1906,7 @@ function renderDiary(){
     save(); renderDiary(); } };
   $("bottleMgr").onclick = openBottleSheet;
   const wn = $("waterNote");
-  const wt = (!(S.goals.water>0) && !(wtOz>0)) ? "No water target yet — add your stats in Calorie Goal › Your stats and it sets itself automatically." : ""; /* 2026.10.21-e: water is always Auto now; the old text pointed at a removed manual control */
+  const wt = (!(S.goals.water>0) && !(wtOz>0)) ? "No water target yet — add your stats on Profile › About you and it sets itself automatically." : ""; /* 2026.10.21-e: water is always Auto now; the old text pointed at a removed manual control */
   wn.textContent = wt; wn.style.display = wt ? "" : "none"; /* explainer lives in the ⓘ sheet */
   /* close-day button: today only, reflects closed state */
   const cdb = $("closeDayBtn");
@@ -2225,7 +2291,7 @@ const CAM_SVG = '<svg viewBox="0 0 24 24" fill="none" style="stroke:var(--acc)" 
 function openBottleSheet(){
   const body = document.getElementById("bottleBody");
   const list = (S.bottles||[]).map(b=>
-    `<div class="botrow">${b.img?`<img class="bthumb" src="${b.img}" alt="">`:`<span class="bthumb"></span>`}<span class="bnm"><b>${esc(b.name)}</b><span>${waterMet() ? Math.round(b.oz/OZ_PER_ML)+" mL · "+b.oz+" oz" : b.oz+" oz · "+Math.round(b.oz/OZ_PER_ML)+" mL"}</span></span><button class="bphoto${b.img?" hasimg":""}" data-id="${b.id}" aria-label="Set bottle photo">${CAM_SVG}</button><button class="botdel" data-id="${b.id}" aria-label="Delete bottle">×</button></div>`
+    `<div class="botrow">${safeImg(b.img)?`<img class="bthumb" src="${safeImg(b.img)}" alt="">`:`<span class="bthumb"></span>`}<span class="bnm"><b>${esc(b.name)}</b><span>${waterMet() ? Math.round(b.oz/OZ_PER_ML)+" mL · "+b.oz+" oz" : b.oz+" oz · "+Math.round(b.oz/OZ_PER_ML)+" mL"}</span></span><button class="bphoto${b.img?" hasimg":""}" data-id="${esc(b.id)}" aria-label="Set bottle photo">${CAM_SVG}</button><button class="botdel" data-id="${esc(b.id)}" aria-label="Delete bottle">×</button></div>`
   ).join("");
   let bPhoto = "";
   body.innerHTML =
@@ -2881,15 +2947,17 @@ function renderPhotoStrip(){
   photoOrder = ((S.profile||{}).photos||[]).slice().sort((a,b)=>a.d<b.d?1:-1);
   const el = document.getElementById("photoStrip");
   el.innerHTML = `<button class="photoadd" id="photoAdd" aria-label="Add progress photo">+</button>` +
-    photoOrder.map((p,i)=>`<button class="phototile" data-i="${i}"><img src="${p.img}" alt="Progress photo ${esc(p.d)}"><span class="pdate">${new Date(p.d+"T12:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}</span></button>`).join("");
+    photoOrder.map((p,i)=>`<button class="phototile" data-i="${i}"><img src="${safeImg(p.img)}" alt="Progress photo ${esc(p.d)}"><span class="pdate">${new Date(p.d+"T12:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric"})}</span></button>`).join("");
   document.getElementById("photoAdd").onclick = ()=>document.getElementById("progPhotoFile").click();
   el.querySelectorAll(".phototile").forEach(b=>b.onclick=()=>openPhotoBox(+b.dataset.i));
+  const sum = document.getElementById("photoSum"); /* 2026.12.03: the panel on Progress */
+  if(sum) sum.textContent = photoOrder.length ? photoOrder.length+" photo"+(photoOrder.length===1 ? "" : "s") : "None yet";
 }
 function openPhotoBox(i){ photoIdx = i; paintPhotoBox(); document.getElementById("photoBox").classList.add("open"); }
 function closePhotoBox(){ document.getElementById("photoBox").classList.remove("open"); }
 function paintPhotoBox(){
   const p = photoOrder[photoIdx]; if(!p) return closePhotoBox();
-  document.getElementById("photoImg").src = p.img;
+  document.getElementById("photoImg").src = safeImg(p.img);
   document.getElementById("photoDate").textContent = new Date(p.d+"T12:00:00").toLocaleDateString(undefined,{weekday:"long", month:"long", day:"numeric"});
   const multi = photoOrder.length>1;
   document.getElementById("photoPrev").style.display = multi?"":"none";

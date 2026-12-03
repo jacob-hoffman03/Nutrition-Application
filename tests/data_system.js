@@ -49,7 +49,9 @@ const mifflinM = (lb, inch, age, pal) => Math.round((10 * (lb / 2.20462) + 6.25 
   ok(ev("goalTotal()") === 0, "still blank without activity (no silent Moderate)");
   ok(ev("JSON.stringify(profileMissing())") === '["activity"]', "activity is the one thing missing");
   ev("showView('goals'); document.getElementById('goalsDone').click()");
-  ok(ev("curView") === "goals", "Calculate & Save stays on the page when incomplete");
+  ok(ev("curView") === "body", "Calculate & Save, incomplete: opens About you, where the stats are (2026.12.03)");
+  ev("showView('body'); document.getElementById('bodyDone').click()");
+  ok(ev("curView") === "body", "About you › Done stays on the page when incomplete");
   ok(/activity level/.test(ev("document.getElementById('toastMsg').textContent")), "and says what's still needed");
 
   console.log("2. Complete profile — exact formula");

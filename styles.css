@@ -2700,3 +2700,77 @@ input[type=range]::-moz-range-thumb{border-color:var(--acc);}
 .dial .dwork[hidden]{display:none;}
 .dial .dwork.off{background:rgba(255,255,255,.16); color:rgba(255,255,255,.8); text-decoration:line-through; text-decoration-thickness:1px;}
 .dial .dwork:focus-visible{outline:2px solid #fff; outline-offset:2px;}
+
+/* ===== 2026.12.03: page structure — labeled Profile sections, About you, How it's set, Settings ===== */
+/* Profile: each panel sits under a small label, like grouped iOS lists */
+.pfsec{font-size:12px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:18px 4px 8px;}
+#profPanels .punit:first-child .pfsec{margin-top:4px;}
+#profPanels .punit > .card, #profPanels .punit > .pfhero, #profPanels .punit > .pf-health, #profPanels .punit > .pf-streaks{margin-bottom:0;}
+/* About you card on Profile */
+.pf-body{cursor:pointer; padding:14px 14px 12px; -webkit-tap-highlight-color:transparent;}
+.pf-body:active{transform:scale(.99);}
+.pf-body:focus-visible{outline:2px solid var(--acc); outline-offset:2px;}
+.pf-bodytop{display:flex; align-items:center; gap:12px;}
+.pf-bodytx{flex:1; min-width:0; display:flex; flex-direction:column;}
+.pf-bodytx b{font-size:17px; font-weight:800; letter-spacing:-.2px;}
+.pf-bodytx span{font-size:13px; color:var(--muted); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.pf-bodytop .chev2{color:#c8c8cd; font-size:22px;}
+.pf-body .pf-metrics{margin:12px 0 10px; gap:8px;}
+.pf-body .pf-met{background:var(--card2); box-shadow:none; border-radius:var(--r-ctl, 6px); padding:10px 10px 9px;}
+.pf-body .pf-met b{font-size:16px;}
+.pf-match{display:flex; align-items:center; gap:8px; font-size:13px; font-weight:700; color:var(--ink); padding-top:10px; border-top:1px solid var(--line);}
+.pf-match span{margin-left:auto; color:var(--muted); font-weight:600; font-size:12px;}
+.bm-dot{width:8px; height:8px; border-radius:50%; background:var(--acc); flex:none; display:inline-block;}
+.ok > .bm-dot, .bm-row.ok .bm-top b::before{background:var(--good);}
+.warn > .bm-dot, .bm-row.warn .bm-top b::before{background:var(--mid);}
+/* About you › Data match */
+.bmatch{padding:6px 16px 4px;}
+.bm-head{display:flex; align-items:center; gap:9px; font-size:15px; font-weight:800; padding:10px 0 12px; border-bottom:1px solid var(--line);}
+.bm-row{padding:12px 0; border-bottom:1px solid var(--line);}
+.bm-row:last-child{border-bottom:none;}
+.bm-top{display:flex; align-items:baseline; justify-content:space-between; gap:12px;}
+.bm-top b{font-size:15px; font-weight:700; display:flex; align-items:center; gap:8px;}
+.bm-top b::before{content:""; width:6px; height:6px; border-radius:50%; background:var(--acc); flex:none; opacity:.9;}
+.bm-top span{font-size:15px; font-weight:800; font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap;}
+.bm-row.warn .bm-top span{color:var(--mid-ink);}
+.bm-sub{font-size:12.5px; color:var(--muted); font-weight:600; line-height:1.45; margin:4px 0 0 14px;}
+.bm-act{display:flex; gap:8px; margin:10px 0 2px 14px;}
+.bm-act .chip{margin:0;}
+.bm-act .bm-del{color:var(--bad-ink);}
+/* Calorie Goal › How it's set */
+.ghow{padding:6px 16px 8px;}
+.ghow-row{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:11px 0; border-bottom:1px solid var(--line);}
+.ghow-row > span{display:flex; flex-direction:column; min-width:0;}
+.ghow-row b{font-size:15px; font-weight:700;}
+.ghow-row > span > span{font-size:12.5px; color:var(--muted); font-weight:600; margin-top:1px;}
+.ghow-row em{font-style:normal; font-size:15px; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap;}
+.ghow-row.tot{border-bottom:2px solid var(--ink); border-top:1px solid var(--line-2, var(--line)); margin-top:-1px;}
+.ghow-row.tot b, .ghow-row.tot em{font-size:17px; font-weight:800;}
+.ghow-tgl{display:flex; align-items:center; justify-content:space-between; gap:12px; padding:13px 0 6px; cursor:pointer; -webkit-tap-highlight-color:transparent;}
+.ghow-tgl > span{display:flex; flex-direction:column; min-width:0;}
+.ghow-tgl b{font-size:15px; font-weight:700;}
+.ghow-tgl > span > span{font-size:12.5px; color:var(--muted); font-weight:600; margin-top:1px;}
+.ghow-tgl:focus-visible{outline:2px solid var(--acc); outline-offset:2px; border-radius:6px;}
+.ghow-note{font-size:12.5px; color:var(--muted); font-weight:600; line-height:1.45; margin:4px 0 6px;}
+.ghow-note:empty{display:none;}
+.ghow-empty{font-size:14px; color:var(--muted); font-weight:600; line-height:1.45; padding:12px 0;}
+.ghow-link{border-top:1px solid var(--line); border-bottom:none; padding:12px 0;}
+.ghow-based{display:flex; flex-direction:column; min-width:0; text-align:left;}
+.ghow-based b{font-size:15px; font-weight:700;}
+.ghow-based span{font-size:12.5px; color:var(--muted); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.ghow .gmath{margin:2px 0 6px;}
+/* Settings: one-line notes under a group */
+.snote{font-size:12px; color:var(--muted); font-weight:600; margin:-4px 16px 0; line-height:1.4;}
+/* Diary summary bar: slides in once the dial scrolls away */
+.dsum{position:fixed; top:0; left:50%; z-index:25; width:min(430px,100%); transform:translate(-50%,-110%); opacity:0; pointer-events:none;
+  transition:transform .22s ease, opacity .22s ease; display:flex; align-items:center; gap:12px; margin:0;
+  padding:calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px; border:0; border-bottom:1px solid rgba(17,17,20,.06);
+  background:rgba(243,243,245,.88); backdrop-filter:saturate(1.8) blur(20px); -webkit-backdrop-filter:saturate(1.8) blur(20px);
+  font-family:inherit; color:var(--ink); text-align:left; cursor:pointer; -webkit-tap-highlight-color:transparent;}
+.dsum.show{transform:translate(-50%,0); opacity:1; pointer-events:auto;}
+.ds-day{font-size:12px; font-weight:800; color:var(--acc); white-space:nowrap;}
+.ds-k{font-size:12px; font-weight:600; color:var(--muted); white-space:nowrap;}
+.ds-k b{font-size:15px; font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums; margin-right:1px;}
+.ds-mac{margin-left:auto; display:flex; gap:9px; font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap;}
+.ds-mac em{font-style:normal; color:var(--muted); font-weight:700; font-size:11px; margin-right:2px;}
+@media (prefers-reduced-motion: reduce){ .dsum{transition:none;} }

@@ -2,6 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<!-- 2026.12.03: Fuel's data never leaves the phone, and the browser enforces it. Scripts run only from
+     Fuel's own files (no inline or injected code), nothing can be sent anywhere (connect-src 'none'),
+     pictures are only Fuel's own files and on-device photos, and the one outside request is the Poppins
+     font. No referrer is sent with it. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -16,13 +22,20 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2026.12.02-ae">
+<link rel="stylesheet" href="styles.css?v=2026.12.03-a">
 </head>
 <body>
 <div id="app">
 
   <!-- DIARY -->
   <section class="view active" id="view-diary">
+    <!-- 2026.12.03: once the dial scrolls away the day's numbers stay on screen; tap to go back up -->
+    <button class="dsum nosign" id="dSum" type="button" aria-hidden="true" tabindex="-1">
+      <span class="ds-day" id="dSumDay">Today</span>
+      <span class="ds-k"><b id="dSumEat">0</b> eaten</span>
+      <span class="ds-k"><b id="dSumLeft">–</b> <span id="dSumLeftL">left</span></span>
+      <span class="ds-mac" id="dSumMac"></span>
+    </button>
     <div class="topbar">
       <button class="tbtn" id="dayPrev" aria-label="Previous day">‹</button>
       <h1><span id="dayTitle">Today</span><button class="ginfo" id="diaryInfo" aria-label="Diary information">i</button></h1>
@@ -273,6 +286,26 @@
         </div>
       </div>
     </div>
+    <!-- 2026.12.03: how the number is built (your stats, what your own log and weigh-ins correct, the gain
+         rate) and what it's based on. Your stats themselves live on About you. -->
+    <div class="secttl">How it's set</div>
+    <div class="card ghow nosign" id="goalHow">
+      <div id="goalHowRows"></div>
+      <div class="ghow-tgl" id="calibRow" role="switch" tabindex="0" aria-checked="true">
+        <span><b>Adjust from my data</b><span>Your log and weigh-ins correct the estimate, up to ±400 kcal</span></span>
+        <button class="wtgl on" id="calibTgl" type="button" tabindex="-1" aria-hidden="true"><span class="knob"></span></button>
+      </div>
+      <div class="ghow-note" id="goalHowNote"></div>
+      <button class="srow ghow-link" id="goalBodyRow" type="button"><span class="sleft"><span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20.5c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6"/></svg></span><span class="ghow-based"><b>Based on you</b><span id="goalBodyVal"></span></span></span><span class="chev2">›</span></button>
+      <!-- 2026.12.02-p: the math folds away, one tap to open -->
+      <details class="wofold gmath">
+        <summary><span>The math: BMR × activity</span><em id="formulaMeta"></em></summary>
+        <div class="wofold-b">
+          <div class="gsub" id="formulaEq" style="margin:0 0 8px"></div>
+          <div id="formulaTable"></div>
+        </div>
+      </details>
+    </div>
     <div class="secttl">Macros</div>
     <div class="card">
       <div class="macro3" style="margin:0">
@@ -291,40 +324,6 @@
     </div>
     <div class="rangenote" id="macroAnalysis"></div>
     <div class="goalwarn" id="goalWarn"></div>
-    <div id="hlGoalsTip"></div>
-    <div class="secttl">Your stats</div>
-    <div class="card">
-<div class="cfrow"><span>Units</span><span class="chips" id="pfUnits" style="margin:0"><button class="chip" data-u="imp">Imperial</button><button class="chip" data-u="met">Metric</button></span></div>
-          <div class="cfrow"><span>Sex</span><span class="chips" id="pfSex" style="margin:0"><button class="chip" data-x="m">Male</button><button class="chip" data-x="f">Female</button></span></div>
-          <div class="cfrow"><span>Age</span><span><input id="pfAge" type="number" inputmode="numeric" style="width:90px"> <span class="ph">yrs</span></span></div>
-          <div class="cfrow" id="htImpRow"><span>Height</span><span><input id="pfHtFt" type="number" inputmode="numeric" style="width:52px"> <span class="ph">ft</span> <input id="pfHtIn" type="number" inputmode="decimal" step="0.1" style="width:52px"> <span class="ph">in</span></span></div>
-          <div class="cfrow" id="htMetRow" style="display:none"><span>Height</span><span><input id="pfHtCm" type="number" inputmode="decimal" style="width:90px"> <span class="ph">cm</span></span></div>
-          <div class="cfrow"><span>Weight</span><span><input id="pfWeight" type="number" inputmode="decimal" style="width:90px"> <span class="ph" id="pfWeightUnit">lb</span></span></div>
-          <div class="cfrow"><span>Body fat <span class="ph">(optional)</span></span><span><input id="pfFat" type="number" inputmode="decimal" style="width:90px"> <span class="ph">%</span></span></div>
-          <div class="cfrow"><span>Waist <span class="ph">(optional)</span></span><span><input id="pfWaist" type="number" inputmode="decimal" style="width:90px"> <span class="ph" id="pfWaistUnit">in</span></span></div>
-          <!-- BMI cut-offs (2026.12.01-l): NICE NG246 lower thresholds, the user's choice -->
-          <div class="cfrow"><span>BMI cut-offs</span><span class="chips" id="pfBmiScale" style="flex-wrap:nowrap"><button type="button" class="chip" data-b="std">Standard</button><button type="button" class="chip" data-b="lower">Lower</button></span></div>
-          <div class="rangenote" style="margin:-4px 0 10px">NICE recommends the lower cut-offs (overweight from 23, obesity from 27.5) for people of South Asian, Chinese, other Asian, Middle Eastern, Black African or African-Caribbean family background, who face health risks at a lower BMI.</div>
-        
-      <div class="cfrow" style="margin-top:8px"><span>Activity</span></div>
-      <div class="chips" id="pfAct" style="margin-top:6px">
-        <button class="chip" data-k="sedentary" title="Sedentary: little or no exercise">Sedentary</button>
-        <button class="chip" data-k="light" title="Light: exercise 1-3 times/week">Light</button>
-        <button class="chip" data-k="moderate" title="Moderate: exercise 4-5 times/week">Moderate</button>
-        <button class="chip" data-k="active" title="Active: daily exercise or intense exercise 3-4 times/week">Active</button>
-        <button class="chip" data-k="very" title="Very Active: intense exercise 6-7 times/week">Very active</button>
-        <button class="chip" data-k="extra" title="Extra Active: very intense exercise daily, or physical job">Extra active</button>
-      </div>
-      <div id="hlActTip"></div>
-      <!-- 2026.12.02-p: the math folds away, one tap to open -->
-      <details class="wofold gmath" style="margin-top:14px">
-        <summary><span>The math: BMR × activity</span><em id="formulaMeta"></em></summary>
-        <div class="wofold-b">
-          <div class="gsub" id="formulaEq" style="margin:0 0 8px"></div>
-          <div id="formulaTable"></div>
-        </div>
-      </details>
-    </div>
 <div class="gsec" id="gsecWater">
       <div class="ghead"><span>Water</span><b class="gval" id="waterHeadVal"></b><span class="gchev">›</span></div>
       <div class="gbody">
@@ -334,6 +333,43 @@
       </div>
     </div>
     <button class="bigbtn" id="goalsDone">Calculate &amp; Save</button>
+  </section>
+
+  <!-- ABOUT YOU (2026.12.03): the stats your goal starts from, and how well what you log matches them.
+       Moved off the Calorie Goal page, so that page shows the plan and this one shows you. -->
+  <section class="view" id="view-body">
+    <div class="topbar">
+      <button class="tbtn" id="bodyBack" aria-label="Back">‹</button>
+      <h1>About you <button class="ginfo" id="bodyInfo" aria-label="About you information">i</button></h1>
+      <div style="width:44px"></div>
+    </div>
+    <div id="hlGoalsTip"></div>
+    <div class="secttl">Data match</div>
+    <div class="card bmatch nosign" id="bodyMatch"></div>
+    <div class="secttl">Your stats</div>
+    <div class="card">
+      <div class="cfrow"><span>Sex</span><span class="chips" id="pfSex" style="margin:0"><button class="chip" data-x="m">Male</button><button class="chip" data-x="f">Female</button></span></div>
+      <div class="cfrow"><span>Age</span><span><input id="pfAge" type="number" inputmode="numeric" style="width:90px"> <span class="ph">yrs</span></span></div>
+      <div class="cfrow" id="htImpRow"><span>Height</span><span><input id="pfHtFt" type="number" inputmode="numeric" style="width:52px"> <span class="ph">ft</span> <input id="pfHtIn" type="number" inputmode="decimal" step="0.1" style="width:52px"> <span class="ph">in</span></span></div>
+      <div class="cfrow" id="htMetRow" style="display:none"><span>Height</span><span><input id="pfHtCm" type="number" inputmode="decimal" style="width:90px"> <span class="ph">cm</span></span></div>
+      <div class="cfrow"><span>Weight</span><span><input id="pfWeight" type="number" inputmode="decimal" style="width:90px"> <span class="ph" id="pfWeightUnit">lb</span></span></div>
+      <div class="cfrow"><span>Body fat <span class="ph">(optional)</span></span><span><input id="pfFat" type="number" inputmode="decimal" style="width:90px"> <span class="ph">%</span></span></div>
+      <div class="cfrow"><span>Waist <span class="ph">(optional)</span></span><span><input id="pfWaist" type="number" inputmode="decimal" style="width:90px"> <span class="ph" id="pfWaistUnit">in</span></span></div>
+      <!-- BMI cut-offs (2026.12.01-l): NICE NG246 lower thresholds, the user's choice -->
+      <div class="cfrow"><span>BMI cut-offs</span><span class="chips" id="pfBmiScale" style="flex-wrap:nowrap"><button type="button" class="chip" data-b="std">Standard</button><button type="button" class="chip" data-b="lower">Lower</button></span></div>
+      <div class="rangenote" style="margin:-4px 0 10px">NICE recommends the lower cut-offs (overweight from 23, obesity from 27.5) for people of South Asian, Chinese, other Asian, Middle Eastern, Black African or African-Caribbean family background, who face health risks at a lower BMI.</div>
+      <div class="cfrow" style="margin-top:8px"><span>Activity</span></div>
+      <div class="chips" id="pfAct" style="margin-top:6px">
+      <button class="chip" data-k="sedentary" title="Sedentary: little or no exercise">Sedentary</button>
+      <button class="chip" data-k="light" title="Light: exercise 1-3 times/week">Light</button>
+      <button class="chip" data-k="moderate" title="Moderate: exercise 4-5 times/week">Moderate</button>
+      <button class="chip" data-k="active" title="Active: daily exercise or intense exercise 3-4 times/week">Active</button>
+      <button class="chip" data-k="very" title="Very Active: intense exercise 6-7 times/week">Very active</button>
+      <button class="chip" data-k="extra" title="Extra Active: very intense exercise daily, or physical job">Extra active</button>
+      </div>
+      <div id="hlActTip"></div>
+    </div>
+    <button class="bigbtn" id="bodyDone" type="button">Done</button>
   </section>
 
 <!-- PROGRESS -->
@@ -520,20 +556,28 @@
           <div class="hmlegend"><span>Less</span><i style="background:var(--card2)"></i><i style="background:var(--acc);opacity:.3"></i><i style="background:var(--acc);opacity:.55"></i><i style="background:var(--acc);opacity:.85"></i><i style="background:var(--acc)"></i><span>More</span><span style="margin-left:auto">tap a day to open it</span></div>
         </div>
       </div><!-- /punit data-pid="heatmap" -->
+      <div class="punit" data-pid="photos">
+        <div class="card">
+          <div class="cardttl"><span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3v10H4z"/><circle cx="12" cy="13.2" r="3.3"/></svg></span><b>Progress photos</b><span id="photoSum" class="hmstat"></span></div>
+          <div class="photostrip" id="photoStrip" style="margin-top:8px"></div>
+          <div class="rangenote" style="margin-top:2px">Same light and pose every few weeks shows change the scale can't.</div>
+        </div>
+      </div><!-- /punit data-pid="photos" -->
 
 
       
       <div class="punit" data-pid="auto">
         <div class="card">
           <div class="cardttl"><span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 3v4h-4"/></svg></span><b>Autopilot</b><span id="autoLastRun" style="margin-left:auto;font-size:11px;color:var(--muted)"></span></div>
-                    <div id="autoZoneP"></div>
+                    <div id="autoZoneP" class="nosign"></div>
         </div><!-- /card -->
       </div><!-- /punit data-pid="auto" -->
     </div><!-- /progOverview -->
   </section>
 
-  <!-- SETTINGS -->
-    <section class="view" id="view-profile">
+  <!-- PROFILE (2026.12.03): you, your plan, your body and data, Apple Health, habits, tools, settings.
+       Each panel carries a small section label; ≡ rearranges them. -->
+  <section class="view" id="view-profile">
     <div class="pf-head">
       <div class="pf-id">
         <button class="pf-avatar" id="pfAvatar" aria-label="Change profile photo"></button>
@@ -542,13 +586,9 @@
       <button class="pf-reorder" id="profReorderBtn" aria-label="Rearrange panels"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/><path d="m17 4 3 3-3 3"/></svg></button>
     </div>
     <div id="profPanels">
-      <div class="punit" data-pid="groceries">
-      <div class="card slim" style="margin-bottom:12px;">
-        <button class="srow" id="grocRow"><span class="sleft"><span class="sicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 8h13l-1.2 11a2 2 0 0 1-2 1.8h-6.6a2 2 0 0 1-2-1.8L5.5 8z"/><path d="M8.5 10V6.5a3.5 3.5 0 0 1 7 0V10"/></svg></span>Groceries</span><span class="sval"><b id="grocRowVal" style="color:var(--ink)"></b><span class="chev2">›</span></span></button>
-      </div>
-      </div>
       <div class="punit" data-pid="goals">
-      <button class="pfhero" id="pfGoalsHero">
+        <div class="pfsec">Your plan</div>
+        <button class="pfhero" id="pfGoalsHero">
         <span class="pfhero-chev">›</span>
         <span class="pfhero-lbl">Eat daily · <span id="pfHeroMode">—</span></span>
         <span class="pfhero-num"><b id="pfHeroGoal">—</b><span> kcal</span></span>
@@ -560,47 +600,52 @@
         </span>
       </button>
       </div>
-      <div class="punit" data-pid="streaks"><div class="pf-streaks" id="pfStreaks"></div></div>
-      <!-- 2026.11.30-a: Apple Health block — the heart is the button; its center shows your daily averages -->
-      <div class="punit" data-pid="health"><button class="pf-health" id="pfHealth" aria-label="Health data"></button></div>
-      <div class="punit" data-pid="cal" style="display:none"><div class="card progcard pf-cal" id="pfCal"></div></div>
-      <div class="punit" data-pid="metrics" style="display:none"><div class="pf-metrics" id="pfMetrics"></div></div>
-
+      <div class="punit" data-pid="body">
+        <div class="pfsec">About you</div>
+        <div class="card pf-body nosign" id="pfBody" role="button" tabindex="0" aria-label="About you: your stats and how your data matches">
+          <div class="pf-bodytop"><span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.6"/><path d="M5 20.5c.8-3.6 3.6-5.6 7-5.6s6.2 2 7 5.6"/></svg></span><span class="pf-bodytx"><b>Body &amp; data</b><span id="pfBodySub"></span></span><span class="chev2">›</span></div>
+          <div class="pf-metrics" id="pfMetrics"></div>
+          <div class="pf-match" id="pfMatch"></div>
+        </div>
+      </div>
+      <div class="punit" data-pid="health"><div class="pfsec">Apple Health</div><button class="pf-health" id="pfHealth" aria-label="Health data"></button></div>
+      <div class="punit" data-pid="streaks"><div class="pfsec">Habits</div><div class="pf-streaks" id="pfStreaks"></div></div>
+      <div class="punit" data-pid="tools">
+        <div class="pfsec">Tools</div>
+        <div class="card slim">
+          <button class="srow" id="grocRow"><span class="sleft"><span class="sicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 8h13l-1.2 11a2 2 0 0 1-2 1.8h-6.6a2 2 0 0 1-2-1.8L5.5 8z"/><path d="M8.5 10V6.5a3.5 3.5 0 0 1 7 0V10"/></svg></span>Groceries</span><span class="sval"><b id="grocRowVal" style="color:var(--ink)"></b><span class="chev2">›</span></span></button>
+          <button class="srow" id="medalCaseRow"><span class="sleft"><span class="sicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="14.5" r="4.5"/><path d="m9.2 10.8-2.7-7.3h3.6l1.9 4.4 1.9-4.4h3.6l-2.7 7.3"/></svg></span>Medals</span><span class="sval"><b id="medalCaseRowVal" style="color:var(--ink)"></b><span class="chev2">›</span></span></button>
+          <button class="srow" id="schedRow"><span class="sleft"><span class="sicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5"/><path d="M3.5 12.5h17"/></svg></span>Work schedule</span><span class="sval"><b id="schedRowVal" style="color:var(--ink)"></b><span class="chev2">›</span></span></button>
+        </div>
+      </div>
     </div>
     <div id="profReorder" hidden></div>
-    <!-- 2026.11.25-a: Settings stays pinned below the rearrangeable panels -->
-    <div class="card slim" style="margin-top:6px;margin-bottom:12px">
+    <div class="card slim" style="margin:22px 0 12px">
       <button class="srow" id="settingsRow"><span class="sleft"><span class="sicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>Settings</span><span class="sval"><span class="chev2">›</span></span></button>
     </div>
   </section>
 
+  <!-- SETTINGS (2026.12.03): profile, units, data & privacy, help. Medals and Work schedule moved to
+       Profile › Tools; progress photos to Progress. -->
   <section class="view" id="view-settings">
     <div class="topbar">
       <button class="tbtn" id="settingsBack" aria-label="Back">‹</button>
       <h1>Settings</h1>
       <div style="width:44px"></div>
     </div>
-<div id="profSettings">
-    <div class="slabel">Personalize</div>
+    <div id="profSettings">
+    <div class="slabel">Profile</div>
     <div class="card" style="margin-top:6px">
       <div class="pmeta" style="margin-bottom:2px"><input class="sname" id="sName" placeholder="Your name" autocomplete="off"></div>
       <div class="flabel" style="margin:14px 0 8px">App theme</div>
       <div class="themerow" id="themeRow"></div>
-      <div class="flabel" style="margin:14px 0 8px">Progress photos</div>
-      <div class="photostrip" id="photoStrip"></div>
     </div>
-    <input type="file" id="pPhotoFile" accept="image/*" style="display:none">
-    <input type="file" id="progPhotoFile" accept="image/*" style="display:none">
-    <div class="slabel">Schedule</div>
-    <div class="card slim" style="margin-top:6px;">
-      <button class="srow" id="schedRow"><span class="sleft"><span class="sicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5"/><path d="M3.5 12.5h17"/></svg></span>Work schedule</span><span class="sval"><b id="schedRowVal" style="color:var(--ink)"></b><span class="chev2">›</span></span></button>
+    <div class="slabel">Units</div>
+    <div class="card" style="margin-top:6px">
+      <div class="cfrow"><span>Measurements</span><span class="chips" id="pfUnits" style="margin:0"><button class="chip" data-u="imp">Imperial</button><button class="chip" data-u="met">Metric</button></span></div>
     </div>
-    <div class="slabel">More</div>
-    <div class="card slim" style="margin-top:6px;">
-      <button class="srow" id="medalCaseRow"><span class="sleft"><span class="sicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="14.5" r="4.5"/><path d="m9.2 10.8-2.7-7.3h3.6l1.9 4.4 1.9-4.4h3.6l-2.7 7.3"/></svg></span>Medals</span><span class="sval"><b id="medalCaseRowVal" style="color:var(--ink)"></b><span class="chev2">›</span></span></button>
-      <button class="srow" id="infoRow"><span class="sleft"><span class="sicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="1.1" fill="currentColor" stroke="none"/></svg></span>Info</span><span class="sval"><span class="chev2">›</span></span></button>
-    </div>
-    <div class="slabel">Data</div>
+    <div class="snote">Body weight, height, waist and water. Imperial: lb, ft/in, fl oz · Metric: kg, cm, mL.</div>
+    <div class="slabel">Data &amp; privacy</div>
     <div class="card slim" style="margin-top:6px;">
       <button class="srow" id="exportBtn"><span class="sleft"><span class="sicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v10.5"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M4.5 20h15"/></svg></span>Export data</span><span class="chev2">›</span></button>
       <button class="srow" id="importBtn"><span class="sleft"><span class="sicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 14.5V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="M4.5 20h15"/></svg></span>Restore backup</span><span class="chev2">›</span></button>
@@ -608,9 +653,14 @@
       <input type="file" id="importFile" accept="application/json,.json" style="display:none">
       <button class="srow danger" id="wipeBtn"><span class="sleft"><span class="sicon red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 7h15"/><path d="M9.5 7V4.8a.8.8 0 0 1 .8-.8h3.4a.8.8 0 0 1 .8.8V7"/><path d="M6.5 7l.9 13a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9l.9-13"/><path d="M10 11v5.5M14 11v5.5"/></svg></span>Erase data</span><span class="chev2">›</span></button>
     </div>
-    <div class="slabel">About</div>
-    <div class="privline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 1 1 7 0v2.5"/></svg>Private to this phone · nothing leaves your device</div>
+    <div class="privline"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 1 1 7 0v2.5"/></svg>Your data stays on this phone</div>
+    <div class="slabel">Help</div>
+    <div class="card slim" style="margin-top:6px;">
+      <button class="srow" id="infoRow"><span class="sleft"><span class="sicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.5"/><circle cx="12" cy="7.8" r="1.1" fill="currentColor" stroke="none"/></svg></span>Info</span><span class="sval"><span class="chev2">›</span></span></button>
+    </div>
     <div class="ver" id="appVer"></div>
+    <input type="file" id="pPhotoFile" accept="image/*" style="display:none">
+    <input type="file" id="progPhotoFile" accept="image/*" style="display:none">
   </div>
   </section>
 
@@ -1219,17 +1269,17 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.02-ae"></script>
-<script src="js/app.js?v=2026.12.02-ae"></script>
-<script src="js/gestures.js?v=2026.12.02-ae"></script>
-<script src="js/autopilot.js?v=2026.12.02-ae"></script>
-<script src="js/health.js?v=2026.12.02-ae"></script>
-<script src="js/meals.js?v=2026.12.02-ae"></script>
-<script src="js/combos.js?v=2026.12.02-ae"></script>
-<script src="js/supps.js?v=2026.12.02-ae"></script>
-<script src="js/workouts.js?v=2026.12.02-ae"></script>
-<script src="js/assistant.js?v=2026.12.02-ae"></script>
-<script src="js/talk.js?v=2026.12.02-ae"></script>
-<script src="js/boot.js?v=2026.12.02-ae"></script>
+<script src="js/core.js?v=2026.12.03-a"></script>
+<script src="js/app.js?v=2026.12.03-a"></script>
+<script src="js/gestures.js?v=2026.12.03-a"></script>
+<script src="js/autopilot.js?v=2026.12.03-a"></script>
+<script src="js/health.js?v=2026.12.03-a"></script>
+<script src="js/meals.js?v=2026.12.03-a"></script>
+<script src="js/combos.js?v=2026.12.03-a"></script>
+<script src="js/supps.js?v=2026.12.03-a"></script>
+<script src="js/workouts.js?v=2026.12.03-a"></script>
+<script src="js/assistant.js?v=2026.12.03-a"></script>
+<script src="js/talk.js?v=2026.12.03-a"></script>
+<script src="js/boot.js?v=2026.12.03-a"></script>
 </body>
 </html>
