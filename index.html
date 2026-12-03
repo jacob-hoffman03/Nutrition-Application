@@ -16,7 +16,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2026.12.02-z">
+<link rel="stylesheet" href="styles.css?v=2026.12.02-aa">
 </head>
 <body>
 <div id="app">
@@ -1043,6 +1043,7 @@
       <div class="cfsec">Type</div>
       <div class="cfcard"><div class="chips" id="cKindChips" style="padding:12px 0">
         <button type="button" class="chip sel" data-kind="food">Food</button>
+        <button type="button" class="chip" data-kind="combo">Made of foods</button>
         <button type="button" class="chip" data-kind="supp">Supplement</button>
       </div></div>
       <div id="cFoodServSec">
@@ -1088,7 +1089,21 @@
           <div class="chips" id="cDensChips" style="padding:2px 0 4px"></div>
           <div class="cnote" id="cDensHint" style="color:#b42318; display:none"></div>
         </div>
-        <div class="cfrow"><span><span class="req">*</span>Calories (kcal)</span><input id="cCal" type="number" inputmode="decimal" placeholder="Required"></div>
+        <div class="cfrow" id="cCalRow"><span><span class="req">*</span>Calories (kcal)</span><input id="cCal" type="number" inputmode="decimal" placeholder="Required"></div>
+      </div>
+      <!-- MADE OF FOODS (2026.12.02-aa): a food built from your own foods (a bacon, egg and cheese bagel = bacon ×5 + egg + cheese + bagel).
+           Its numbers are the ingredients added up; it logs as one entry. js/combos.js -->
+      <div id="cComboSec" style="display:none">
+        <div class="cfsec">Ingredients</div>
+        <div class="cfcard">
+          <div id="cIngList"></div>
+          <div style="padding:12px 0 14px"><button type="button" class="cphotobtn cing-addbtn" id="cIngAdd">+ Add ingredient</button></div>
+        </div>
+        <div class="cfcard">
+          <div class="cfrow"><span>Makes<span class="chint">servings in the whole thing · 1 for a sandwich, 6 for a pot of chili</span></span><input id="cMk" type="number" inputmode="decimal" min="0" step="any" value="1"></div>
+        </div>
+        <div class="cfsec" id="cIngTotHd">Per serving</div>
+        <div class="cfcard" id="cIngTot"></div>
       </div>
       <!-- RAW OR COOKED (2026.12.01-g): which weight the label's numbers are for, and how much it changes when cooked -->
       <div id="cCookSec">
@@ -1139,6 +1154,16 @@
         </div>
       </div>
       <button class="bigbtn" id="cSave">Save</button>
+    </div>
+    <!-- ingredient picker (2026.12.02-aa): your foods, a meal you already logged, or a new food -->
+    <div class="cingpick" id="cIngPick" hidden role="dialog" aria-label="Add ingredient">
+      <div class="cingpick-h"><b>Add ingredient</b><button type="button" class="wlink" id="cIngPickX">Done</button></div>
+      <div class="cingpick-s"><input id="cIngSearch" type="search" placeholder="Search your foods" autocomplete="off"></div>
+      <div class="cingpick-b">
+        <div id="cIngMeals"></div>
+        <button type="button" class="cphotobtn cing-new" id="cIngNew">+ New food</button>
+        <div id="cIngResults"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -1193,16 +1218,17 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.02-z"></script>
-<script src="js/app.js?v=2026.12.02-z"></script>
-<script src="js/gestures.js?v=2026.12.02-z"></script>
-<script src="js/autopilot.js?v=2026.12.02-z"></script>
-<script src="js/health.js?v=2026.12.02-z"></script>
-<script src="js/meals.js?v=2026.12.02-z"></script>
-<script src="js/supps.js?v=2026.12.02-z"></script>
-<script src="js/workouts.js?v=2026.12.02-z"></script>
-<script src="js/assistant.js?v=2026.12.02-z"></script>
-<script src="js/talk.js?v=2026.12.02-z"></script>
-<script src="js/boot.js?v=2026.12.02-z"></script>
+<script src="js/core.js?v=2026.12.02-aa"></script>
+<script src="js/app.js?v=2026.12.02-aa"></script>
+<script src="js/gestures.js?v=2026.12.02-aa"></script>
+<script src="js/autopilot.js?v=2026.12.02-aa"></script>
+<script src="js/health.js?v=2026.12.02-aa"></script>
+<script src="js/meals.js?v=2026.12.02-aa"></script>
+<script src="js/combos.js?v=2026.12.02-aa"></script>
+<script src="js/supps.js?v=2026.12.02-aa"></script>
+<script src="js/workouts.js?v=2026.12.02-aa"></script>
+<script src="js/assistant.js?v=2026.12.02-aa"></script>
+<script src="js/talk.js?v=2026.12.02-aa"></script>
+<script src="js/boot.js?v=2026.12.02-aa"></script>
 </body>
 </html>

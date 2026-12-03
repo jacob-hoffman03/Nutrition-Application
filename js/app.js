@@ -643,7 +643,8 @@ function delDefaultFood(name){
   save(); renderFoods();
 }
 function delCustomFood(name){
-  if(!confirm(`Delete "${name}"? Your past log entries keep their data.`)) return;
+  const usedIn = (S.customFoods||[]).filter(c=>Array.isArray(c.ing) && c.ing.some(it=>it.n===name)).map(c=>c.n);
+  if(!confirm(`Delete "${name}"? Your past log entries keep their data.`+(usedIn.length ? ` ${usedIn.join(", ")} keep${usedIn.length===1 ? "s" : ""} its numbers as an ingredient.` : ""))) return;
   /* bake the photo into past entries first — they resolve the library by name,
      which is about to disappear */
   const doomed = (S.customFoods||[]).find(f=>f.n===name);
@@ -696,6 +697,7 @@ function foodRowHtml(f){
 }
 function foodRowSub(f){
   let sub = Math.round(f.cal)+" kcal · "+esc(f.s);
+  if(Array.isArray(f.ing) && f.ing.length) sub += " · "+f.ing.length+" ingredient"+(f.ing.length===1 ? "" : "s"); /* 2026.12.02-aa */
   if(foodPer100 && f.kind!=="supp"){
     const g = foodGrams(f);
     sub = g>0 ? Math.round(f.cal/g*100)+" kcal · P "+r1(f.p/g*100)+" · C "+r1(f.c/g*100)+" · F "+r1(f.f/g*100)+" per 100 g"
@@ -900,6 +902,7 @@ function editCustomFood(name){
   cGroc = isGrocery(f); cGrocTouched = true; paintCGroc();
   document.querySelector("#csheet h2").textContent = cForkOf ? "Edit Food" : "Edit Custom Food";
   document.getElementById("cSave").textContent = "Save changes";
+  if(typeof comboLoad==="function") comboLoad(f); /* a food made of foods opens with its ingredients */
   customFromSheet = false; csheet.classList.add("open");
 }
 function resetCustomForm(){
@@ -938,10 +941,13 @@ function resetCustomForm(){
   const sv = document.getElementById("cServ"); sv.dataset.dirty = "";
   document.getElementById("cCal").placeholder = "Required";
   paintCGrams(); paintCWt();
+  if(typeof comboReset==="function") comboReset();
 }
 document.getElementById("newCustomBtn").onclick = ()=>{ resetCustomForm(); customFromSheet = false; csheet.classList.add("open"); };
 document.getElementById("cScrim").onclick = closeCustom;
-function closeCustom(){ csheet.classList.remove("open"); if(customFromSheet){ customFromSheet = false; sheet.classList.add("open"); } }
+function closeCustom(){
+  if(typeof comboCancelIngredient==="function" && comboCancelIngredient()) return; /* closing a new ingredient goes back to its food */
+  csheet.classList.remove("open"); if(customFromSheet){ customFromSheet = false; sheet.classList.add("open"); } }
 document.getElementById("cX").onclick = closeCustom;
 document.getElementById("cPhotoBtn").onclick = ()=>document.getElementById("cPhotoFile").click();
 document.getElementById("cPhotoDel").onclick = ()=>{ document.getElementById("cPhotoFile").value=""; setCPhoto(""); };
@@ -972,7 +978,17 @@ function pctAmt(n, id){
   }
   return v;
 }
+/* a renamed food takes its log entries, star, serving memory and grocery flag along */
+function renameFoodRefs(oldN, newN){
+  if(!oldN || oldN===newN) return;
+  Object.values(S.days||{}).forEach(d=>MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{ if(e.n===oldN) e.n = newN; })));
+  const fi = S.favorites.indexOf(oldN); if(fi>=0) S.favorites[fi] = newN;
+  /* keep the serving memory and grocery flag with the renamed food (2026.12.01-c) */
+  if(S.lastServ && S.lastServ[oldN]){ S.lastServ[newN] = S.lastServ[oldN]; delete S.lastServ[oldN]; }
+  if(S.grocFlags && typeof S.grocFlags[oldN]==="boolean"){ S.grocFlags[newN] = S.grocFlags[oldN]; delete S.grocFlags[oldN]; }
+}
 document.getElementById("cSave").onclick = ()=>{
+  if(cKind==="combo"){ comboSave(); return; } /* 2026.12.02-aa: made of foods (js/combos.js) */
   const n = document.getElementById("cName").value.trim();
   if(!n){ alert("Give it a name."); return; }
   const isSupp = cKind==="supp";
@@ -1055,19 +1071,17 @@ document.getElementById("cSave").onclick = ()=>{
     if(rec.n!==cEditing && S.customFoods.some(x=>x.n===rec.n)){ alert("You already have a food called \""+rec.n+"\"."); return; }
     const ix = S.customFoods.findIndex(x=>x.n===cEditing);
     if(ix>=0){ rec.createdAt = S.customFoods[ix].createdAt || rec.createdAt; S.customFoods[ix] = rec; }
-    if(rec.n!==cEditing){
-      Object.values(S.days||{}).forEach(d=>MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{ if(e.n===cEditing) e.n = rec.n; })));
-      const fi = S.favorites.indexOf(cEditing); if(fi>=0) S.favorites[fi] = rec.n;
-      /* keep the serving memory and grocery flag with the renamed food (2026.12.01-c) */
-      if(S.lastServ && S.lastServ[cEditing]){ S.lastServ[rec.n] = S.lastServ[cEditing]; delete S.lastServ[cEditing]; }
-      if(S.grocFlags && typeof S.grocFlags[cEditing]==="boolean"){ S.grocFlags[rec.n] = S.grocFlags[cEditing]; delete S.grocFlags[cEditing]; }
-    }
+    if(rec.n!==cEditing) renameFoodRefs(cEditing, rec.n);
+    /* 2026.12.02-aa: foods made of this one pick up its new numbers (past log entries don't change) */
+    if(typeof comboRefresh==="function") comboRefresh(cEditing, rec);
   } else {
     S.customFoods.push(rec);
   }
   if(cForkOf){ (S.deletedFoods = S.deletedFoods || []).push(cForkOf); cForkOf = null; }
   resetCustomForm();
-  save(); renderFoods(); csheet.classList.remove("open");
+  save(); renderFoods();
+  if(typeof comboAfterSave==="function" && comboAfterSave(rec)) return; /* a new ingredient: back to the food it's going into */
+  csheet.classList.remove("open");
   if(customFromSheet){ customFromSheet = false; renderSheetResults(document.getElementById("sheetSearch").value); sheet.classList.add("open"); }
 };
 
@@ -1284,6 +1298,7 @@ document.querySelectorAll("#cKindChips .chip").forEach(c=>c.onclick=()=>{
   if(cKind==="supp") paintCWhen();
   paintCGrams();
   document.getElementById("cGrams").placeholder = cKind==="supp" ? "Optional" : "Required";
+  if(typeof comboMode==="function") comboMode(cKind==="combo");
 });
 /* Default nutrient rows for the SUPPLEMENT builder, from FDA label research (2026-09-18):
    the most common dietary ingredients on Supplement Facts labels.

@@ -94,6 +94,18 @@ async function main() {
     ok(w.eval("S.diaryPanels.energy") === 0 && JSON.parse(w.localStorage.getItem("fuel.v1")).diaryPanels.energy === 0, "closing it saves to the data in use");
   }
 
+  console.log("two foods with one name become one (2026.12.02-aa)");
+  {
+    const old = { n: "Chicken breast", s: "4 oz (113 g)", g: 113, cal: 120, p: 26, c: 0, f: 1.5, kind: "food", img: "data:image/png;base64,AAAA" };
+    const nu = { n: "Chicken breast", s: "4 oz (113 g)", g: 113, cal: 187, p: 35, c: 0, f: 4, kind: "food" };
+    const w = boot({ "fuel.v1": JSON.stringify(state("Phone", { customFoods: [old, { n: "Rice", s: "1 cup (158 g)", g: 158, cal: 205, p: 4, c: 45, f: 0.4, kind: "food" }, nu] })) });
+    await tick();
+    const ev = x => w.eval(x);
+    ok(ev("S.customFoods.filter(f=>f.n==='Chicken breast').length") === 1 && ev("S.customFoods.length") === 2, "one Chicken breast left, Rice untouched");
+    ok(ev("findFood('Chicken breast').cal") === 187 && ev("myFoods().find(f=>f.n==='Chicken breast').cal") === 187, "every lookup gets the same (newest) numbers");
+    ok(ev("findFood('Chicken breast').img") === old.img, "the older copy's photo carries over");
+  }
+
   console.log("helper undo keeps weigh-ins logged since");
   {
     const w = boot({ "fuel.v1": JSON.stringify(state("Phone", { weights: [{ d: "2026-11-20", w: 171 }] })) });
