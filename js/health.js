@@ -1066,7 +1066,7 @@ function hlTodayCard(t){
   if(o && !o.need && o.plan!=null){
     const goal = o.burn + o.plan, left = Math.round(goal - o.eaten);
     html += '<div class="hl-frow hl-tdfuel"><span><b>'+(left>0 ? 'Eat about '+hlFmt(left)+' more today' : left<0 ? hlFmt(-left)+' over today’s target' : 'Right on today’s target')+'</b><span>'
-      + hlFmt(o.eaten)+' eaten of '+hlFmt(goal)+(o.extra>0 ? ' (your '+hlFmt(o.maint+o.plan)+' goal + '+hlFmt(o.extra)+' extra burned)' : ' for your plan')+'</span></span></div>';
+      + hlFmt(o.eaten)+' eaten of '+hlFmt(goal)+(o.extra>0 ? ' (your '+hlFmt(o.maint+o.plan)+' goal + '+hlFmt(o.extra)+' workout, as on the dial)' : t.extra>0 ? ' for your plan · workout left out' : ' for your plan')+'</span></span></div>';
   }
   if(t.ae==null && hlAWAny) html += '<div class="hl-note">Your watch’s calories for today aren’t in this export yet. Open the Fitness app on your iPhone so your watch syncs, then export again.</div>';
   html += '<div class="hl-note">Export again after a workout and import it to update today. Averages and heart checks use full days only.</div></div>';
@@ -1272,6 +1272,7 @@ async function hlImport(file){
      so it repaints now; today's and yesterday's new workouts are named in a toast */
   if(!hlErr){
     if(typeof woOnImport==="function") woOnImport(prevWo, hlLoad()); /* first: marks the new rows to glow */
+    if(typeof save==="function" && typeof S!=="undefined") save(); /* 2026.12.02-ad: stamps today's workout extra on the day */
     if(typeof renderDiary==="function") renderDiary();
   }
 }

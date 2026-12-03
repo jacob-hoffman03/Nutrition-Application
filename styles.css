@@ -2689,3 +2689,9 @@ input[type=range]::-moz-range-thumb{border-color:var(--acc);}
 .hl-tdx{font-style:normal;font-weight:800;color:var(--good-ink,var(--green));}
 .hl-tdfuel span b{color:var(--ink);}
 .wo-row.wo-live b{color:var(--ink);}
+
+/* ===== 2026.12.02-ad: the dial's workout stage (Apple Health) ===== */
+.dial .dwork{position:absolute; top:8%; left:50%; transform:translateX(-50%); padding:1px 8px; border-radius:999px; background:#fde6d4; color:#7a3a0c; font-size:10px; font-size:3.6cqw; font-weight:700; line-height:1.5; white-space:nowrap; cursor:pointer; -webkit-tap-highlight-color:transparent;} /* sits in the open space above "Eaten", clear of the score arcs */
+.dial .dwork[hidden]{display:none;}
+.dial .dwork.off{background:rgba(255,255,255,.16); color:rgba(255,255,255,.8); text-decoration:line-through; text-decoration-thickness:1px;}
+.dial .dwork:focus-visible{outline:2px solid #fff; outline-offset:2px;}

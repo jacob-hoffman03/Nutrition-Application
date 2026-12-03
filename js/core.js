@@ -65,11 +65,30 @@ function stampDayGoals(){
   const mt = +g.maintenance>0 ? Math.round(+g.maintenance) : 0, act = (g.profile||{}).activityKey || "";
   Object.keys(S.days||{}).forEach(ds=>{
     const d = S.days[ds]; if(!d || !d.meals) return;
-    if(ds===today){ if(dayHasData(d)){ d.goal = tot; if(mac) d.mac = mac; if(mt){ d.maint = mt; d.act = act; } } }
+    if(ds===today){ if(dayHasData(d)){ d.goal = tot; if(mac) d.mac = mac; if(mt){ d.maint = mt; d.act = act; }
+      /* 2026.12.02-ad: the workout extra from today's Apple Health export stays with the day */
+      const lx = typeof hlLive==="function" ? hlLive() : null; if(lx && lx.extra>0){ d.hlx = lx.extra; d.hlxAt = lx.at; } else { delete d.hlx; delete d.hlxAt; } } }
     else if(dayHasData(d)){ if(!(+d.goal>0)) d.goal = tot; if(!d.mac && mac) d.mac = mac; if(!(+d.maint>0) && mt){ d.maint = mt; d.act = act; } }
   });
 }
-function dayGoal(ds){ const d = S.days && S.days[ds]; return d && +d.goal>0 ? +d.goal : goalTotal(); }
+function dayGoal(ds){ const d = S.days && S.days[ds]; return (d && +d.goal>0 ? +d.goal : goalTotal()) + dayWorkBurn(ds); }
+/* 2026.12.02-ad: on a day you trained, what Apple Health says you moved above a usual day (see
+   hlToday in health.js) joins that day's goal as its own stage: maintenance, workout, surplus.
+   Today it's read live from today's export (and stamped on the day as you log); a past day keeps
+   what was stamped on it. A tap on the
+   orange chip in the dial leaves it out for that day. */
+function dayWorkBurn(ds){
+  const d = S.days && S.days[ds];
+  if(d && d.hlxOff) return 0;
+  if(ds===todayStr()){ const L = typeof hlLive==="function" ? hlLive() : null; return L && L.extra>0 ? L.extra : 0; } /* today: only a live export from today */
+  return d && +d.hlx>0 ? +d.hlx : 0;
+}
+/* the burn the day could add, on or off, and when it was measured (for the chip) */
+function dayWorkInfo(ds){
+  const d = (S.days && S.days[ds]) || {}, isT = ds===todayStr(), L = isT && typeof hlLive==="function" ? hlLive() : null;
+  const k = isT ? (L && L.extra>0 ? L.extra : 0) : (+d.hlx>0 ? +d.hlx : 0);
+  return k>0 ? {k, at: L ? L.at : (d.hlxAt||""), off: !!d.hlxOff} : null;
+}
 /* the maintenance and activity level a past day was logged under (today and unstamped days: your current ones) */
 function dayPast(ds){ return !!ds && ds < todayStr(); }
 function dayMaint(ds){ const d = S.days && S.days[ds], cur = +((S.goals||{}).maintenance)||0; return dayPast(ds) && d && +d.maint>0 ? +d.maint : cur; }
@@ -201,7 +220,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.02-ac";
+const APP_VERSION = "2026.12.02-ad";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -1260,7 +1279,9 @@ function lockTap(b, ks, onSingle){
 /* ============ STATUS / ZONES ============ */
 function statusInfo(){
   const k = viewDate(), t = totals(k), g = S.goals;
-  const mCal = g.maintenance>0?g.maintenance:0, sAdd = g.surplus>0?g.surplus:0, tCal = mCal+sAdd, eCal = t.cal;
+  /* 2026.12.02-ad: on a training day the zone is measured against today's burn (maintenance + the workout extra) */
+  const base = g.maintenance>0?g.maintenance:0, xw = base>0 ? dayWorkBurn(k) : 0;
+  const mCal = base+xw, sAdd = g.surplus>0?g.surplus:0, tCal = mCal+sAdd, eCal = t.cal, mWord = xw ? "today's burn" : "maintenance";
   const defc = Math.round(mCal-eCal), dpct = mCal>0?Math.round(defc/mCal*100):0;
   const pAte = Math.round(t.p||0), pGoal = g.protein||0, lowP = pGoal>0 && pAte < pGoal*0.8;
   let cls,title,det,grad;
@@ -1270,7 +1291,7 @@ function statusInfo(){
   }else if(eCal < mCal){
     cls="deficit"; title="Calorie deficit"; grad="linear-gradient(90deg,"+CLR.bad+","+mixHex(CLR.bad, CLR.mid, .45)+")"; /* 2026.12.02-s: red, blending toward yellow */
     const tier = defc>=500 ? "deep enough to stall muscle gain" : defc>=250 ? "big enough to slow gains if it keeps up" : "small gap — closable with a snack";
-    det = defc.toLocaleString()+" cal under maintenance ("+dpct+"%) — "+tier;
+    det = defc.toLocaleString()+" cal under "+mWord+" ("+dpct+"%) — "+tier;
     if(lowP) det += ". Protein only "+pAte+"g of "+pGoal+"g — low protein makes a deficit cost more muscle";
   }else if(eCal < tCal){
     cls="surplus"; title="Past maintenance"; grad="linear-gradient(90deg,"+mixHex(CLR.bad, CLR.mid, .6)+","+CLR.mid+")"; /* medium: orange into yellow */
@@ -1278,12 +1299,12 @@ function statusInfo(){
     if(lowP) det += " · protein "+pAte+"g of "+pGoal+"g";
   }else{
     cls="ontrack"; title="On track"; grad="linear-gradient(90deg,"+mixHex(CLR.mid, CLR.good, .55)+","+CLR.good+")"; /* good: yellow-green into green */
-    det = "+"+Math.round(eCal-mCal).toLocaleString()+" over maintenance — gaining zone";
+    det = "+"+Math.round(eCal-mCal).toLocaleString()+" over "+mWord+" — gaining zone";
   }
-  return {cls,title,det,grad,eCal,mCal,tCal};
+  return {cls,title,det,grad,eCal,mCal,tCal,xw};
 }
 function renderZoneSheet(){
-  const g = S.goals, m = g.maintenance>0?g.maintenance:0, tc = m + (g.surplus>0?g.surplus:0);
+  const g = S.goals, xw = g.maintenance>0 ? dayWorkBurn(viewDate()) : 0, m = (g.maintenance>0?g.maintenance:0) + xw, tc = m + (g.surplus>0?g.surplus:0);
   const zrow = (color, icon, name, range, html) =>
     `<div class="zonerow"><span class="zdot" style="background:${color}">${icon}</span><div><b>${name} <span class="zrange">${range}</span></b><p>${html}</p></div></div>`;
   const st = statusInfo();
@@ -1295,7 +1316,7 @@ function renderZoneSheet(){
       "Past maintenance. You're in surplus territory — close the gap to hit your full gaining target.") +
     zrow(CLR.good, ICONS.check, "On track", Math.round(tc).toLocaleString()+"+ cal",
       "Daily target hit: maintenance covered plus your full surplus, for growth.") +
-    `<div class="zonefoot">Zones come from your goals: ${Math.round(m).toLocaleString()} maintenance + ${Math.round(g.surplus>0?g.surplus:0).toLocaleString()} surplus. The bar fills with the color of your current zone; the tick marks maintenance.<br><br>General nutrition research, not medical advice.</div>`;
+    `<div class="zonefoot">Zones come from your goals: ${Math.round(m-xw).toLocaleString()} maintenance${xw ? " + "+Math.round(xw).toLocaleString()+" workout (Apple Health)" : ""} + ${Math.round(g.surplus>0?g.surplus:0).toLocaleString()} surplus. The bar fills with the color of your current zone; the tick marks maintenance.<br><br>General nutrition research, not medical advice.</div>`;
 }
 
 /* ============ WATER TARGET (research-based, auto) ============ */
@@ -1458,20 +1479,54 @@ function dialFill(el, frac){
   el.setAttribute("stroke-dasharray", (f*100).toFixed(2)+" 100");
   el.classList.toggle("dnone", !(f>0)); /* a zero dash would still draw a round dot */
 }
-function ringPaint(eCal, mCal, tCal){
-  const sGoal = tCal - mCal, hasSur = mCal>0 && sGoal>0;
-  const mFrac = mCal>0 ? eCal/mCal : 0, sFrac = hasSur ? Math.max(eCal-mCal,0)/sGoal : 0;
+/* 2026.12.02-ad: xw = today's workout extra (Apple Health). It fills orange after maintenance and
+   before the surplus, laid over the same arc; with no surplus it's the last stage and turns green
+   at the goal. */
+function ringPaint(eCal, mCal, tCal, xw){
+  xw = mCal>0 && xw>0 ? xw : 0;
+  const sGoal = tCal - mCal - xw, hasSur = mCal>0 && sGoal>0;
+  const mFrac = mCal>0 ? eCal/mCal : 0, wFrac = xw ? Math.max(eCal-mCal,0)/xw : 0, sFrac = hasSur ? Math.max(eCal-mCal-xw,0)/sGoal : 0;
   dialFill($("ringMaint"), mFrac);
+  const work = $("ringWork");
+  if(work){ dialFill(work, wFrac); work.style.stroke = !hasSur && xw && eCal >= tCal ? CLR.good : MEAL_COLOR.workout; }
   const surp = $("ringSurp");
   dialFill(surp, sFrac);
   surp.style.stroke = hasSur && eCal >= tCal ? CLR.good : CLR.mid; /* the surplus laid over maintenance: yellow while it fills, green at the goal (2026.12.02-ab) */
   /* on a bulk the outer arc stops at maintenance and the rest shows as surplus; maintaining, maintenance is the whole goal */
-  const mPct = mCal>0 ? Math.round((hasSur ? Math.min(mFrac,1) : mFrac)*100) : null;
+  const mPct = mCal>0 ? Math.round((hasSur || xw ? Math.min(mFrac,1) : mFrac)*100) : null;
+  const wPct = xw ? Math.round((hasSur ? Math.min(wFrac,1) : wFrac)*100) : null;
   const mp = $("maintPctH"); if(mp) mp.textContent = mPct===null ? "–" : mPct+"%";
+  const wl = $("workLblH"), wp = $("workPctH");
+  if(wl) wl.textContent = xw ? "  ·  WORKOUT " : "";
+  if(wp) wp.textContent = xw ? wPct+"%" : "";
   const sp = $("surpPctH"); if(sp) sp.textContent = hasSur ? Math.round(sFrac*100)+"%" : mCal>0 ? "OFF" : "–";
   const ca = $("calArcs");
-  if(ca) ca.setAttribute("aria-label", mPct===null ? "Your calorie goal" : "Maintenance "+mPct+"%"+(hasSur ? ", surplus "+Math.round(sFrac*100)+"%" : "")+". Your calorie goal");
+  if(ca) ca.setAttribute("aria-label", mPct===null ? "Your calorie goal" : "Maintenance "+mPct+"%"+(xw ? ", workout "+wPct+"%" : "")+(hasSur ? ", surplus "+Math.round(sFrac*100)+"%" : "")+". Your calorie goal");
 }
+/* 2026.12.02-ad: the orange chip above "Eaten": "+600 workout" (the time is in its label and Gain or lose). A tap leaves it out of
+   that day (and back in); the tap stays on the chip, not the helper behind it. */
+function paintWorkChip(ds, on){
+  const c = $("dWork"); if(!c) return;
+  const w = on ? dayWorkInfo(ds) : null;
+  c.hidden = !w;
+  if(!w){ c.textContent = ""; return; }
+  const n = "+"+Math.round(w.k).toLocaleString();
+  c.classList.toggle("off", w.off);
+  c.textContent = w.off ? n+" workout · off" : n+" workout";
+  c.title = "Apple Health"+(w.at ? ", "+w.at : "")+": moved "+n+" kcal above a usual day";
+  c.setAttribute("aria-label", w.off ? "Workout burn of "+n+" kcal from Apple Health is left out. Tap to count it."
+    : n+" kcal workout burn from Apple Health"+(w.at ? " at "+w.at : "")+" is in today's goal. Tap to leave it out.");
+  c.setAttribute("aria-pressed", String(!w.off));
+}
+function toggleWorkChip(e){
+  if(e){ e.stopPropagation(); e.preventDefault(); }
+  const ds = viewDate(), d = day();
+  if(d.hlxOff) delete d.hlxOff; else d.hlxOff = 1;
+  save(); renderDiary();
+  if(typeof showToast==="function") showToast(d.hlxOff ? "Workout burn left out of this day's goal" : "Workout burn counts toward this day's goal");
+}
+{ const c = document.getElementById("dWork");
+  if(c){ c.addEventListener("click", toggleWorkChip); c.addEventListener("keydown", e=>{ if(e.key==="Enter" || e.key===" ") toggleWorkChip(e); }); } }
 /* ============ MEAL-TIME LEARNING ============
    Every food log records minutes-since-midnight per meal (last 30 kept,
    tagged work/off day). That trains the meal-timing insights and gives
@@ -1543,7 +1598,7 @@ function weightOutlook(ds){
      (a workout), so "eat N more" stays right after you train. Maintenance already counts a usual
      day's moving; the goal on the dial doesn't change. */
   const live = ds===todayStr() && typeof hlLive==="function" ? hlLive() : null;
-  const extra = live && live.extra>0 ? live.extra : 0, burn = maint + extra;
+  const extra = dayWorkBurn(ds), burn = maint + extra; /* 2026.12.02-ad: the dial's workout stage, same number */
   const eaten = totals(ds).cal, done = dayDone(ds), bal = eaten - burn;
   const dir = bal > OUTLOOK_EVEN ? "gain" : bal < -OUTLOOK_EVEN ? "lose" : "even";
   /* pace: your last 7 fully logged days (up to 14 back). A day with only breakfast logged
@@ -1553,7 +1608,7 @@ function weightOutlook(ds){
   for(let i = 1; i <= 14; i++){
     const k = (function(){ const d = new Date(ds+"T12:00:00"); d.setDate(d.getDate()-i); return dstr(d); })();
     if(!dayDone(k) || (typeof isLocked==="function" && isLocked(k))) continue;
-    const c = totals(k).cal; if(c > 0) raw.push({c, m:dayMaint(k)});
+    const c = totals(k).cal; if(c > 0) raw.push({c, m:dayMaint(k)+dayWorkBurn(k)});
   }
   const srt = raw.map(x=>x.c).sort((a,b)=>a-b), med = srt.length ? srt[Math.floor(srt.length/2)] : 0;
   const days = []; let skipped = 0;
@@ -1634,7 +1689,7 @@ function paintOutlook(){
   set(o.dir, head, W(o.lb, 2),
     '<div class="wo-sub">'+esc(sub)+'</div><div class="wo-rows">'+rows.join("")+'</div>'+
     (off ? '<div class="wo-warn">Log and scale differ by '+W(Math.abs(o.paceLbWk - o.scaleLbWk)).slice(1)+'/wk — the Calorie Check on Progress can fix your maintenance.</div>' : '')+
-    '<details class="isrc wo-note"><summary>How this is worked out</summary><div class="irow">Eaten minus what you burn (your maintenance), at about 3,500 kcal per lb of body tissue. Real change runs a little slower over months (Hall 2011), and the scale also moves with water day to day.'+(L && L.paceA!=null ? ' With today’s Apple Health export, what you’ve moved above a usual day (your average active calories) is added to today’s burn; your maintenance already counts a usual day. The goal on the dial stays the same.' : '')+'</div></details>');
+    '<details class="isrc wo-note"><summary>How this is worked out</summary><div class="irow">Eaten minus what you burn (your maintenance), at about 3,500 kcal per lb of body tissue. Real change runs a little slower over months (Hall 2011), and the scale also moves with water day to day.'+(L && L.paceA!=null ? ' With today’s Apple Health export, what you’ve moved above a usual day (your average active calories) is added to today’s burn and to the goal on the dial (the orange Workout stage); your maintenance already counts a usual day. Tap the orange chip in the dial to leave it out.' : '')+'</div></details>');
 }
 function renderDiary(){
   const k = viewDate(), d = day(), g = S.goals, t = totals(k);
@@ -1649,10 +1704,12 @@ function renderDiary(){
   $("daySub").textContent = dt.toLocaleDateString(undefined,{weekday:"long", month:"short", day:"numeric"});
   $("calEaten").textContent = Math.round(t.cal).toLocaleString();
   const mCal = g.maintenance>0 ? g.maintenance : 0;
-  const tCal = mCal + (g.surplus>0 ? g.surplus : 0);
+  const xw = mCal>0 ? dayWorkBurn(k) : 0; /* 2026.12.02-ad: today's workout extra from Apple Health */
+  const tCal = mCal + xw + (g.surplus>0 ? g.surplus : 0);
   const left = tCal - t.cal, eCal = t.cal;
   $("progPct").textContent = (tCal>0 ? Math.round(t.cal/tCal*100) : 0)+"%";
-  ringPaint(eCal,mCal,tCal);
+  ringPaint(eCal,mCal,tCal,xw);
+  paintWorkChip(k, mCal>0);
   /* 2026.11.30-d: with no goal yet (profile incomplete) there is nothing to be "over" —
      the ring used to read "906 over · +906 SUR" on a fresh profile. Labels are spelled out. */
   const fsur = $("flagSur");
@@ -1660,8 +1717,8 @@ function renderDiary(){
   else{
     $("flagKcal").textContent = left >= 0 ? Math.round(left).toLocaleString()+" kcal left" : Math.round(-left).toLocaleString()+" kcal over";
     if(!(g.surplus>0)){ fsur.textContent = ""; fsur.classList.remove("on"); } /* maintaining: the surplus line has nothing to say */
-    else if(eCal > mCal){ fsur.textContent = "+"+Math.round(eCal-mCal).toLocaleString()+" surplus"; fsur.classList.add("on"); }
-    else { fsur.textContent = Math.round(mCal-eCal).toLocaleString()+" to surplus"; fsur.classList.remove("on"); }
+    else if(eCal > mCal+xw){ fsur.textContent = "+"+Math.round(eCal-mCal-xw).toLocaleString()+" surplus"; fsur.classList.add("on"); }
+    else { fsur.textContent = Math.round(mCal+xw-eCal).toLocaleString()+" to surplus"; fsur.classList.remove("on"); }
   }
   const dc = dayCost(d), dcEl = $("dayCost");
   if(dc>0.004){
@@ -2076,7 +2133,8 @@ function openCloseSheet(){
       " your "+Math.round(tCal).toLocaleString()+" target.";
   } else hi = "Log a few more days and this space will read your week back to you.";
   const stat = (v,tg)=> v>=tg ? ["Met","met"] : v>=tg*0.9 ? ["Close","close"] : ["Short",""];
-  const cs = tCal>0 ? stat(t.cal, tCal) : ["—",""];
+  const xwC = mCal>0 ? dayWorkBurn(k) : 0; /* 2026.12.02-ad */
+  const cs = tCal>0 ? stat(t.cal, tCal+xwC) : ["—",""];
   const ps = pT>0 ? stat(t.p, pT) : ["—",""];
   /* 5-week pace: your measured weight trend first, else your recent eating average.
      Never today's partial log — an empty morning once projected −25 lb. */
@@ -2094,7 +2152,7 @@ function openCloseSheet(){
   }
   document.getElementById("closeBody").innerHTML =
     '<div class="closehi">'+hi+'</div>'+
-    (tCal>0 ? '<div class="closerow"><span>Calories</span><b>'+Math.round(t.cal).toLocaleString()+' / '+Math.round(tCal).toLocaleString()+'</b><span class="cstat '+cs[1]+'">'+cs[0]+'</span></div>' : "")+
+    (tCal>0 ? '<div class="closerow"><span>Calories'+(xwC ? '<small> incl. +'+Math.round(xwC).toLocaleString()+' workout</small>' : '')+'</span><b>'+Math.round(t.cal).toLocaleString()+' / '+Math.round(tCal+xwC).toLocaleString()+'</b><span class="cstat '+cs[1]+'">'+cs[0]+'</span></div>' : "")+
     (pT>0 ? '<div class="closerow"><span>Protein</span><b>'+Math.round(t.p)+' / '+Math.round(pT)+'g</b><span class="cstat '+ps[1]+'">'+ps[0]+'</span></div>' : "")+
     proj+
     '<button class="bigbtn" id="closeConfirm" style="margin-top:12px">'+(d.closed ? "Reopen day" : "Close day")+'</button>';

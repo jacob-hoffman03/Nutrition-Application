@@ -51,7 +51,7 @@ function health(ev, time, today, extra) {
 
   const o = ev("weightOutlook(todayStr())");
   ok(o.extra === 600 && o.burn === M + 600 && near(o.bal, 1500 - M - 600), "the diary's burn today = maintenance + the extra: " + o.burn);
-  ok($("flagKcal").textContent === leftBefore && ev("goalTotal()") === G, "the dial's goal and kcal left don't change: " + leftBefore);
+  ok(ev("goalTotal()") === G && ev("dayGoal(todayStr())") === G + 600, "your goal stays; today's goal adds the workout (2026.12.02-ad)");
   const body = $("woBody").textContent;
   ok(/Burned so far/.test(body) && /Apple Health, 2:30 PM/.test(body) && /1,950 kcal/.test(body), "Gain or lose shows burned so far with the export time");
   ok(/On pace today/.test(body) && /600 above a usual day/.test(body), "…and today's pace above a usual day");
@@ -67,7 +67,35 @@ function health(ev, time, today, extra) {
   ok(/Steps\s*8,000/.test(ct) && /Exercise\s*60/.test(ct), "steps and exercise minutes so far");
   ok(/Strength/.test(ct) && /10:00 AM · 55 min · 380 kcal/.test(ct), "today's workout listed");
   ok(/On pace for 2,873 kcal/.test(ct) && /\+600 kcal more than a usual day/.test(ct), "on pace for the day, +600");
-  ok(ct.indexOf("Eat about " + f(G + 600 - 1500) + " more today") >= 0 && ct.indexOf("1,500 eaten of " + f(G + 600)) >= 0 && ct.indexOf(f(G) + " goal + 600 extra") >= 0, "what's left to eat, same as the diary");
+  ok(ct.indexOf("Eat about " + f(G + 600 - 1500) + " more today") >= 0 && ct.indexOf("1,500 eaten of " + f(G + 600)) >= 0 && ct.indexOf(f(G) + " goal + 600 workout") >= 0, "what's left to eat, same as the diary");
+
+  console.log("the dial's workout stage (2026.12.02-ad)");
+  ev(`showView("diary"); dayOffset = 0; renderDiary();`);
+  ok($("flagKcal").textContent === f(G + 600 - 1500) + " kcal left" && leftBefore === f(G - 1500) + " kcal left", "kcal left counts the workout: " + leftBefore + " → " + $("flagKcal").textContent);
+  ok($("flagSur").textContent === f(M + 600 - 1500) + " to surplus", "to surplus too: " + $("flagSur").textContent);
+  ok($("workLblH").textContent.trim() === "·  WORKOUT" && $("workPctH").textContent === "0%", "the arc label gains Workout 0%");
+  ok($("ringWork").classList.contains("dnone"), "the orange stage is empty while you're under maintenance");
+  const chip = $("dWork");
+  ok(!chip.hidden && chip.textContent === "+600 workout" && /2:30 PM/.test(chip.title), "the orange chip names it: " + chip.textContent);
+  ev("save()"); /* an import saves right after (hlImport) */
+  ok(ev("S.days[todayStr()].hlx") === 600 && ev("S.days[todayStr()].hlxAt") === "2:30 PM", "the extra is stamped on the day");
+  ok(ev("statusInfo().mCal") === M + 600 && /today's burn/.test(ev("statusInfo().det")), "the zone measures against today's burn");
+  ev(`S.days[todayStr()].meals.lunch.push({n:"Pasta", s:"1 plate", q:1, cal:${M + 300 - 1500}, p:30, c:150, f:20}); save(); renderDiary();`);
+  ok(!$("ringMaint").classList.contains("dnone") && $("ringMaint").getAttribute("stroke-dasharray") === "100.00 100", "maintenance full at " + f(M + 300) + " eaten");
+  ok($("ringWork").getAttribute("stroke-dasharray") === "50.00 100" && $("workPctH").textContent === "50%" && $("ringSurp").classList.contains("dnone"), "then the workout stage fills: 300 of 600 = 50%");
+  ev(`S.days[todayStr()].meals.lunch[0].cal += 600; save(); renderDiary();`);
+  ok($("ringWork").getAttribute("stroke-dasharray") === "100.00 100" && !$("ringSurp").classList.contains("dnone"), "then the surplus lays over it");
+  ev(`S.days[todayStr()].meals.lunch.pop(); save(); renderDiary();`);
+  ok(!ev("aiOpen"), "helper closed before the tap");
+  chip.click(); await tick();
+  ok(!ev("aiOpen"), "tapping the chip doesn't open the helper");
+  ok(ev("S.days[todayStr()].hlxOff") === 1 && chip.textContent === "+600 workout · off" && chip.classList.contains("off"), "a tap leaves it out: " + chip.textContent);
+  ok($("flagKcal").textContent === leftBefore && ev("dayGoal(todayStr())") === G && ev("weightOutlook(todayStr()).extra") === 0 && $("workPctH").textContent === "", "…and everything is back to your goal");
+  chip.click(); await tick();
+  ok(!ev("S.days[todayStr()].hlxOff") && $("flagKcal").textContent === f(G + 600 - 1500) + " kcal left", "a second tap counts it again");
+  ev(`S.days[addDays(todayStr(), -1)] = {meals:{breakfast:[{n:"Oats", s:"1 cup", q:1, cal:2000, p:50, c:200, f:40}], lunch:[], dinner:[], snacks:[], supplements:[]}, goal:${G}, maint:${M}, hlx:400, hlxAt:"6:10 PM"}; dayOffset = -1; renderDiary();`);
+  ok(ev("dayGoal(addDays(todayStr(), -1))") === G + 400 && chip.textContent === "+400 workout" && /6:10 PM/.test(chip.title), "a past day keeps its stamped workout: " + chip.textContent);
+  ev(`dayOffset = 0; renderDiary();`);
 
   console.log("the helper answers for today");
   const ask = q => ev(`aiAnswer(${JSON.stringify(q)})`);
@@ -97,6 +125,8 @@ function health(ev, time, today, extra) {
   put(old);
   ok(ev("hlLive()") === null && ev("weightOutlook(todayStr()).extra") === 0, "nothing live from an older export");
   ok(!/Burned so far/.test($("woBody").textContent), "no live rows in Gain or lose");
+  ev("save()");
+  ok(ev("S.days[todayStr()].hlx") === undefined && $("dWork").hidden, "today's stamp goes with it, and the chip hides");
   ev(`showView("health")`); await tick();
   ok(!d.querySelector("#hlBody .hl-today"), "no Today card on the Health page");
 

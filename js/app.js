@@ -3382,15 +3382,16 @@ function infoContent(k){
   if(k==="goaldetail"){
     const g = S.goals, fg = g.formula || formulaGoal(), tot = goalTotal();
     if(!fg || !(tot>0)) return {t:"Your calorie goal", b:`<div class="irow">Add your sex, age, height and weight in <b>Your stats</b> and your goal is calculated from them — never from your food log.</div>`};
-    const s2 = g.surplus>0 ? g.surplus : 0;
+    const s2 = g.surplus>0 ? g.surplus : 0, xwG = dayWorkBurn(viewDate()); /* 2026.12.02-ad */
     const proj = s2>0 ? "\u2248 +" + (s2*7/3500).toFixed(2) + " lb/week at this surplus" : "At maintenance — no surplus";
     /* 2026.12.02-p: the three numbers as squares, the math folded */
     const kc = v => Math.round(v).toLocaleString()+"<small> kcal</small>";
     return {t:"Your calorie goal", b:
-      uiCap(`<b>Your daily goal</b> is maintenance plus your surplus, from your stats and weigh-ins.`)
-      + uiSqs([uiSq("Daily goal", kc(tot), null, proj, {wide:true}),
+      uiCap(`<b>Your daily goal</b> is maintenance plus your surplus, from your stats and weigh-ins.`+(xwG ? ` On a day you train, what Apple Health says you moved above a usual day is added between them (the orange stage on the dial).` : ``))
+      + uiSqs([uiSq("Daily goal", kc(tot+xwG), null, xwG ? Math.round(tot).toLocaleString()+" + "+Math.round(xwG).toLocaleString()+" workout · "+proj : proj, {wide:true}),
                uiSq("Maintenance", kc(g.maintenance), null, "BMR \u00d7 "+fg.pal+" ("+esc(fg.tierLabel)+")"),
-               uiSq("Surplus", "+"+kc(s2), null, s2>0 ? "on top of maintenance" : "none: you're maintaining")])
+               uiSq("Surplus", "+"+kc(s2), null, s2>0 ? "on top of maintenance" : "none: you're maintaining")]
+               .concat(xwG ? [uiSq("Workout"+(viewDate()===todayStr() ? " today" : ""), "+"+kc(xwG), null, "Apple Health, above a usual day · tap the orange chip to leave it out", {wide:true})] : []))
       + uiFold("How it's worked out", "", `<div class="irow">BMR ${fg.bmr.toLocaleString()} \u00d7 ${fg.pal} (${fg.tierLabel}) at ${(+fg.weightLb).toLocaleString()} lb \u2014 ${fg.eq}.</div>
        <div class="irow">Your food log never moves this number. It changes only when your weight or stats change.</div>`, false)};
   }
