@@ -57,11 +57,17 @@
 })();
 /* 2026.09.24-m: diary dropdown panels — collapsed rows, tap to expand, state persisted */
 (function(){
-  var P = S.diaryPanels || (S.diaryPanels = {water:0, alcohol:0, vape:0, energy:0});
+  /* 2026.12.02-z: read S.diaryPanels at tap time. A copy taken at boot kept pointing at the old data
+     after an import or erase, so open/closed choices were written where nothing saved them. */
+  var panels = function(){ return S.diaryPanels || (S.diaryPanels = {water:0, alcohol:0, vape:0, energy:0}); };
+  window.syncDiaryPanels = function(){
+    var P = panels();
+    document.querySelectorAll(".dhead").forEach(function(hd){ var c = hd.closest(".dcard"); if(c) c.classList.toggle("open", !!P[hd.dataset.d]); });
+  };
+  syncDiaryPanels();
   document.querySelectorAll(".dhead").forEach(function(hd){
     var key = hd.dataset.d, card = hd.closest(".dcard"); if(!card) return;
-    if(P[key]) card.classList.add("open");
-    var toggle = function(){ var open = card.classList.toggle("open"); P[key] = open?1:0; save(); };
+    var toggle = function(){ var open = card.classList.toggle("open"); panels()[key] = open?1:0; save(); };
     hd.addEventListener("click", toggle);
     hd.addEventListener("keydown", function(e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); toggle(); } });
   });

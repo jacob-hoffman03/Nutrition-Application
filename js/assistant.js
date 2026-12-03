@@ -338,7 +338,10 @@ function aiUndo(rec){
   }
   if(a.kind==="goals"){
     const o = JSON.parse(a.snap);
-    S.goals = o.goals; S.weights = o.weights;
+    /* 2026.12.02-z: put back only the weigh-in this change touched; weigh-ins logged since stay */
+    S.goals = o.goals;
+    if(o.wD) S.weights = (S.weights||[]).filter(x=>x.d!==o.wD).concat(o.wDay||[]);
+    else if(Array.isArray(o.weights)) S.weights = o.weights;
     save(); renderDiary(); return "Done — your goal and stats are back the way they were.";
   }
   return null;
@@ -990,7 +993,7 @@ function aiSetRate(r){
 function aiApplyFacts(f, o){
   o = o || {};
   const g = S.goals, p = g.profile, T = todayStr(), did = [], notes = [];
-  const snap = JSON.stringify({goals:g, weights:S.weights||[]}), before = goalTotal(), wasMissing = profileMissing().length>0;
+  const snap = JSON.stringify({goals:g, wD:T, wDay:(S.weights||[]).filter(x=>x.d===T)}), before = goalTotal(), wasMissing = profileMissing().length>0;
   let rated = false;
   if(f.lose) notes.push(AI_DEFICIT);
   if(f.sex){ p.sex = f.sex; did.push("sex ("+(f.sex==="m" ? "male" : "female")+")"); }

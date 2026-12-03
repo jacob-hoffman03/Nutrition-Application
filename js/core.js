@@ -191,7 +191,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.02-y";
+const APP_VERSION = "2026.12.02-z";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -1440,7 +1440,7 @@ function ringPaint(eCal, mCal, tCal){
   dialFill($("ringMaint"), mFrac);
   const surp = $("ringSurp");
   dialFill(surp, sFrac);
-  surp.style.stroke = hasSur && eCal >= tCal ? CLR.good : CLR.mid; /* the surplus laid over maintenance: yellow while it fills, green at the goal (2026.12.02-y) */
+  surp.style.stroke = hasSur && eCal >= tCal ? CLR.good : CLR.mid; /* the surplus laid over maintenance: yellow while it fills, green at the goal (2026.12.02-z) */
   /* on a bulk the outer arc stops at maintenance and the rest shows as surplus; maintaining, maintenance is the whole goal */
   const mPct = mCal>0 ? Math.round((hasSur ? Math.min(mFrac,1) : mFrac)*100) : null;
   const mp = $("maintPctH"); if(mp) mp.textContent = mPct===null ? "–" : mPct+"%";
@@ -1561,7 +1561,7 @@ function paintOutlook(){
      your plan does is green, holding steady when you plan to move (or drifting when you plan to hold)
      is yellow, moving the wrong way is red */
   const planDir = o.plan>0 ? "gain" : o.plan<0 ? "lose" : "even";
-  /* 2026.12.02-y: the header is only the title; the state ("Losing −0.42 lb", "Nothing logged") shows when the tile opens */
+  /* 2026.12.02-z: the header is only the title; the state ("Losing −0.42 lb", "Nothing logged") shows when the tile opens */
   const set = (dir, head, val, html)=>{ box.dataset.dir = dir;
     box.dataset.tone = dir==="none" ? "" : dir===planDir ? "good" : (dir==="even" || planDir==="even") ? "mid" : "bad";
     ic.innerHTML = WO_ICON[dir] || WO_ICON.none; hd.textContent = "Gain or lose";
@@ -2735,7 +2735,7 @@ function wireDialArc(id, fn){
   el.addEventListener("click", fn);
   el.addEventListener("keydown", e=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); fn(); } });
 }
-/* 2026.12.02-y: the score arcs show their value only; a tap shows the full name for a moment,
+/* 2026.12.02-z: the score arcs show their value only; a tap shows the full name for a moment,
    and a tap on that name opens Day scores at its tab */
 const DIAL_TIP_NAME = {adh:"Adherence", fatigue:"Fatigue", bloat:"Bloat"};
 let dialTipTimer = null;

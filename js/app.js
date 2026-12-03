@@ -4787,8 +4787,7 @@ document.getElementById("exportBtn").onclick = ()=>{
      the quit streaks for good. They now ride along in a __side envelope (old backups
      without it still import fine). Snapshots stay on-device by design. */
   const side = {};
-  try{ for(let i=0;i<localStorage.length;i++){ const k = localStorage.key(i);
-    if(k && (k.indexOf("fuel.quit.")===0 || k==="fuel.lockedDays.v1" || k==="fuel.health.v1" || k==="fuel.ai.v1" || k==="fuel.flags.v1" || k==="fuel.foodSort.v1" || k==="fuel.grocSort.v1" || k==="fuel.grocPickSort.v1" || k==="fuel_ncat_collapsed" || k==="fuel_goals_secs")) side[k] = localStorage.getItem(k); } }catch(e){}
+  try{ sideKeys().forEach(k=>{ side[k] = localStorage.getItem(k); }); }catch(e){}
   const blob = new Blob([JSON.stringify(Object.assign({}, S, {__side: side}),null,2)],{type:"application/json"});
   const a = document.createElement("a"); a.href=URL.createObjectURL(blob);
   a.download="fuel-data.json"; document.body.appendChild(a); a.click(); a.remove();
@@ -4813,9 +4812,19 @@ document.getElementById("importFile").onchange = e=>{
       const obj = JSON.parse(rd.result);
       if(!obj || typeof obj!=="object" || !obj.goals || typeof obj.goals!=="object") throw new Error("bad");
       if(!confirm("Replace everything in the app with this backup? This can't be undone.")) return;
-      if(obj.__side && typeof obj.__side==="object"){ try{ for(const k in obj.__side){ if(typeof obj.__side[k]==="string") localStorage.setItem(k, obj.__side[k]); } }catch(e){} }
+      const side = (obj.__side && typeof obj.__side==="object") ? obj.__side : null;
       delete obj.__side;
-      adoptState(obj); /* 2026.10.21-e (audit): full load() normalization instead of four ad-hoc patches — malformed inner shapes can no longer boot-loop the app */
+      /* 2026.12.02-z: the diary goes in first. If it doesn't fit, nothing changes (the side data used to be
+         written first, so a failed restore left this phone's diary mixed with the backup's quit, health and
+         helper data, and still said "Backup restored"). */
+      if(!adoptState(obj)){ alert("There isn't enough storage on this phone to restore that backup. Nothing was changed."); return; }
+      if(side){
+        /* replace, don't combine: this phone's side data that the backup doesn't have goes too.
+           Only Fuel's own keys are accepted from the file. */
+        sideKeys().forEach(k=>{ if(!(k in side)){ try{ localStorage.removeItem(k); }catch(_){} } });
+        for(const k in side){ if(isSideKey(k) && typeof side[k]==="string"){ try{ localStorage.setItem(k, side[k]); }catch(_){} } }
+      }
+      resetSideCaches();
       /* 2026.09.27-c: pre-split backup holds untagged numbers the learners now
          ignore — re-tag them from the restored entry timestamps instead of
          dropping to "still learning" */
@@ -4842,7 +4851,7 @@ document.getElementById("wipeBtn").onclick = ()=>{
       ["fuel_ncat_collapsed","fuel_goals_secs"].forEach(k=>{ try{ localStorage.removeItem(k); }catch(_){} });
       localStorage.setItem("fuel.erased","1");
     }catch(e){}
-    S=load(); dayOffset=0; renderAll(); showView("diary");
+    S=load(); resetSideCaches(); dayOffset=0; renderAll(); showView("diary");
   }
 };
 
@@ -5230,12 +5239,41 @@ applyTheme(themeColor());
    older backup shape reached renderers raw. adoptState writes the object, then reloads it
    through load() so every restore gets the full normalization. */
 function adoptState(obj){
-  try{ localStorage.setItem(KEY, JSON.stringify(obj)); }catch(e){}
+  /* 2026.12.02-z: false when it can't be stored, so callers never report a restore that didn't happen */
+  try{ localStorage.setItem(KEY, JSON.stringify(obj)); }catch(e){ return false; }
   S = load();
   if(!S.streaks) S.streaks = {};
   if(!S.streaks.nicotine) S.streaks.nicotine = { lastUse:null };
   if(!S.streaks.alcohol) S.streaks.alcohol = { lastUse:null };
   save();
+  return true;
+}
+/* Fuel's data outside the main key (2026.12.02-z: one list for export, import and erase) */
+function isSideKey(k){
+  return typeof k==="string" && (k.indexOf("fuel.quit.")===0 || ["fuel.lockedDays.v1","fuel.health.v1","fuel.ai.v1","fuel.flags.v1",
+    "fuel.foodSort.v1","fuel.grocSort.v1","fuel.grocPickSort.v1","fuel_ncat_collapsed","fuel_goals_secs"].indexOf(k)>=0);
+}
+function sideKeys(){
+  const out = [];
+  try{ for(let i=0;i<localStorage.length;i++){ const k = localStorage.key(i); if(isSideKey(k)) out.push(k); } }catch(e){}
+  return out;
+}
+/* 2026.12.02-z: after an import or an erase, nothing read at boot may outlive the data it came from.
+   The helper's chat memory used to stay in memory and be written back on the next message, so an
+   erased conversation came back; locked days and sort choices kept the old phone's values. */
+function resetSideCaches(){
+  if(typeof _lkCache!=="undefined") _lkCache = null;
+  if(typeof flagPending!=="undefined") flagPending = null;
+  if(typeof aiLoadMem==="function"){
+    AIM = aiLoadMem(); aiPend = null; aiCtx = null; aiLast = null; aiPhoto = null; aiSessionStart = 0;
+    if(typeof aiTalk!=="undefined") aiTalk = null;
+    const m = document.getElementById("aiMsgs"); if(m) m.innerHTML = "";
+  }
+  try{ const fp = JSON.parse(localStorage.getItem("fuel.foodSort.v1") || "null") || {}; foodSort = fp.s || "recent"; foodFavOnly = !!fp.fav; foodPer100 = !!fp.per; }catch(e){}
+  try{ grocPickSort = (JSON.parse(localStorage.getItem("fuel.grocPickSort.v1")||"null")||{}).s || "recent"; }catch(e){}
+  try{ grocSort = (JSON.parse(localStorage.getItem("fuel.grocSort.v1")||"null")||{}).s || "aisle"; }catch(e){}
+  try{ ncatCollapsed = JSON.parse(localStorage.getItem("fuel_ncat_collapsed")||"{}")||{}; }catch(e){ ncatCollapsed = {}; }
+  if(typeof syncDiaryPanels==="function") syncDiaryPanels();
 }
 let bootNote = "";
 if(corruptBoot){
@@ -5249,7 +5287,7 @@ if(corruptBoot){
   listSnapshots().forEach(function(k){
     if(restored) return;
     try{ const st = JSON.parse(localStorage.getItem(k));
-      if(st && st.goals){ adoptState(st);
+      if(st && st.goals && adoptState(st)){
         bootNote = "Your saved data was damaged \u2014 restored from the "+k.slice(SNAP_PRE.length)+" backup. If anything looks off, check Settings \u2192 Snapshots.";
         restored = true; } }catch(e){}
   });

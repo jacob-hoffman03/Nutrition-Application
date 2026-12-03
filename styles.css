@@ -1989,16 +1989,14 @@ details.wo-note{opacity:1; margin-top:10px;}
 .dpair{display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; margin:0 0 12px;}
 .dpair > .card{margin:0;}
 .dpair:has(.dcard.open){grid-template-columns:minmax(0,1fr);}
-.dpair:not(:has(.dcard.open)) .dcard{padding:12px 12px 11px;}
-.dpair:not(:has(.dcard.open)) .whead{flex-direction:column; align-items:stretch !important; gap:8px; margin:0 !important;} /* beats #energyCard/#wOutlook .whead centering */
-.dpair:not(:has(.dcard.open)) .dh-l{gap:7px !important; min-width:0;}
-.dpair:not(:has(.dcard.open)) .dh-l b{font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;}
+.dpair:not(:has(.dcard.open)) .dcard{padding:12px 9px 11px 12px;}
+.dpair:not(:has(.dcard.open)) .whead{flex-direction:row; align-items:center !important; justify-content:space-between; gap:6px; margin:0 !important;} /* 2026.12.02-z: title and chevron on one row (the state opens with the tile) */
+.dpair:not(:has(.dcard.open)) .dh-l{gap:7px !important; min-width:0; flex:1;}
+.dpair:not(:has(.dcard.open)) .dh-l b{font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;}
 .dpair:not(:has(.dcard.open)) .dh-l .ginfo{display:none;}
 .dpair:not(:has(.dcard.open)) .sicon.sm{width:26px; height:26px;}
 .dpair:not(:has(.dcard.open)) .sicon.sm svg{width:16px; height:16px;}
-.dpair:not(:has(.dcard.open)) .dh-r{justify-content:space-between;}
-.dpair:not(:has(.dcard.open)) .dh-r .wlbl{font-size:16px; font-weight:800; color:var(--text, inherit); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;}
-.dpair:not(:has(.dcard.open)) #energyLabel:empty::before{content:"–";}
+.dpair:not(:has(.dcard.open)) .dh-r{flex:none;}
 /* ============ WORKOUT PANEL (2026.12.02-i) ============
    Third diary panel, same look as the meal panels. Score text uses darker shades so it
    reads at 4.5:1 on white; bars and dots use the brighter ones. */
@@ -2466,7 +2464,7 @@ body{letter-spacing:-.005em;}
    Two full circles. Outer: calories to maintenance over the top, the calorie zone under the bottom.
    Inner: the surplus over the top, Fatigue, Bloat and Adherence under the bottom, names curved along
    each arc. The numbers sit big in the middle (sized to the dial, so they shrink on narrow phones). */
-.prog-main.dial{display:block; position:relative; width:min(100%, 272px); aspect-ratio:320 / 330; margin:2px auto 0; z-index:1; container-type:inline-size;} /* 2026.12.02-s: smaller, so the intake card stays compact */
+.prog-main.dial{display:block; position:relative; width:min(100%, 272px); aspect-ratio:320 / 330; margin:18px auto 0; z-index:1; container-type:inline-size;} /* 2026.12.02-s: smaller, so the intake card stays compact */
 .prog-main.dial .ring{position:absolute; left:16.875%; top:17.5758%; width:66.25% !important; height:auto !important; aspect-ratio:1;}
 .dialarcs{position:absolute; inset:0; width:100%; height:100%; overflow:visible; pointer-events:none; z-index:2;}
 .dial .ring .center{gap:2px;}
