@@ -1341,6 +1341,10 @@ body.reordering #progOverview{display:none}
 .pfh-status svg{width:15px;height:15px;flex:none;}
 .pfh-heart{position:relative;width:224px;height:200px;margin:8px 0 4px;flex:none;}
 .pfh-heart.sm{width:104px;height:93px;margin:4px auto 12px;}
+.pf-health.empty{flex-direction:row;align-items:center;gap:14px;text-align:left;padding:14px 14px 14px 16px;}
+.pfh-heart.xs{width:58px;height:52px;margin:0;}
+.pfh-etx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.pfh-etx b{font-size:15px;font-weight:800;color:#b01642;line-height:1.25;}
 .pfh-svg, .pfh-halo{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible;transform-origin:50% 55%;}
 .pfh-halo path{fill:none;stroke:#e0245e;stroke-width:5;}
 .pfh-halo{opacity:0;}
@@ -1354,7 +1358,6 @@ body.reordering #progOverview{display:none}
 .pfh-stat b{font-size:26px;font-weight:900;letter-spacing:-.02em;font-variant-numeric:tabular-nums;}
 .pfh-stat span{font-size:11.5px;font-weight:700;}
 .pfh-div{display:block;width:44px;height:1.5px;background:rgba(255,255,255,.5);border-radius:1px;margin:3px 0;}
-.pfh-add{font-size:15px;font-weight:800;color:#b01642;line-height:1.25;}
 .pfh-foot{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:2px;}
 .pfh-bpm{display:inline-flex;align-items:center;gap:5px;font-size:14px;font-weight:700;color:var(--ink);}
 .pfh-bpm b{font-size:16px;font-weight:900;font-variant-numeric:tabular-nums;}
@@ -2389,6 +2392,8 @@ body{letter-spacing:-.005em;}
    The Training sheet's caption, squares, cards and folds, used app-wide. */
 .wopane.on{display:block; animation:fade .18s ease;}
 .wosq.wide{grid-column:1 / -1;}
+/* 2026.12.02-ae: an odd tile left alone on the last row spans it, so grids end flush (Progress' Best day, info sheets) */
+.wosqs > .wosq:last-child:nth-child(odd of .wosq:not(.wide)):not(.wide){grid-column:1 / -1;}
 .wosub{font-size:11px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); margin:14px 0 6px;}
 .wofacts{display:grid; grid-template-columns:1fr; gap:6px; margin:0 0 6px;}
 .wosq.wofact{padding:9px 11px; gap:2px;}

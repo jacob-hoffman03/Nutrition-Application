@@ -417,7 +417,6 @@ function showToast(msg, btn, fn){
   clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 5000);
 }
 function hideToast(){ document.getElementById("toast").style.display = "none"; clearTimeout(toastTimer); }
-function parseGrams(s){ return massGrams(s) || 0; } /* text-only fallback; foods use foodGrams(f) */
 function servUnitLabel(f){ return (f.kind==="supp" && (f.cUnit||f.unit)) ? (f.cUnit||f.unit) : "serving"; }
 function dServings(){
   if(dMode==="kcal" && sheetFood && sheetFood.cal>0) return Math.max(0, dQty)/sheetFood.cal;
@@ -1438,7 +1437,8 @@ function dayTotals(ds){
   MEALS.forEach(m=>{ n.fiber+=mm[m].fiber; n.sugars+=mm[m].sugars; n.sodium+=mm[m].sodium; n.pot+=mm[m].pot; });
   const w = waterCalc(ds);
   const waterOz = Math.round((d.waterOz||0)*10)/10;
-  const fluid = fluidOz(ds); /* bottles + drinks logged as food (2026.12.02-f) */
+  /* bottles + drinks logged as food (2026.12.02-f); 2026.12.02-ae: reuses the day's fluids waterCalc already read */
+  const fluid = w.hy ? Math.round(((+d.waterOz||0) + w.hy.drinkOz)*10)/10 : fluidOz(ds);
   const foodLogged = t.cal>0;
   return {ds, logged: foodLogged || waterOz>0, foodLogged, cal:t.cal, p:t.p, c:t.c, f:t.f,
     fiber:n.fiber, sugars:n.sugars, sodium:n.sodium, pot:n.pot, waterOz, fluidOz: fluid,
@@ -1664,9 +1664,10 @@ function insightProteinVsTrend(){
 function insightWaterVsTired(){
   const t = dayTotals(todayStr());
   const lv = tiredLevel();
-  const waterBit = t.waterRatio!==null ? "Water "+Math.round(t.waterRatio*100)+"% of target · " : "";
+  const waterBit = t.waterRatio!==null ? "water "+Math.round(t.waterRatio*100)+"% of target · " : "";
+  /* 2026.12.02-ae: it sits under "This week", so it says it's today's */
   return {key:"tired", conf:"solid",
-    title: waterBit+"fatigue "+lv.level+"/5 ("+lv.label+")",
+    title: "Today: "+waterBit+"fatigue "+lv.level+"/5 ("+lv.label+")",
     copy: lv.why.length ? lv.why[0] : "Nothing moving the needle right now.",
     ev: (lv.why.length? lv.why.map(w=>"• "+w).join("<br>") : "• Nothing moving the needle right now.")+"<br><br>Rough estimates from your log, not medical verdicts — sleep, stress, and illness matter too, and the app can't see those."};
 }
@@ -2678,7 +2679,7 @@ function paintWeeklyReview(){
   box.classList.add("wosqs");
   box.innerHTML = [
     uiSq("Avg intake", r.avgCal.toLocaleString()+"<small> kcal</small>", closeTo(pct), pct+"% of your goal"),
-    uiSq("Days on goal", onDays+"<small>/"+r.n+"</small>", r.n ? onDays/r.n*100 : 0, "within ±10% of the goal"),
+    uiSq("Days on goal", onDays+"<small>/"+r.n+"</small>", r.n ? onDays/r.n*100 : 0, "at 90%+ of the goal"), /* 2026.12.02-ae: the count is 90%+ (like the chart's tinted days and the Goal days checks); it said ±10% */
     uiSq("Protein days", r.pGoal>0 ? r.pHit+"<small>/"+r.n+"</small>" : "—", r.pGoal>0 && r.n ? r.pHit/r.n*100 : null, r.pGoal>0 ? "hit "+r.pGoal+" g" : "set a protein goal"),
     uiSq("Trend weight", r.wtChg==null ? "—" : (r.wtChg>=0?"+":"−")+wDisp(Math.abs(r.wtChg)).toFixed(1)+"<small> "+wu+"/wk</small>", null, r.wtChg==null ? "needs weigh-ins" : "from your weigh-ins"),
     r.best ? uiSq("Best day", r.best.d+"<small> "+r.best.pct+"%</small>", null, "worst "+r.worst.d+" "+r.worst.pct+"%") : "",
@@ -3156,9 +3157,6 @@ function formulaGoal(){
           maintenance: Math.round(bmr*pal), eq, wKg: Math.round(wKg*10)/10, hCm: Math.round(hCm*10)/10,
           age, weightLb: Math.round(gw.lb*10)/10, weightSrc: gw.src};
 }
-/* Back-compat name: the formula used to be only a CHECK under the learned
-   number (2026.10.21-a); since -b it IS the goal. */
-function formulaCheck(){ return formulaGoal(); }
 function commitGoals(reason, maintOverride){
   const g = S.goals;
   let src;
@@ -3606,12 +3604,6 @@ function infoFoldSources(body){
   cite.forEach(el=>d.appendChild(el));
   body.appendChild(d);
 }
-function openGsec(name){
-  document.querySelectorAll("#view-goals .gsec").forEach(s=>{
-    const t = s.querySelector(".ghead span").textContent;
-    if(t===name) s.classList.remove("closed");
-  });
-}
 /* collapsible goal sections: tap the header to fold; open state persists */
 document.querySelectorAll("#view-goals .gsec").forEach(s=>{
   s.querySelector(".ghead").onclick=()=>{
@@ -3962,8 +3954,9 @@ defTiered({id:"waterstreak", name:"Flow State", cat:"water", icon:"drop", kind:"
 defTiered({id:"prostreak", name:"Protein Streak", cat:"protein", icon:"bolt", kind:"life",
   goal:v=>v+"-day protein streak", desc:v=>`Hit your protein target ${v} days in a row.`,
   tiers:[[3,"uncommon"],[7,"rare"],[14,"epic"]],
-  test:v=>mStreak(ds=>{ const t=S.goals.protein; return t>0&&totals(ds).p>=t; })>=v,
-  prog:v=>({v:mStreak(ds=>{ const t=S.goals.protein; return t>0&&totals(ds).p>=t; }), t:v})});
+  /* 2026.12.02-ae: each day against the protein target it was logged under */
+  test:v=>mStreak(ds=>{ const t=dayMacGoals(ds).p; return t>0&&totals(ds).p>=t; })>=v,
+  prog:v=>({v:mStreak(ds=>{ const t=dayMacGoals(ds).p; return t>0&&totals(ds).p>=t; }), t:v})});
 defTiered({id:"weighstreak", name:"Scale Regular", cat:"weigh", icon:"scale", kind:"life",
   goal:v=>v+"-week weigh streak", desc:v=>`Weigh in ${v} weeks in a row.`,
   tiers:[[2,"common"],[4,"uncommon"],[8,"rare"],[12,"epic"]],
@@ -4031,7 +4024,7 @@ defMedal({id:"sodium-1", name:"Salt Smart", goal:"3-day low sodium", cat:"streak
   test:()=>mStreak(ds=>mDayHasLog(ds)&&mNutrG(ds,"Sodium")<=2.3)>=3});
 defMedal({id:"proweek-1", name:"Protein Week", goal:"7-day protein avg", cat:"protein", icon:"bolt", rarity:"rare", kind:"life",
   desc:"Average your protein target or better over 7 days.",
-  test:()=>{ const t=S.goals.protein; if(!(t>0)) return false; let s=0,n=0; for(let i=0;i<7;i++){ const ds=addDays(todayStr(),-i); if(isLocked(ds)) continue; if(mDayHasLog(ds)){ s+=totals(ds).p; n++; } } return n>=5&&s/n>=t; }});
+  test:()=>{ if(!(S.goals.protein>0)) return false; let s=0,n=0,tg=0; for(let i=0;i<7;i++){ const ds=addDays(todayStr(),-i); if(isLocked(ds)) continue; if(mDayHasLog(ds)){ s+=totals(ds).p; tg+=dayMacGoals(ds).p||S.goals.protein; n++; } } return n>=5&&s>=tg; }}); /* 2026.12.02-ae: against each day's own target */
 defMedal({id:"supp-1", name:"Stacked", goal:"7-day supp streak", cat:"streak", icon:"plus", rarity:"uncommon", kind:"life",
   desc:"Log supplements 7 days in a row.", test:()=>mStreak(mHasSupps)>=7, prog:()=>({v:mStreak(mHasSupps), t:7})});
 /* ===== special: the daily crown + legacy ===== */
@@ -4549,10 +4542,12 @@ function grocLogStats(daysBack){
   Object.keys(S.days || {}).forEach(k => {
     if(k < cutKey) return;
     const d = S.days[k]; if(!d || !d.meals) return;
+    const add = (n, v) => { const s = stats[n] || (stats[n] = { serv: 0, days: new Set() }); s.serv += v; s.days.add(k); };
     MEALS.forEach(m => (d.meals[m] || []).forEach(e => {
-      const s = stats[e.n] || (stats[e.n] = { serv: 0, days: new Set() });
-      s.serv += (e.qty == null || isNaN(e.qty)) ? 1 : e.qty;
-      s.days.add(k);
+      const q = (e.qty == null || isNaN(e.qty)) ? 1 : e.qty;
+      add(e.n, q);
+      /* 2026.12.02-ae: a combo's foods count too: five slices of bacon in a bagel use up bacon */
+      if(typeof comboIngUse === "function") comboIngUse(e, q).forEach(x => { if(x.v > 0) add(x.n, x.v); });
     }));
   });
   return stats;
@@ -5030,9 +5025,6 @@ function applyProfLayout(){
   box.querySelectorAll(".punit").forEach(function(u){ map[u.getAttribute("data-pid")] = u; });
   profOrder().forEach(function(pid){ if(map[pid]) box.appendChild(map[pid]); });
 }
-function qtDays(key){
-  try{ const h = qtHours(key); return h==null ? null : Math.floor(h/24)+1; }catch(e){ return null; }
-}
 /* Profile streak panels (2026.10.11-e): full diary-Streaks feature parity —
    tap circle = date picker, tap satellite = healing info, tap i = phase info,
    tap panel body = Quit Tracker. */
@@ -5280,6 +5272,7 @@ function sideKeys(){
    erased conversation came back; locked days and sort choices kept the old phone's values. */
 function resetSideCaches(){
   if(typeof _lkCache!=="undefined") _lkCache = null;
+  if(typeof hlTouch==="function") hlTouch(); /* 2026.12.02-ae: the Health export may have changed */
   if(typeof flagPending!=="undefined") flagPending = null;
   if(typeof aiLoadMem==="function"){
     AIM = aiLoadMem(); aiPend = null; aiCtx = null; aiLast = null; aiPhoto = null; aiSessionStart = 0;

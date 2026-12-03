@@ -175,6 +175,20 @@ async function main() {
     ok(e2(`weightOutlook(addDays(todayStr(), -1)).plan`) === Math.max(0, yGoal - Math.round(m0)), "and the plan that day (its goal − its maintenance)");
   }
 
+  console.log("a logged combo uses up its foods in Groceries (2026.12.02-ae)");
+  {
+    /* BEC bagel now makes 2: one logged serving is half the recipe (2.5 slices) */
+    const before = n => { const s = ev(`grocLogStats(14)[${JSON.stringify(n)}]`); return s ? s.serv : 0; };
+    const b0 = before("Thick bacon"), g0 = before("Bagel");
+    ev(`(function(){ const t = todayStr(); S.days[t] = S.days[t] || emptyDay(); S.days[t].meals.lunch.push(snapEntry(findFood("BEC bagel"), 4)); save(); })()`);
+    const last = 'S.days[todayStr()].meals.lunch.slice(-1)[0]';
+    ok(ev(`${last}.ing.find(x=>x.n==="Thick bacon").v`) === 10, "four servings of a recipe that makes 2 record 10 slices of bacon");
+    ok(near(before("Thick bacon") - b0, 10, 0.01) && near(before("Bagel") - g0, 2, 0.01), "Groceries counts 10 more bacon and 2 more bagels");
+    ev(`${last}.ing.forEach(x=>delete x.v); save();`);
+    ok(near(before("Thick bacon") - b0, 10, 0.01), "a combo logged before -ae is worked out from its recipe");
+    ok(ev(`grocSuggestions().some(x=>x.n==="Thick bacon")`), "so bacon shows up in what's running low");
+  }
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 }

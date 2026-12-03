@@ -30,7 +30,7 @@ function health(ev, time, today, extra) {
   const w = dom.window, d = w.document, ev = x => w.eval(x), $ = id => d.getElementById(id);
   await tick();
   const td = ev("todayStr()");
-  const put = h => { w.localStorage.setItem("fuel.health.v1", JSON.stringify(h)); ev("renderDiary()"); };
+  const put = h => { w.localStorage.setItem("fuel.health.v1", JSON.stringify(h)); ev("hlTouch(); renderDiary()"); }; /* a write outside hlSave says so */
   ev(`S.days[todayStr()] = {meals:{breakfast:[{n:"Oats", s:"1 cup", q:1, cal:1500, p:50, c:200, f:40}], lunch:[], dinner:[], snacks:[], supplements:[]}}; save(); renderDiary();`);
   const eatenNow = ev("totals(todayStr()).cal");
   ok(near(eatenNow, 1500), "1,500 kcal logged today: " + eatenNow);

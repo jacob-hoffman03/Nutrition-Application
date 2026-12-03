@@ -119,6 +119,27 @@ async function main() {
     ok(ev("S.weights.some(x=>x.d===addDays(todayStr(), -1) && x.w===169)") && ev("S.weights.some(x=>x.d==='2026-11-20')"), "weigh-ins logged meanwhile stay");
   }
 
+  console.log("a past day shows the goals it was logged under (2026.12.02-ae)");
+  {
+    const meals = cal => ({ breakfast: [{ id: "a", n: "Oats", s: "1 cup", qty: 1, cal, p: 100, c: 200, f: 50 }], lunch: [], dinner: [], snacks: [], supplements: [] });
+    const w = boot({ "fuel.v1": JSON.stringify(state("Phone", { zeroResetDone: 1, days: { "2026-01-05": { meals: { breakfast: [], lunch: [], dinner: [], snacks: [], supplements: [] }, waterOz: 0 } } })) });
+    await tick();
+    const ev = x => w.eval(x), $ = id => w.document.getElementById(id);
+    ok(ev("S.days['2026-01-05']") === undefined, "an empty day saved by an older version is dropped at start");
+    const y = ev("addDays(todayStr(), -1)");
+    ev(`S.days[${JSON.stringify(y)}] = {meals:${JSON.stringify(meals(2000))}, goal:3000, maint:2700, mac:{p:180, c:350, f:90}}; save();`);
+    ev("dayOffset = -1; renderDiary();");
+    ok($("flagKcal").textContent === "1,000 kcal left", "kcal left is against that day's 3,000 goal, not today's: " + $("flagKcal").textContent);
+    ok($("flagSur").textContent === "700 to surplus", "to surplus from that day's 2,700 maintenance: " + $("flagSur").textContent);
+    ok(/180/.test($("valPg").textContent) && /350/.test($("valCg").textContent) && /90/.test($("valFg").textContent), "macro targets are that day's: " + $("valPg").textContent);
+    ok(ev("statusInfo().tCal") === 3000 && ev("statusInfo().mCal") === 2700, "the zone uses the same goal");
+    ev("dayOffset = 0; renderDiary();");
+    ok($("flagKcal").textContent === ev("Math.round(goalTotal()).toLocaleString()") + " kcal left", "today is back on your current goal");
+    const far = ev("addDays(todayStr(), -9)");
+    ev("dayOffset = -9; renderDiary(); dayOffset = 0; renderDiary(); save();");
+    ok(ev(`S.days[${JSON.stringify(far)}]`) === undefined, "browsing to an empty day doesn't add it to your data");
+  }
+
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);
 }

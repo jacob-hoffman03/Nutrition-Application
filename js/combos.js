@@ -105,7 +105,18 @@ function comboContains(f, target, seen){
 /* what a logged entry shows went into it, at the amount logged */
 function comboEntryIng(f, qty){
   const scale = (+qty||0)/((+f.mk>0) ? +f.mk : 1);
-  return (f.ing||[]).map(it=>({n:it.n, a:ingAmtTxt(it, scale), k:Math.round((+(it.snap||{}).cal||0)*ingServ(it)*scale)}));
+  /* v = servings of that food (2026.12.02-ae), so Groceries can count what the combo used */
+  return (f.ing||[]).map(it=>({n:it.n, a:ingAmtTxt(it, scale), k:Math.round((+(it.snap||{}).cal||0)*ingServ(it)*scale), v:Math.round(ingServ(it)*scale*1000)/1000}));
+}
+/* 2026.12.02-ae: servings of each of your foods a logged combo used. Logs from before -ae have no
+   v, so they're worked out from the combo as it's saved now. */
+function comboIngUse(e, qty){
+  if(!e || !Array.isArray(e.ing) || !e.ing.length) return [];
+  if(e.ing.every(x=>typeof x.v==="number")) return e.ing.map(x=>({n:x.n, v:x.v}));
+  const f = typeof findFood==="function" ? findFood(e.n) : null;
+  if(!f || !Array.isArray(f.ing) || !f.ing.length) return [];
+  const scale = (+qty||0)/((+f.mk>0) ? +f.mk : 1);
+  return f.ing.map(it=>({n:it.n, v:ingServ(it)*scale}));
 }
 /* small tags under a food's name: what went into it ("Chicken breast 4 oz", "Rice 2 cups cooked") */
 function ingTagsHtml(list, cls){

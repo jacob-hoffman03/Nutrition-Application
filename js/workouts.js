@@ -163,14 +163,14 @@ function woSummary(e){
 }
 
 /* ---------- Apple Health workouts (cached: the import is parsed once per change) ---------- */
-let woHlRaw, woHlObj = null, woHlIdx = {};
+let woHlRev = -1, woHlObj = null, woHlIdx = {};
 const WO_HL_STRENGTH = /strength|core training|cross training/i;
+/* 2026.12.02-ae: re-read only when the export changed (hlRev in health.js), not on every call */
 function woHealth(){
-  let raw = null;
-  try{ raw = localStorage.getItem(typeof HL_KEY!=="undefined" ? HL_KEY : "fuel.health.v1"); }catch(e){}
-  if(raw!==woHlRaw){
-    woHlRaw = raw; woHlIdx = {};
-    woHlObj = raw && typeof hlLoad==="function" ? hlLoad() : null;
+  const rev = typeof hlRev!=="undefined" ? hlRev : 0;
+  if(rev!==woHlRev){
+    woHlRev = rev; woHlIdx = {};
+    woHlObj = typeof hlLoad==="function" ? hlLoad() : null;
     ((woHlObj && woHlObj.workouts) || []).forEach(w=>{ if(w && w.d) (woHlIdx[w.d.slice(0,10)] || (woHlIdx[w.d.slice(0,10)] = [])).push(w); });
   }
   return woHlObj;

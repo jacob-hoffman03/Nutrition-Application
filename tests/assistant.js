@@ -172,7 +172,7 @@ const plain = s => String(s || "").replace(/<br>/g, " ").replace(/<[^>]+>/g, "")
   ok(/1\.6 to 2\.2 g/.test(r.txt) && new RegExp(ev("S.goals.protein") + " g").test(r.txt), "nutrition basics mix in your own numbers");
 
   console.log("Apple Health data");
-  ev(`localStorage.setItem("fuel.health.v1", JSON.stringify({v:2, exportDate:todayStr()+" 08:00:00 -0500", days:(()=>{const o={}; for(let i=1;i<=20;i++){ o[addDays(todayStr(),-i)]={st:9000, ae:600, be:1700, aw:1, hra:70, hrn:300, rhr:57, slp:7.5}; } return o; })(), events:[], workouts:[]}))`);
+  ev(`hlTouch(); localStorage.setItem("fuel.health.v1", JSON.stringify({v:2, exportDate:todayStr()+" 08:00:00 -0500", days:(()=>{const o={}; for(let i=1;i<=20;i++){ o[addDays(todayStr(),-i)]={st:9000, ae:600, be:1700, aw:1, hra:70, hrn:300, rhr:57, slp:7.5}; } return o; })(), events:[], workouts:[]}))`);
   r = ask("how many steps");
   ok(/9,000/.test(r.txt) && !/More data needed/.test(r.txt), "steps from the import");
   r = ask("how many calories did I burn");

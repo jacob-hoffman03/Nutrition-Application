@@ -54,6 +54,13 @@ const HL_EV = {
 };
 
 /* ---------- storage ---------- */
+/* 2026.12.02-ae: bumps whenever the export is written or removed (here, by a backup restore or
+   erase via resetSideCaches, or in another tab), so readers that keep the parsed export (the
+   Workout panel, the diary's live burn) re-read it only then. They used to read and compare the
+   whole export (~150 KB) on every call: 128 times per diary draw, 391 per Progress draw. */
+let hlRev = 0;
+function hlTouch(){ hlRev++; }
+if(typeof window!=="undefined" && window.addEventListener) window.addEventListener("storage", e=>{ if(!e.key || e.key===HL_KEY) hlRev++; });
 function hlLoad(){
   try{
     const o = JSON.parse(localStorage.getItem(HL_KEY) || "null");
@@ -67,7 +74,7 @@ function hlSave(h){
     imported:h.imported||0, sources:h.sources||[], from:h.from||null, me:h.me||null, ht:h.ht||0, synced:h.synced||null};
   let keep = HL_KEEP;
   for(;;){
-    try{ localStorage.setItem(HL_KEY, JSON.stringify(out)); return true; }
+    try{ localStorage.setItem(HL_KEY, JSON.stringify(out)); hlRev++; return true; }
     catch(e){
       /* storage full: keep the newest days and try again — never at the cost of the diary */
       if(typeof isQuotaErr==="function" && !isQuotaErr(e)) return false;
@@ -944,9 +951,10 @@ function paintPfHealth(){
   if(!h){
     el.classList.add("empty"); el.style.removeProperty("--beat");
     el.setAttribute("aria-label", "Health data: import your Apple Health export");
-    el.innerHTML = '<span class="pfh-top"><span class="pfh-lbl">Health</span><span class="pfh-chev">›</span></span>'
-      + '<span class="pfh-heart">'+hlHeartSVG(true)+'<span class="pfh-center"><span class="pfh-add">Add your<br>Apple Health<br>data</span></span></span>'
-      + '<span class="pfh-foot"><span class="pfh-sub">Steps, calories burned and heart checks</span></span>';
+    /* 2026.12.02-ae: one compact row while empty; the big heart is for your data */
+    el.innerHTML = '<span class="pfh-heart xs">'+hlHeartSVG(true)+'</span>'
+      + '<span class="pfh-etx"><span class="pfh-lbl">Health</span><b>Add your Apple Health data</b><span class="pfh-sub">Steps, calories burned and heart checks</span></span>'
+      + '<span class="pfh-chev">›</span>';
     return;
   }
   const a = hlHeadline(h), st = hlStatus(h, hlFindings(h)), bpm = a.hr || a.rhr;
@@ -1333,7 +1341,7 @@ async function hlImport(file){
     if(t.closest("[data-hl-auto]")){ e.preventDefault(); const h = hlLoad(); if(h){ h.from = null; hlSave(h); renderHealth(); } return; }
     if(t.closest("[data-hl-clear]")){
       if(confirm("Remove your Apple Health data from Fuel? Your diary isn't touched, and you can import again any time.")){
-        try{ localStorage.removeItem(HL_KEY); }catch(_){}
+        try{ localStorage.removeItem(HL_KEY); }catch(_){} hlRev++;
         hlErr = ""; hlOpenFind = {}; renderHealth();
       }
       return;
