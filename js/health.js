@@ -118,6 +118,45 @@ function hlKeys(h, n){
   for(let k = start; k <= end; k = addDays(k, 1)) out.push(k);
   return out;
 }
+/* ---------- today, live (2026.12.02-ac) ----------
+   An export made today carries today up to the minute it was made: the rings so far
+   and every reading until then. Averages and heart checks still use full days only;
+   today shows as "so far", with a pace for the whole day.
+   Pace: active calories so far, plus what the rest of a usual day adds (your average
+   on days without a workout, spread over 7 AM – 10 PM, the hours most moving happens),
+   plus resting calories for the hours left. Your maintenance already counts a usual
+   day's moving, so only the part above your usual active calories is extra. */
+const HL_WAKE = [7, 22];
+function hlToday(h){
+  if(!h || !h.exportDate || typeof todayStr!=="function") return null;
+  const ds = h.exportDate.slice(0,10);
+  if(ds!==todayStr()) return null;
+  const d = h.days[ds] || {}, wos = (h.workouts||[]).filter(w=>w && w.d && w.d.slice(0,10)===ds);
+  if(!(d.st>0 || d.ae>0 || d.be>0 || d.ex>0) && !wos.length) return null;
+  const hrs = Math.min(24, (+h.exportDate.slice(11,13)||0) + (+h.exportDate.slice(14,16)||0)/60);
+  const keys = hlKeys(h, 30).filter(k=>k<ds);
+  const watch = !!d.aw || !hlAWAny; /* calories count only when a watch measured them (see HL_M.kcal) */
+  const aeAll = hlVals(h, keys, "ae"), tot = hlVals(h, keys, "kcal");
+  const quiet = keys.map(k=>h.days[k]).filter(x=>x && !(x.wo>0) && HL_M.ae.get(x)!=null).map(x=>x.ae);
+  const usualA = aeAll.length>=5 ? hlMean(aeAll) : null, baseA = quiet.length>=5 ? hlMean(quiet) : usualA;
+  const left = Math.max(0, Math.min(1, (HL_WAKE[1]-hrs)/(HL_WAKE[1]-HL_WAKE[0])));
+  const out = {ds, hrs, at:fmtClock(hrs*60), st:d.st||0, ex:d.ex||0, wos, watch,
+    ae:watch && d.ae>0 ? d.ae : null, be:watch && d.be>0 ? d.be : null,
+    usualA, paceA:null, extra:0, usual:tot.length>=5 ? hlMean(tot) : null, pace:null};
+  if(out.ae!=null && usualA!=null){
+    out.paceA = out.ae + baseA*left;
+    const x = out.paceA - usualA;
+    out.extra = x >= 50 ? Math.round(x/10)*10 : 0; /* under 50 kcal is noise in a wrist estimate */
+    const beAvg = hlMean(keys.map(k=>h.days[k]).filter(x=>x && x.be>0 && (x.aw || !hlAWAny)).map(x=>x.be));
+    if(out.be!=null && beAvg) out.pace = out.paceA + out.be + beAvg*(24-hrs)/24;
+  }
+  return out;
+}
+/* the diary's copy: parsed once per import (shares the Workout panel's cache) */
+function hlLive(){
+  const h = typeof woHealth==="function" ? woHealth() : hlLoad();
+  return h ? hlToday(h) : null;
+}
 
 /* ---------- parsing ---------- */
 function hlNum(s){ const v = parseFloat(s); return isFinite(v) ? v : NaN; }
@@ -1004,6 +1043,35 @@ function hlFuelCard(h, keys){
     + (ate ? row("You ate", "Per logged day ("+eaten.length+")", hlFmt(ate)) : "")
     + '<div class="hl-note">'+esc(note)+'</div>' + act + '</div>';
 }
+/* 2026.12.02-ac: the export day, live — what you've burned so far, the day's pace, and what
+   that means for what's left to eat (the same numbers as the diary's Gain or lose) */
+function hlTodayCard(t){
+  if(!t) return "";
+  const cell = (l, v, u, s) => '<div><span>'+esc(l)+'</span><b>'+v+(u ? '<small> '+esc(u)+'</small>' : '')+'</b>'+(s ? '<em>'+esc(s)+'</em>' : '')+'</div>';
+  const cells = [];
+  if(t.ae!=null) cells.push(cell("Active", hlFmt(t.ae), "kcal", t.usualA!=null ? "usual day "+hlFmt(t.usualA) : ""));
+  if(t.be!=null) cells.push(cell("Resting", hlFmt(t.be), "kcal", "so far"));
+  if(t.st>0) cells.push(cell("Steps", hlFmt(t.st), "", ""));
+  if(t.ex>0 || t.wos.length) cells.push(cell("Exercise", hlFmt(t.ex), "min", ""));
+  let html = '<div class="card hl-today" style="--hc:'+HL_CAT.act.c+'"><div class="hl-tdhead"><span class="hl-eyebrow"><i>'+HL_CAT.act.ico+'</i>Today so far</span>'
+    + '<span class="hl-tdat">as of '+esc(t.at)+'</span></div>'
+    + (cells.length ? '<div class="hl-tdgrid">'+cells.join("")+'</div>' : '');
+  if(t.wos.length) html += '<div class="hl-wlist">'+t.wos.map(w=>'<div><span>'+esc(typeof woShortName==="function" ? woShortName(w.t) : (w.t||"Workout"))+'</span><span>'+esc(fmtClock(+w.d.slice(11,13)*60 + +w.d.slice(14,16)))+' · '+(w.m||0)+' min'+(w.k>0 ? ' · '+hlFmt(w.k)+' kcal' : '')+'</span></div>').join("")+'</div>';
+  if(t.paceA!=null){
+    const pace = t.pace!=null ? hlFmt(t.pace)+' kcal' : hlFmt(t.paceA)+' active kcal';
+    html += '<div class="hl-frow"><span><b>On pace for '+pace+'</b><span>'
+      + (t.extra>0 ? '<em class="hl-tdx">+'+hlFmt(t.extra)+' kcal</em> more than a usual day' : 'About a usual day so far')+'</span></span></div>';
+  }
+  const o = typeof weightOutlook==="function" ? weightOutlook(t.ds) : null;
+  if(o && !o.need && o.plan!=null){
+    const goal = o.burn + o.plan, left = Math.round(goal - o.eaten);
+    html += '<div class="hl-frow hl-tdfuel"><span><b>'+(left>0 ? 'Eat about '+hlFmt(left)+' more today' : left<0 ? hlFmt(-left)+' over today’s target' : 'Right on today’s target')+'</b><span>'
+      + hlFmt(o.eaten)+' eaten of '+hlFmt(goal)+(o.extra>0 ? ' (your '+hlFmt(o.maint+o.plan)+' goal + '+hlFmt(o.extra)+' extra burned)' : ' for your plan')+'</span></span></div>';
+  }
+  if(t.ae==null && hlAWAny) html += '<div class="hl-note">Your watch’s calories for today aren’t in this export yet. Open the Fitness app on your iPhone so your watch syncs, then export again.</div>';
+  html += '<div class="hl-note">Export again after a workout and import it to update today. Averages and heart checks use full days only.</div></div>';
+  return html;
+}
 /* Diary score info: your watch's sleep, as context next to the fatigue estimate */
 function hlSleepNote(){
   const h = hlLoad(); if(!h) return "";
@@ -1095,6 +1163,8 @@ function renderHealth(){
   let html = err;
   if((h.v||1)<2) html += '<div class="card hl-err">'+HL_ICO.info+'<span>Fuel now reads calories from Fitbit, Google, Zepp and other non-Apple watches correctly. <button class="linkbtn" data-hl-import="1">Import your export again</button> to fix your calorie numbers.</span></div>';
   if(ageDays>7) html += '<div class="card hl-err">'+HL_ICO.info+'<span>Data is from '+esc(hlDate((h.exportDate||"").slice(0,10)))+' ('+ageDays+' days ago). <button class="linkbtn" data-hl-import="1">Import a new export</button></span></div>';
+  /* 0. today, when the export is from today (2026.12.02-ac) */
+  html += hlTodayCard(hlToday(h));
   /* 1. what needs attention */
   const bad = fs.filter(f=>f.sev!=="good"), good = fs.filter(f=>f.sev==="good");
   html += '<div class="card hl-check s-'+st.cls+'"><div class="hl-chhead"><span class="hl-chico">'+HL_ICO[st.cls]+'</span>'

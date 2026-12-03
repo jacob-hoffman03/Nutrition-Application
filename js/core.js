@@ -201,7 +201,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.02-ab";
+const APP_VERSION = "2026.12.02-ac";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -1539,7 +1539,12 @@ function weightOutlook(ds){
   ds = ds || todayStr();
   const g = S.goals || {}, maint = dayMaint(ds); /* 2026.12.02-ab: a past day keeps the maintenance it was logged under */
   if(!(maint>0)) return {need:"maint"};
-  const eaten = totals(ds).cal, done = dayDone(ds), bal = eaten - maint;
+  /* 2026.12.02-ac: an Apple Health export from today adds what you've burned above a usual day
+     (a workout), so "eat N more" stays right after you train. Maintenance already counts a usual
+     day's moving; the goal on the dial doesn't change. */
+  const live = ds===todayStr() && typeof hlLive==="function" ? hlLive() : null;
+  const extra = live && live.extra>0 ? live.extra : 0, burn = maint + extra;
+  const eaten = totals(ds).cal, done = dayDone(ds), bal = eaten - burn;
   const dir = bal > OUTLOOK_EVEN ? "gain" : bal < -OUTLOOK_EVEN ? "lose" : "even";
   /* pace: your last 7 fully logged days (up to 14 back). A day with only breakfast logged
      would read as a huge deficit, so the Calorie Check's rule applies: at least 800 kcal,
@@ -1561,7 +1566,7 @@ function weightOutlook(ds){
   const plan = dayPast(ds) && dd && +dd.maint>0 && +dd.goal>0 ? Math.max(0, +dd.goal - +dd.maint) : (+g.surplus>0 ? +g.surplus : 0);
   let scale = null;
   try { const tr = typeof weightTrend==="function" ? weightTrend() : null; if(tr && tr.rateWk!=null && tr.n>=4 && tr.spanD>=14) scale = tr.rateWk; } catch(e){}
-  return {ds, maint, eaten, done, bal, dir, lb: bal/KCAL_PER_LB, toEven: done ? 0 : Math.max(0, -bal),
+  return {ds, maint, live, extra, burn, eaten, done, bal, dir, lb: bal/KCAL_PER_LB, toEven: done ? 0 : Math.max(0, -bal),
     pace, paceDays: days.length, paceSkipped: skipped, paceLbWk: pace==null ? null : pace*7/KCAL_PER_LB,
     plan, planLbWk: plan*7/KCAL_PER_LB, scaleLbWk: scale};
 }
@@ -1596,20 +1601,30 @@ function paintOutlook(){
     return;
   }
   const isT = o.ds === todayStr();
-  const toPlan = Math.max(0, o.maint + o.plan - o.eaten);
+  const toPlan = Math.max(0, o.burn + o.plan - o.eaten);
+  /* 2026.12.02-ac: today's Apple Health export, live: burned so far and the day's pace */
+  const L = o.live, N = v => Math.round(v).toLocaleString();
+  const liveRows = [];
+  if(L && L.ae!=null){
+    liveRows.push('<div class="wo-row wo-live"><span>Burned so far<small>Apple Health, '+esc(L.at)+'</small></span><b>'+(L.be!=null ? N(L.ae+L.be)+' kcal' : N(L.ae)+' active')+'</b></div>');
+    if(L.paceA!=null) liveRows.push('<div class="wo-row wo-live"><span>On pace today'+(o.extra>0 ? '<small>'+N(o.extra)+' above a usual day</small>' : '<small>About a usual day so far</small>')+'</span><b>'+(L.pace!=null ? N(L.pace)+' kcal' : N(L.paceA)+' active')+'</b></div>');
+  }
+  const burnTxt = o.extra>0 ? N(o.burn)+' burned ('+N(o.maint)+' + '+N(o.extra)+' extra today)' : N(o.maint)+' burned';
   if(!o.done && !(o.eaten>0)){ /* nothing logged yet: "losing 0.7 lb" at breakfast would be noise */
     set("none", "Gain or lose", "Nothing logged",
-      '<div class="wo-sub">You burn about '+Math.round(o.maint).toLocaleString()+' kcal a day'+(o.plan>0 ? ' · '+Math.round(o.maint+o.plan).toLocaleString()+' for your plan ('+W(o.planLbWk)+'/wk)' : '')+'.</div>');
+      '<div class="wo-sub">You burn about '+N(o.maint)+' kcal a day'+(o.extra>0 ? ', '+N(o.burn)+' today with the extra you’ve moved' : '')
+      +(o.plan>0 ? ' · '+N(o.burn+o.plan)+' for your plan ('+W(o.planLbWk)+'/wk)' : '')+'.</div>'
+      +(liveRows.length ? '<div class="wo-rows">'+liveRows.join("")+'</div>' : ''));
     return;
   }
   const head = o.dir==="even" ? (o.done ? "Held steady" : "Holding steady")
     : o.done ? (o.dir==="gain" ? "Gained" : "Lost")
     : (o.dir==="gain" ? "Gaining" : "Losing");
   const when = o.done ? (isT ? "Today" : "This day") : "If you stop eating now";
-  let sub = Math.round(o.eaten).toLocaleString()+" eaten − "+Math.round(o.maint).toLocaleString()+" burned = "+K(o.bal)+" kcal";
+  let sub = N(o.eaten)+" eaten − "+burnTxt+" = "+K(o.bal)+" kcal";
   if(!o.done && o.toEven > 0) sub += " · eat "+Math.round(o.toEven).toLocaleString()+" more to break even";
   if(!o.done && o.plan > 0 && toPlan > 0) sub += ", "+Math.round(toPlan).toLocaleString()+" for your plan";
-  const rows = ['<div class="wo-row wo-main"><span>'+when+'</span><b>'+W(o.lb, 2)+' · '+K(o.bal)+' kcal</b></div>'];
+  const rows = ['<div class="wo-row wo-main"><span>'+when+'</span><b>'+W(o.lb, 2)+' · '+K(o.bal)+' kcal</b></div>'].concat(liveRows);
   /* 2026.12.02-l: short labels; the method note folds away */
   if(o.paceLbWk!=null) rows.push('<div class="wo-row"><span>Pace · last '+o.paceDays+' full days'+(o.paceSkipped ? '<small> · '+o.paceSkipped+' partly logged left out</small>' : '')+'</span><b>'+W(o.paceLbWk)+'/wk · '+W(o.paceLbWk*30/7)+'/mo</b></div>');
   rows.push('<div class="wo-row"><span>Plan · '+K(o.plan)+' kcal/day</span><b>'+W(o.planLbWk)+'/wk</b></div>');
@@ -1619,7 +1634,7 @@ function paintOutlook(){
   set(o.dir, head, W(o.lb, 2),
     '<div class="wo-sub">'+esc(sub)+'</div><div class="wo-rows">'+rows.join("")+'</div>'+
     (off ? '<div class="wo-warn">Log and scale differ by '+W(Math.abs(o.paceLbWk - o.scaleLbWk)).slice(1)+'/wk — the Calorie Check on Progress can fix your maintenance.</div>' : '')+
-    '<details class="isrc wo-note"><summary>How this is worked out</summary><div class="irow">Eaten minus what you burn (your maintenance), at about 3,500 kcal per lb of body tissue. Real change runs a little slower over months (Hall 2011), and the scale also moves with water day to day.</div></details>');
+    '<details class="isrc wo-note"><summary>How this is worked out</summary><div class="irow">Eaten minus what you burn (your maintenance), at about 3,500 kcal per lb of body tissue. Real change runs a little slower over months (Hall 2011), and the scale also moves with water day to day.'+(L && L.paceA!=null ? ' With today’s Apple Health export, what you’ve moved above a usual day (your average active calories) is added to today’s burn; your maintenance already counts a usual day. The goal on the dial stays the same.' : '')+'</div></details>');
 }
 function renderDiary(){
   const k = viewDate(), d = day(), g = S.goals, t = totals(k);

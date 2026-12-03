@@ -497,6 +497,18 @@ function aiHealthQ(metric, per){
   const fmt = (k, v)=> k==="slp" ? aiG(v)+" hours" : aiN(v)+" "+HL_M[k].u;
   if(per && per.one){
     const k = per.from;
+    /* 2026.12.02-ac: an export from today answers for today, so far */
+    const tdy = typeof hlToday==="function" ? hlToday(h) : null;
+    if(tdy && k===tdy.ds){
+      const d = h.days[k] || {}, so = " so far today (Apple Health, "+esc(tdy.at)+")";
+      if(mk==="kcal" || mk==="ae"){
+        if(tdy.ae==null) return aiNeed("your watch's calories for today aren't in this export yet", "Open the Fitness app so your watch syncs, then export again.");
+        let t = (tdy.be!=null ? "Burned <b>"+aiN(tdy.ae+tdy.be)+" kcal</b> ("+aiN(tdy.ae)+" active)" : "Active calories <b>"+aiN(tdy.ae)+" kcal</b>")+so+".";
+        if(tdy.paceA!=null) t += " On pace for "+aiN(tdy.pace!=null ? tdy.pace : tdy.paceA)+(tdy.pace!=null ? " kcal" : " active kcal")+(tdy.extra>0 ? ", "+aiN(tdy.extra)+" more than a usual day, so eat about that much more to stay on your plan." : ", about a usual day.");
+        return {t};
+      }
+      if(mk==="st") return d.st>0 ? {t:"Steps: <b>"+aiN(d.st)+"</b>"+so+"."} : aiNeed("no steps in today's export yet");
+    }
     if(k > h.lastFull) return aiNeed("your Health data runs through "+hlDate(h.lastFull), "Re-import a fresh export to see "+per.label+".");
     const d = h.days[k]; let v = d ? HL_M[mk].get(d) : null;
     if(v==null && mk==="kcal" && d){ v = HL_M.ae.get(d); if(v!=null) mk = "ae"; }
