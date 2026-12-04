@@ -1089,7 +1089,8 @@ function aiGoalSay(p, n, isQ){
 /* ---------- suggestions ---------- */
 /* whole meals put together from your own foods (js/meals.js), sized to what's left */
 function aiSuggest(p){
-  const ds = viewDate(), meal = aiMealOf(p) || aiGuessMeal(ds), goal = goalTotal(), t = totals(ds);
+  const ds = viewDate(), meal = aiMealOf(p) || aiGuessMeal(ds), t = totals(ds);
+  const sick = typeof daySick==="function" && daySick(ds), goal = typeof planGoal==="function" ? planGoal(ds) : goalTotal(); /* a sick day: maintenance (2026.12.03-c) */
   const slot = meal==="supplements" ? "snacks" : meal, lbl = slot==="snacks" ? "a snack" : MEAL_LABEL[slot].toLowerCase();
   if(goal>0 && goal - t.cal < 150) return {t:"You're at your calories for "+(ds===todayStr() ? "today" : aiDayLbl(ds))+(goal - t.cal<0 ? " ("+aiN(t.cal-goal)+" over)" : "")+", so I'd hold off on another meal."+(S.goals.protein>0 && t.p<S.goals.protein ? " If you're still hungry, go for something high in protein: you have "+aiN(S.goals.protein-t.p)+" g of protein left." : "")};
   const ideas = typeof mealIdeas==="function" ? mealIdeas(slot, ds, 2) : [];
@@ -1102,7 +1103,8 @@ function aiSuggest(p){
       got.length ? {cards:[{type:"foods", list:got, meal:slot}]} : null);
   }
   let lead = goal>0 ? "You have <b>"+aiN(goal - t.cal)+" kcal</b> left"+(S.goals.protein>0 ? " and "+aiN(Math.max(0, S.goals.protein - t.p))+" g of protein" : "")+". " : "";
-  lead += (ideas.length>1 ? "Two ideas" : "An idea")+" for "+lbl+", put together from foods you eat together:";
+  lead += sick ? "It's a sick day, so "+(ideas.length>1 ? "here are two easy ideas" : "here's an easy idea")+" for "+lbl+" from your own foods. Fluids count too:"
+    : (ideas.length>1 ? "Two ideas" : "An idea")+" for "+lbl+", put together from foods you eat together:";
   return {t:lead, cards:ideas.map(m=>({type:"log", items:m.items.map(it=>({f:it.f, serv:it.serv})), meal:slot, ds, photo:null, note:m.why+" · "+m.fit})), mood:"happy"};
 }
 

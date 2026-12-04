@@ -165,8 +165,10 @@ function paintSheetSmart(q){
   }
   /* 2026.12.01-k: the supplements that go with this meal ride along; adding the meal logs them to Supplements */
   if(typeof addSuppsToMeal==="function" && ["breakfast","lunch","dinner"].indexOf(sheetMeal)>=0) sheetMealIdeas.forEach(m=>addSuppsToMeal(m, sheetMeal, viewDate()));
+  /* 2026.12.03-c: on a sick day (picked on Energy today) the ideas are easy foods and fluids, and the header says so */
+  const sickHd = typeof daySick==="function" && daySick(viewDate());
   if(sheetMealIdeas.length)
-    h += '<div class="flabel mealrowhead" style="margin:6px 0 6px"><span>Meals for '+esc((MEAL_LABEL[sheetMeal]||"").toLowerCase())+'</span>'+swipeCountHtml(sheetMealIdeas.length)+'</div><div class="mealrow">' + sheetMealIdeas.map((m,i)=>mealCardHtml(m, i)).join("") + '</div>';
+    h += '<div class="flabel mealrowhead" style="margin:6px 0 6px"><span>'+(sickHd ? "Sick day · easy meals for " : "Meals for ")+esc((MEAL_LABEL[sheetMeal]||"").toLowerCase())+'</span>'+swipeCountHtml(sheetMealIdeas.length)+'</div><div class="mealrow">' + sheetMealIdeas.map((m,i)=>mealCardHtml(m, i)).join("") + '</div>';
   if(sheetMeal==="supplements" && typeof suppPlan==="function") h += suppPlanHtml(viewDate());
   /* the Supplements sheet's go-tos are supplements only (they used to list foods there) */
   const gotos = gotoFoods(sheetMeal).filter(r=>sheetMeal!=="supplements" || (r.f && r.f.kind==="supp")).slice(0, 3);
@@ -3642,9 +3644,11 @@ function infoContent(k){
      <div class="irow"><b>From your goal:</b> fiber is 14 g per 1,000 kcal; saturated fat and added sugars are capped at 10% of your calorie goal each (Dietary Guidelines 2020–2025). <b>Potassium</b> uses the NASEM 2019 adequate intake, <b>sodium</b> the 2,300 mg limit.</div>
      <div class="irow">A target you set yourself always wins. "Reset to FDA defaults" clears your own targets and goes back to these personal ones.</div>`};
   if(k==="energy") return {t:"Energy check-in", b:
-    `<div class="irow">One tap a day, 1–5. Tap again to clear it.</div>
-     <div class="irow">This is the <b>only logged energy series</b> — next-day energy correlations run on these check-ins, never on the computed tired model.</div>
-     <div class="irow">After a few weeks of daily taps, Progress insights can show what actually moves your next-day energy.</div>`};
+    `<div class="irow">One tap a day: pick the face that fits, from <b>Sick</b> to <b>Great</b>. The tile then reads "Energy 4". Tap the same face again to clear it.</div>
+     <div class="irow"><b>Sick</b> is the one face that changes your day, and only the day you pick it. Meal ideas and the Foods day plan lean to soup, broth and easy foods from your own foods, and fried, spicy and fizzy foods and alcohol drop out. Your surplus waits (the goal is your maintenance), water goes up, and "lunch is overdue" stays quiet.</div>
+     <div class="irow">Why: fluids come first when you're ill (NHS flu advice), then normal food as you can manage it. The strict BRAT diet is no longer advised, and fried and sugary foods are the ones to skip. A fever raises fluid needs about 10–12% per °C. Chicken soup has a mild anti-inflammatory effect in the lab (Rennard 2000), and honey eases cough (Abuelgasim 2021).</div>
+     <div class="irow">This is the <b>only logged energy series</b>: next-day energy correlations run on these check-ins, never on the computed tired model. After a few weeks of daily taps, Progress insights can show what moves your next-day energy.</div>
+     <div class="irow">Why faces: a face mood scale matched a slider (r = 0.97) and people preferred it, and an emoji pain scale agreed with 0–10 numbers (κ 0.84).</div>`};
   if(k==="medals") return {t:"Medals", b:
     `<div class="irow">Every day brings <b>3 featured medals</b> — one easy, one medium, one hard — picked by date, so the set is different each day.</div>
      <div class="irow">Earn all 3 in a day and they merge into the <b>Daily Crown</b>, which you can earn again every day.</div>

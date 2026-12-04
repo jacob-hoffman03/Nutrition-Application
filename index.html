@@ -25,7 +25,7 @@
 <link rel="preload" href="fonts/poppins-latin-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=2026.12.03-b">
+<link rel="stylesheet" href="styles.css?v=2026.12.03-c">
 </head>
 <body>
 <div id="app">
@@ -153,9 +153,11 @@
       <div class="ddetail"><div class="pad wo-state" id="woVal" aria-live="polite"></div><div class="pad" id="woBody"></div></div>
     </div>
     <div class="card dcard" id="energyCard">
-      <div class="whead dhead" data-d="energy" role="button" tabindex="0" aria-label="Energy details"><span class="dh-l" style="display:flex;align-items:center;gap:8px"><span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2.5 5.5 13.5h4.8L10 21.5l7.5-11h-4.8L13 2.5z"/></svg></span><b>Energy today</b><button class="ginfo" id="energyInfo" aria-label="About energy check-ins">i</button></span><span class="dh-r" style="display:flex;align-items:center;gap:8px"><span class="chev2 dchev">›</span></span></div>
+      <!-- 2026.12.03-c: the title reads "Energy 4" once you pick; five colour-coded faces drawn like the helper's -->
+      <div class="whead dhead" data-d="energy" role="button" tabindex="0" aria-label="Energy details"><span class="dh-l" style="display:flex;align-items:center;gap:8px"><span class="sicon sm" id="energyIcon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M13 2.5 5.5 13.5h4.8L10 21.5l7.5-11h-4.8L13 2.5z"/></svg></span><b id="energyHead">Energy today</b><button class="ginfo" id="energyInfo" aria-label="About energy check-ins">i</button></span><span class="dh-r" style="display:flex;align-items:center;gap:8px"><span class="chev2 dchev">›</span></span></div>
       <div class="ddetail"><div class="pad wo-state" id="energyLabel"></div><div class="pad">
-      <div class="energydots" id="energyDots"></div>
+      <div class="energydots" id="energyDots" role="group" aria-label="Your energy today"></div>
+      <div class="enote" id="energyNote"></div>
       </div></div>
     </div>
     </div><!-- /dpair -->
@@ -1272,17 +1274,17 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.03-b"></script>
-<script src="js/app.js?v=2026.12.03-b"></script>
-<script src="js/gestures.js?v=2026.12.03-b"></script>
-<script src="js/autopilot.js?v=2026.12.03-b"></script>
-<script src="js/health.js?v=2026.12.03-b"></script>
-<script src="js/meals.js?v=2026.12.03-b"></script>
-<script src="js/combos.js?v=2026.12.03-b"></script>
-<script src="js/supps.js?v=2026.12.03-b"></script>
-<script src="js/workouts.js?v=2026.12.03-b"></script>
-<script src="js/assistant.js?v=2026.12.03-b"></script>
-<script src="js/talk.js?v=2026.12.03-b"></script>
-<script src="js/boot.js?v=2026.12.03-b"></script>
+<script src="js/core.js?v=2026.12.03-c"></script>
+<script src="js/app.js?v=2026.12.03-c"></script>
+<script src="js/gestures.js?v=2026.12.03-c"></script>
+<script src="js/autopilot.js?v=2026.12.03-c"></script>
+<script src="js/health.js?v=2026.12.03-c"></script>
+<script src="js/meals.js?v=2026.12.03-c"></script>
+<script src="js/combos.js?v=2026.12.03-c"></script>
+<script src="js/supps.js?v=2026.12.03-c"></script>
+<script src="js/workouts.js?v=2026.12.03-c"></script>
+<script src="js/assistant.js?v=2026.12.03-c"></script>
+<script src="js/talk.js?v=2026.12.03-c"></script>
+<script src="js/boot.js?v=2026.12.03-c"></script>
 </body>
 </html>

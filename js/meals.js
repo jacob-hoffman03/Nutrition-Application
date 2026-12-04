@@ -134,7 +134,7 @@ function mbShares(){
 }
 /* calories and protein this meal should cover; null target = use your usual portions */
 function mbBudget(M, ds, st){
-  const goal = goalTotal(), g = S.goals, t = totals(ds), ms = (S.days[ds]||{}).meals || {};
+  const goal = typeof planGoal==="function" ? planGoal(ds) : goalTotal(), g = S.goals, t = totals(ds), ms = (S.days[ds]||{}).meals || {}; /* a sick day: maintenance (2026.12.03-c) */
   const phase = typeof goalPhase==="function" ? goalPhase() : "maintain";
   const typical = ()=>{
     const v = st.baskets.filter(b=>b.meal===M).map(b=>b.names.reduce((a,n)=>a+(st.food[n].f ? st.food[n].f.cal*b.q[n] : 0),0)).sort((a,b)=>a-b);
@@ -219,7 +219,14 @@ function mealIdeas(M, ds, n){
   const st = mbStats(baskets);
   const atM = baskets.filter(b=>M==="lunch"||M==="dinner" ? (b.meal==="lunch"||b.meal==="dinner") : b.meal===M);
   if(atM.length<4) return [];                                   /* not enough meals logged yet */
-  const pool = Object.values(st.food).filter(r=>r.f && r.role!=="supp" && mbAt(r, M)>=1 && mbAt(r, M)/r.tot>=0.3);
+  let pool = Object.values(st.food).filter(r=>r.f && r.role!=="supp" && mbAt(r, M)>=1 && mbAt(r, M)/r.tot>=0.3);
+  /* 2026.12.03-c: a sick day (you picked Sick on Energy today). Your easy foods from any meal join
+     (soup or toast at breakfast is fine when you're ill) and fried, spicy, fizzy and boozy ones drop out. */
+  const sick = typeof daySick==="function" && daySick(ds);
+  if(sick){
+    Object.values(st.food).forEach(r=>{ if(r.f && r.role!=="supp" && sickEase(r.f)>=1 && pool.indexOf(r)<0) pool.push(r); });
+    pool = pool.filter(r=>sickEase(r.f)>=0);
+  }
   if(!pool.length) return [];
   const B = mbBudget(M, ds, st);
   if(B.full) return [];
@@ -230,11 +237,13 @@ function mealIdeas(M, ds, n){
   const addCand = (names, src)=>{
     names = names.filter(nm=>st.food[nm] && st.food[nm].f);
     if(!names.length) return;
+    if(sick && names.some(nm=>sickEase(st.food[nm].f)<0)) return; /* a meal with something heavy in it waits for a better day */
     const key = names.slice().sort().join("\u0001");
     if(cands.has(key)) return;
     const roles = names.map(nm=>st.food[nm].role);
+    /* on a sick day a plate of easy foods is a meal on its own: soup and crackers, banana and tea */
     const whole = roles.indexOf("meal")>=0 || (roles.indexOf("protein")>=0 && (roles.indexOf("carb")>=0 || roles.indexOf("veg")>=0)) ||
-      (M==="breakfast" && names.length>=2) || (M==="snacks");
+      (M==="breakfast" && names.length>=2) || (M==="snacks") || src.kind==="sick" || (sick && names.every(nm=>sickEase(st.food[nm].f)>=1));
     if(!whole) return;
     cands.set(key, {names, src});
   };
@@ -260,6 +269,16 @@ function mealIdeas(M, ds, n){
       addCand(names, {kind:"new"});
     });
   }
+  /* (d) 2026.12.03-c, sick day: small, easy plates. Each of your easy foods (fluids first) with the
+     easy food you most often have it with, or on its own when it's a bowl of something. */
+  if(sick){
+    const easy = pool.filter(r=>sickEase(r.f)>=1).sort((a,b)=>sickEase(b.f)-sickEase(a.f) || b.tot-a.tot).slice(0, 8);
+    easy.forEach(r=>{
+      let mate = null, best = 0;
+      easy.forEach(x=>{ if(x===r) return; const co = mbCo(st, r.n, x.n); if(co>best){ best = co; mate = x; } });
+      addCand(mate ? [r.n, mate.n] : [r.n], {kind:"sick"});
+    });
+  }
   /* a fuller plate built around a meal you repeat inherits that habit: chicken + rice (8x)
      grown to chicken + rice + broccoli + soy sauce counts as the habit, plus a full plate */
   const repeats = [];
@@ -277,7 +296,9 @@ function mealIdeas(M, ds, n){
     const fit = mbFit(items, B);
     /* a full plate (protein + carb + veg + sauce) beats a bare one */
     const plate = new Set(items.map(it=>it.role==="fat" ? "sauce" : it.role).filter(r=>["protein","carb","veg","sauce","meal"].indexOf(r)>=0)).size;
-    let sc = habit*2 + slotFit + Math.min(2, rn*0.35) + plate*0.45 - fit.err*1.5 - (c.src.kind==="new" ? 1 : 0);
+    let sc = habit*2 + slotFit + Math.min(2, rn*0.35) + (sick ? 0 : plate*0.45) - fit.err*(sick ? 0.6 : 1.5) - (c.src.kind==="new" ? 1 : 0);
+    /* a sick day: the easier the plate the better; a full plate and hitting the calories matter less (eat what you can) */
+    if(sick) sc += 2.4*items.reduce((a,it)=>a+sickEase(it.f),0)/items.length;
     const recent = items.some(it=>st.food[it.n].last>=addDays(T,-7));
     if(recent) sc += 0.3;
     const eaten = items.filter(it=>todayNames.has(it.n)).length;
@@ -286,11 +307,13 @@ function mealIdeas(M, ds, n){
     const tot = {kcal:0, p:0, c:0, f:0};
     const its = items.map(it=>{ const s = it.usual; tot.kcal += it.f.cal*s; tot.p += (it.f.p||0)*s; tot.c += (it.f.c||0)*s; tot.f += (it.f.f||0)*s;
       return {f:it.f, serv:s, role:it.role, amt:typeof fmtAmount==="function" ? fmtAmount(it.f, s) : s+" × "+it.f.s, img:typeof foodPhoto==="function" ? foodPhoto(it.f.n) : null}; });
-    sc += mbPhaseBonus(B.phase, tot, B.K>0 ? B.K : B.typical); /* 2026.12.01-b: your goal re-ranks the plates */
+    if(!sick) sc += mbPhaseBonus(B.phase, tot, B.K>0 ? B.K : B.typical); /* 2026.12.01-b: your goal re-ranks the plates (not on a sick day) */
     /* protein, carb, veg, sauce, then the rest: reads like a plate */
     const ord = ["meal","protein","carb","veg","side","fat","drink","sauce","other"];
     its.sort((a,b)=>ord.indexOf(a.role)-ord.indexOf(b.role));
-    const why = c.src.kind==="repeat"
+    const why = sick
+      ? "Sick day: "+(items.some(it=>SICK_FLUID.test(it.f.n)) ? "easy, and it counts toward your water" : "easy on your stomach")+(c.src.kind==="repeat" ? " · you've had this "+c.src.n+" times" : "")
+      : c.src.kind==="repeat"
       ? "You've had this "+c.src.n+" times"+(M==="breakfast" ? " for breakfast" : M==="snacks" ? " as a snack" : "")
       : c.src.kind==="new"
       ? "New combination: you eat "+its[0].f.n+" and "+(its[1] ? its[1].f.n : "")+", never together yet"
@@ -300,7 +323,7 @@ function mealIdeas(M, ds, n){
       : Math.abs(tot.kcal - B.K) <= B.K*0.15 ? "fits the ~"+K.toLocaleString()+" kcal left for "+forM
       : tot.kcal > B.K ? "about "+Math.round(tot.kcal - B.K).toLocaleString()+" kcal more than the ~"+K.toLocaleString()+" left for "+forM
       : "leaves about "+Math.round(B.K - tot.kcal).toLocaleString()+" of the ~"+K.toLocaleString()+" kcal for "+forM;
-    out.push({slot:M, ds, key, anchor, items:its, kcal:tot.kcal, p:tot.p, c:tot.c, f:tot.f, why, fit:fitTxt, sc, isNew:c.src.kind==="new", title:mbTitle(its.map(x=>x.f.n))});
+    out.push({slot:M, ds, key, anchor, items:its, kcal:tot.kcal, p:tot.p, c:tot.c, f:tot.f, why, fit:fitTxt, sc, isNew:c.src.kind==="new", sick, title:mbTitle(its.map(x=>x.f.n))});
   });
   out.sort((a,b)=>b.sc-a.sc);
   /* proven meals first, one per main protein; the last spot goes to a new combination when there is one */
@@ -347,7 +370,7 @@ function mbFitPlate(items, kcal, mode, slot){
   if(!(kcal>0)) return;
   const kc = ()=>items.reduce((a,it)=>a+it.f.cal*it.serv,0);
   const adj = items.filter(it=>it.role!=="veg" && it.role!=="sauce");
-  const st = it=>mbStep(it.f, it.serv), hi = it=>it.u*(slot==="snacks" ? 2 : 3), lo = it=>Math.max(it.u*0.5, Math.min(it.u, 1), st(it)===1 ? 1 : 0.25);
+  const st = it=>mbStep(it.f, it.serv), hi = it=>it.u*(mode==="sick" ? 1.5 : slot==="snacks" ? 2 : 3), lo = it=>Math.max(it.u*0.5, Math.min(it.u, 1), st(it)===1 ? 1 : 0.25);
   for(let n=0; n<40 && kc()<kcal*0.93; n++){
     const c = sortByGoal(adj.filter(it=>it.serv+st(it)<=hi(it)+1e-9).map(it=>it.f), mode)[0]; if(!c) break;
     const it = adj.find(x=>x.f===c); it.serv = round2(it.serv + st(it));
@@ -361,11 +384,14 @@ function mbFitPlate(items, kcal, mode, slot){
 function dayPlan(ds){
   ds = ds || todayStr();
   const phase = typeof goalPhase==="function" ? goalPhase() : "maintain";
-  const mode = (typeof PHASE_SORT!=="undefined" && PHASE_SORT[phase]) || "bal";
-  const label = (typeof PHASE_LABEL!=="undefined" && PHASE_LABEL[phase]) || "Maintain";
-  const goal = goalTotal();
-  if(!(goal>0)) return {need:"goal", phase, label};
-  const foods = myFoods().filter(f=>f && f.kind!=="supp" && +f.cal>0);
+  /* 2026.12.03-c: a sick day (you picked Sick on Energy today) plans easy foods and fluids, sized
+     to maintenance: the surplus waits, and nothing is pushed up to hit a number */
+  const sick = typeof daySick==="function" && daySick(ds);
+  const mode = sick ? "sick" : (typeof PHASE_SORT!=="undefined" && PHASE_SORT[phase]) || "bal";
+  const label = sick ? "Sick day" : (typeof PHASE_LABEL!=="undefined" && PHASE_LABEL[phase]) || "Maintain";
+  const goal = typeof planGoal==="function" ? planGoal(ds) : goalTotal();
+  if(!(goal>0)) return {need:"goal", phase, label, sick};
+  const foods = myFoods().filter(f=>f && f.kind!=="supp" && +f.cal>0 && !(sick && sickEase(f)<0));
   if(foods.length<3) return {need:"foods", phase, label};
   const t = totals(ds), ms = (S.days[ds]||{}).meals || {};
   const K = goal - t.cal, P = Math.max(0, (+S.goals.protein||0) - t.p);
@@ -387,6 +413,7 @@ function dayPlan(ds){
   };
   /* does this food belong at meal M? your log decides once a food has some history */
   const fits = (f, M)=>{
+    if(sick && sickEase(f)>=1) return true; /* soup, toast or tea suit any meal when you're ill */
     const r = st.food[f.n];
     if(r && r.tot>=2){
       if(M==="lunch" || M==="dinner") return (r.slot.lunch||0) + (r.slot.dinner||0) > 0;
@@ -405,7 +432,9 @@ function dayPlan(ds){
       const gr = sorted.length>1 ? 1 - i/(sorted.length-1) : 1;
       const r = st.food[f.n];
       const habit = r ? Math.min(1, mbAt(r, M)/Math.max(1, r.tot))*Math.min(1, r.tot/5) : 0;
-      const sc = 1.2*gr + habit - (used.has(f.n) ? 1.5 : 0);
+      /* a sick day: every candidate is already easy, so what you usually have at this meal leads
+         (your eggs at breakfast, not chicken breast because it has more protein) */
+      const sc = (sick ? 0.6 : 1.2)*gr + habit - (used.has(f.n) ? 1.5 : 0);
       if(!best || sc>best.sc) best = {f, sc};
     });
     return best.f;
@@ -427,7 +456,7 @@ function dayPlan(ds){
          best snack food for your goal; the partner comes from the other side (protein
          with a carb or fruit, a carb or fruit with protein or fat), preferring a pairing
          you already eat together, and only when there's room for it. */
-      const sn = pool.filter(f=>["protein","carb","side","drink","fat","veg"].indexOf(roleOf(f))>=0 && +f.cal<=450);
+      const sn = pool.filter(f=>(["protein","carb","side","drink","fat","veg"].indexOf(roleOf(f))>=0 || (sick && SICK_FLUID.test(f.n))) && +f.cal<=450);
       const main = pickBest(sn.filter(mainOk), M, used);
       add(main, "snack");
       if(main && main.cal*usualOf(main, M) < Km*0.75){
@@ -445,14 +474,22 @@ function dayPlan(ds){
       add(main, main ? roleOf(main) : null);
       if(!main || roleOf(main)!=="meal") add(pickBest(byRole("carb"), M, used), "carb");
       add(pickBest(byRole("veg"), M, used), "veg");
-      if(phase==="bulk") add(pickBest(byRole("fat"), M, used), "fat");
+      if(phase==="bulk" && !sick) add(pickBest(byRole("fat"), M, used), "fat");
       if(M==="breakfast" && items.length<2) add(pickBest(byRole("drink").concat(byRole("side")), M, used), "side");
       if(!items.length) add(pickBest(pool.filter(mainOk), M, used), "side");
+      /* a sick day: fluids first (NHS), so a meal without soup, broth or tea gets one of yours:
+         one not on another plate yet, one you have at this meal, the lighter the better (a drink) */
+      if(sick && !items.some(x=>SICK_FLUID.test(x.f.n))){
+        const dsc = f=>{ const r = st.food[f.n]; return (used.has(f.n) ? -2 : 0) + (r ? Math.min(1, mbAt(r, M)/Math.max(1, r.tot)) : 0) - f.cal*usualOf(f, M)/500; };
+        add(pool.filter(f=>SICK_FLUID.test(f.n) && sickEase(f)>=1 && +f.cal<=450).sort((a,b)=>dsc(b)-dsc(a))[0], "drink");
+      }
     }
     if(!items.length) return null;
     /* portions: protein to the meal's protein share, carbs/fats/snacks fill the calories */
     const lo = it=>Math.max(it.u*0.5, Math.min(it.u, 1));
-    const hi = it=>it.u*(M==="snacks" ? 2 : 3); /* never under one serving unless you usually have less; a snack stays snack-sized */
+    /* never under one serving unless you usually have less; a snack stays snack-sized; a sick day
+       keeps to about your usual amounts (eat what you can: no five bowls of soup to hit a number) */
+    const hi = it=>it.u*(sick ? 1.5 : M==="snacks" ? 2 : 3);
     const clampServ = (it, v)=>mbRoundServ(it.f, Math.max(lo(it), Math.min(hi(it), v)));
     const pr = items.find(it=>it.role==="protein");
     if(pr && Pm>0 && pr.f.p>0){
@@ -480,14 +517,14 @@ function dayPlan(ds){
   const sum = k=>all.reduce((a,it)=>a+(k==="kcal" ? it.f.cal : (it.f[k]||0))*it.serv,0);
   const stepOf = it=>mbStep(it.f, it.serv);
   const snackIt = new Set([].concat.apply([], meals.filter(m=>m.slot==="snacks").map(m=>m.items)));
-  const hiOf = it=>it.u*(snackIt.has(it) || it.role==="snack" ? 2 : 3), loOf = it=>Math.max(it.u*0.5, Math.min(it.u, 1), stepOf(it)===1 ? 1 : 0.25);
+  const hiOf = it=>it.u*(sick ? 1.5 : snackIt.has(it) || it.role==="snack" ? 2 : 3), loOf = it=>Math.max(it.u*0.5, Math.min(it.u, 1), stepOf(it)===1 ? 1 : 0.25);
   const prots = all.filter(it=>it.role==="protein" && it.f.p>0);
   for(let n=0; n<30 && P>0 && sum("p")<P*0.92; n++){
     const c = prots.filter(it=>it.serv+stepOf(it)<=hiOf(it)+1e-9).sort((a,b)=>b.f.p/b.f.cal - a.f.p/a.f.cal)[0];
     if(!c || sum("kcal")+c.f.cal*stepOf(c) > K*1.06) break;
     c.serv = round2(c.serv + stepOf(c));
   }
-  const loK = phase==="bulk" ? 0.98 : 0.95, hiK = phase==="bulk" ? 1.05 : phase==="lean" ? 1.02 : 1.04;
+  const loK = sick ? 0.8 : phase==="bulk" ? 0.98 : 0.95, hiK = sick ? 1.0 : phase==="bulk" ? 1.05 : phase==="lean" ? 1.02 : 1.04;
   const adj = all.filter(it=>it.role!=="veg" && it.role!=="sauce");
   const grow = ()=>{
     for(let n=0; n<60 && sum("kcal")<K*loK; n++){
@@ -522,8 +559,13 @@ function dayPlan(ds){
   const toOut = (m, alt)=>{
     const its = m.items.map(it=>({f:it.f, serv:round2(it.serv), role:it.role, amt:fmtAmount(it.f, it.serv)})).sort((a,b)=>ord.indexOf(a.role)-ord.indexOf(b.role));
     const tot = its.reduce((a,it)=>({kcal:a.kcal+it.f.cal*it.serv, p:a.p+(it.f.p||0)*it.serv, c:a.c+(it.f.c||0)*it.serv, f:a.f+(it.f.f||0)*it.serv}), {kcal:0,p:0,c:0,f:0});
+    /* the plate's honest size: when it comes in well under the meal's share (a sick day keeps to
+       your usual amounts), say both numbers instead of "about 1,233 planned" over an 839 plate */
+    const forM = m.slot==="snacks" ? "snacks" : m.slot, Km = Math.round(m.Km).toLocaleString();
+    const fit = alt || Math.abs(tot.kcal - m.Km) <= m.Km*0.15 ? "about "+Km+" kcal planned for "+forM
+      : (sick ? "your usual amounts, " : "")+Math.round(tot.kcal).toLocaleString()+" of the ~"+Km+" kcal for "+forM+(sick ? ": eat what you can" : "");
     return {slot:m.slot, items:its, kcal:tot.kcal, p:tot.p, c:tot.c, f:tot.f, isPlan:!alt, isAlt:!!alt, tag:label,
-      why:alt ? "Another "+label.toLowerCase()+" option, same calories" : "Your "+label.toLowerCase()+" plan", fit:"about "+Math.round(m.Km).toLocaleString()+" kcal planned for "+(m.slot==="snacks" ? "snacks" : m.slot),
+      why:alt ? "Another "+label.toLowerCase()+" option, same calories" : "Your "+label.toLowerCase()+" plan", fit,
       title:mbTitle(its.map(x=>x.f.n)), key:"plan\u0001"+its.map(x=>x.f.n).sort().join("\u0001"), anchor:its[0].f.n};
   };
   const out = meals.map(m=>toOut(m));
@@ -546,10 +588,11 @@ function dayPlan(ds){
     }
   });
   const total = out.reduce((a,m)=>({kcal:a.kcal+m.kcal, p:a.p+m.p, c:a.c+m.c, f:a.f+m.f}), {kcal:0,p:0,c:0,f:0});
-  const why = phase==="bulk" ? "Bulk: the biggest portions go to your most calorie-dense foods so the surplus is easy to eat."
+  const why = sick ? "Sick day: easy foods and fluids from your own foods, sized to your maintenance. Your surplus waits, so eat what you can."
+    : phase==="bulk" ? "Bulk: the biggest portions go to your most calorie-dense foods so the surplus is easy to eat."
     : phase==="lean" ? "Lean bulk: protein first, from your leanest foods, inside a small surplus."
     : "Maintain: plates close to your macro split, sized to your calories.";
-  return {phase, label, K:Math.round(K), P:Math.round(P), meals:out, total, why, logged:MB_SLOTS.filter(m=>(ms[m]||[]).length)};
+  return {phase, label, sick, K:Math.round(K), P:Math.round(P), meals:out, total, why, logged:MB_SLOTS.filter(m=>(ms[m]||[]).length)};
 }
 /* log a list of {f, serv} to one meal; returns an undo record. Shared by the add sheet and the helper. */
 function logItems(items, meal, ds, photo){

@@ -22,11 +22,11 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   await tick();
   const ev = x => w.eval(x), $ = id => d.getElementById(id);
   const box = () => $("wOutlook");
-  /* 2026.12.02-y: the header is only the title; the state ("Losing −0.43 lb") sits in the open body */
-  const state = () => $("woVal").textContent;
-  const top = () => (state().match(/^(Losing|Gaining|Gained|Lost|Holding steady|Held steady)\b/) || [""])[0];
-  const val = () => state().replace(/^(Losing|Gaining|Gained|Lost|Holding steady|Held steady) /, "");
-  ok($("woHead").textContent === "Gain or lose", "the header is just the title");
+  /* 2026.12.03-c: the title is the live read next to its icon ("Gaining", "Losing", "Steady"; a finished
+     day "Gained", "Lost", "Held steady"); the amount ("+0.14 lb") sits in the open body */
+  const top = () => $("woHead").textContent;
+  const val = () => $("woVal").textContent;
+  ok(top() === "Gain or lose", "nothing to read yet: the title is Gain or lose");
 
   console.log("no maintenance yet");
   ev(`S.goals.maintenance = 0; renderDiary();`);
@@ -44,14 +44,16 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
 
   console.log("nothing logged yet");
   ev(`S.goals.maintenance = 2500; S.goals.surplus = 250; S.goals.mode = "lean"; S.days = {}; save(); renderDiary();`);
-  ok(val() === "Nothing logged" && /burn about 2,500/.test(box().textContent) && /2,750 for your plan/.test(box().textContent), "an empty day says what holds you steady instead of 'losing'");
+  ok(top() === "Gain or lose" && val() === "Nothing logged" && /burn about 2,500/.test(box().textContent) && /2,750 for your plan/.test(box().textContent), "an empty day keeps the Gain or lose title and says what holds you steady instead of 'losing'");
 
   console.log("today, part way through");
   ev(`S.customFoods = [{n:"Meal", s:"1 plate", cal:500, p:40, c:50, f:15, nutrs:[], kind:"food"}];
       S.goals.maintenance = 2500; S.goals.surplus = 250; S.goals.mode = "lean"; S.days = {}; save();
       const dd = day(); dd.meals.breakfast = [snapEntry(findFood("Meal"), 2)]; save(); renderDiary();`);
-  ok(top() === "Losing" && /If you stop eating now/.test(box().textContent), "1,000 eaten of 2,500: losing, if you stop now");
+  ok(top() === "Losing" && /If you stop eating now/.test(box().textContent), "1,000 eaten of 2,500: the title says Losing, if you stop now");
   ok(val() === "−0.43 lb", "−1,500 kcal ≈ −0.43 lb: " + val());
+  ok(!!$("woIcon").querySelector("svg") && box().dataset.dir === "lose", "the icon stays, pointing down");
+  ok(/^Losing −0\.43 lb, details$/.test(box().querySelector(".dhead").getAttribute("aria-label")), "screen readers hear the read and the amount: " + box().querySelector(".dhead").getAttribute("aria-label"));
   ok(/1,000 eaten − 2,500 burned = −1,500 kcal/.test(box().textContent) && /eat 1,500 more to break even, 1,750 for your plan/.test(box().textContent), "spells out the math and the break-even");
   ok(/Plan · \+250 kcal\/day/.test(box().textContent) && /\+0\.5 lb\/wk/.test(box().textContent), "your plan's pace: +0.5 lb/week");
 
@@ -60,7 +62,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ok(box().dataset.dir === "gain" && top() === "Gaining" && val() === "+0.14 lb", "3,000 eaten: gaining +0.14 lb: " + top() + " " + val());
   ok(!/break even/.test(box().textContent), "no break-even line once you're over");
   ev(`day().meals.dinner = [snapEntry(findFood("Meal"), 3)]; save(); renderDiary();`);
-  ok(top() === "Holding steady" && box().dataset.dir === "even", "2,500 eaten: holding steady");
+  ok(top() === "Steady" && box().dataset.dir === "even", "2,500 eaten: Steady: " + top());
 
   console.log("pace over the last 7 finished days");
   ev(`for(let i=1;i<=7;i++){ const dt=new Date(); dt.setDate(dt.getDate()-i); const k=dstr(dt); S.days[k]=emptyDay(); S.days[k].meals.lunch=[snapEntry(findFood("Meal"), 6)]; } save(); renderDiary();`);

@@ -469,10 +469,33 @@ span.calday{cursor:default;}
 .segtab.sel::after{content:""; position:absolute; left:0; right:0; bottom:-1px; height:3px; border-radius:3px; background:var(--acc);}
 .diy{display:inline-block; background:var(--acc-soft); color:var(--acc); font-size:9px; font-weight:800; border-radius:3px; padding:1px 5px; margin-right:5px; vertical-align:2px;}
 .verfd{display:inline-block; background:#e8f7ee; color:#1d7a3a; font-size:9px; font-weight:800; border-radius:3px; padding:1px 5px; margin-right:5px; vertical-align:2px;}
-/* energy check-in dots */
-.energydots{display:flex; gap:10px; margin-top:10px;}
-.edot{width:44px; height:44px; border-radius:50%; border:2px solid var(--line); background:#fff; font-weight:800; font-size:15px; color:var(--muted);}
-.edot.on{border-color:var(--acc); background:var(--acc-soft); color:var(--acc);}
+/* energy check-in faces (2026.12.03-c): drawn like the helper's face, white on a round colour-coded
+   face, red (Sick) → yellow (Okay) → green (Great). The picked one grows and gets a ring; the rest fade. */
+.energydots{display:flex; justify-content:space-between; gap:4px; margin:8px 0 2px;}
+.eface{flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:center; gap:6px; padding:2px 0 0; margin:0; border:0; background:none;
+  font:inherit; color:var(--muted); cursor:pointer; -webkit-tap-highlight-color:transparent;}
+.eface .ef-c{display:block; width:46px; height:46px; border-radius:50%;
+  background:linear-gradient(135deg, var(--ec), color-mix(in srgb, var(--ec) 74%, #000));
+  box-shadow:0 2px 6px color-mix(in srgb, var(--ec) 32%, transparent);
+  transition:transform .2s cubic-bezier(.34,1.56,.64,1), opacity .18s ease, filter .18s ease, box-shadow .18s ease;}
+.eface svg{display:block; width:100%; height:100%; overflow:visible;}
+.eface .ef-f{fill:#fff;}
+.eface .ef-s{fill:none; stroke:#fff; stroke-width:6; stroke-linecap:round; stroke-linejoin:round;}
+.eface .ef-l{font-size:11px; font-weight:700; line-height:1; white-space:nowrap;}
+.energydots.picked .eface:not(.on) .ef-c{opacity:.36; filter:saturate(.55);}
+.eface.on .ef-c{transform:scale(1.1); box-shadow:0 0 0 2.5px var(--card, #fff), 0 0 0 5px var(--ec), 0 4px 10px color-mix(in srgb, var(--ec) 38%, transparent);}
+.eface.on .ef-l{color:var(--ink); font-weight:800;}
+.eface:focus-visible{outline:none;}
+.eface:focus-visible .ef-c{outline:2px solid var(--acc); outline-offset:4px;}
+.eface.pop .ef-c{animation:efPop .42s cubic-bezier(.34,1.56,.64,1);}
+@keyframes efPop{0%{transform:scale(.86)} 55%{transform:scale(1.24)} 100%{transform:scale(1.1)}}
+#energyCard[data-lvl] .sicon{color:var(--el); background:color-mix(in srgb, var(--el) 15%, transparent);}
+.enote{font-size:12px; line-height:1.45; color:var(--muted); margin-top:10px;}
+.enote b{color:var(--ink); font-weight:700;}
+.esick{display:flex; flex-direction:column; gap:6px;}
+.esick > div{padding-left:10px; border-left:2px solid color-mix(in srgb, var(--bad) 45%, transparent);}
+.wo-sick{margin-top:6px; padding-left:10px; border-left:2px solid color-mix(in srgb, var(--bad) 45%, transparent); color:var(--ink);}
+@media (prefers-reduced-motion: reduce){ .eface .ef-c{transition:none;} .eface.pop .ef-c{animation:none;} }
 .fhead{display:flex; align-items:center; justify-content:space-between; margin:10px 2px 4px;}
 .fhead .flabel{font-size:14px; color:var(--muted); font-weight:600;}
 /* goals */

@@ -71,7 +71,15 @@ function stampDayGoals(){
     else if(dayHasData(d)){ if(!(+d.goal>0)) d.goal = tot; if(!d.mac && mac) d.mac = mac; if(!(+d.maint>0) && mt){ d.maint = mt; d.act = act; } }
   });
 }
-function dayGoal(ds){ const d = S.days && S.days[ds]; return (d && +d.goal>0 ? +d.goal : goalTotal()) + dayWorkBurn(ds); }
+function dayGoal(ds){
+  const d = S.days && S.days[ds];
+  /* 2026.12.03-c: a sick day's goal is that day's maintenance: the surplus waits (see SICK DAY) */
+  const base = daySick(ds) && dayMaint(ds)>0 ? dayMaint(ds) : (d && +d.goal>0 ? +d.goal : goalTotal());
+  return base + dayWorkBurn(ds);
+}
+/* what meal ideas, the day plan and the helper size today against: your goal, or on a sick day
+   that day's goal (maintenance). Other days keep goalTotal(), as before. */
+function planGoal(ds){ ds = ds || todayStr(); return daySick(ds) ? dayGoal(ds) : goalTotal(); }
 /* 2026.12.02-ad: on a day you trained, what Apple Health says you moved above a usual day (see
    hlToday in health.js) joins that day's goal as its own stage: maintenance, workout, surplus.
    Today it's read live from today's export (and stamped on the day as you log); a past day keeps
@@ -109,7 +117,13 @@ function dayProfile(ds){
 /* the protein / carb / fat targets a day was logged under (today: your current targets) */
 function dayMacGoals(ds){
   const d = S.days && S.days[ds], g = S.goals||{};
-  return d && d.mac ? d.mac : {p:+g.protein||0, c:+g.carbs||0, f:+g.fat||0};
+  const mg = d && d.mac ? d.mac : {p:+g.protein||0, c:+g.carbs||0, f:+g.fat||0};
+  /* 2026.12.03-c: on a sick day the surplus comes off carbs and fat in proportion; protein stays */
+  if(daySick(ds)){
+    const full = d && +d.goal>0 ? +d.goal : goalTotal(), m = dayMaint(ds), pk = (+mg.p||0)*4;
+    if(m>0 && full>m && m>pk) { const k = (m-pk)/(full-pk); return {p:mg.p, c:Math.round((+mg.c||0)*k), f:Math.round((+mg.f||0)*k)}; }
+  }
+  return mg;
 }
 /* 2026.12.01-g: a day counts in averages and hit rates once it's over, or once you close it.
    Today's half-logged day used to count as a full day, so every average (weekly kcal, protein,
@@ -230,7 +244,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.03-b";
+const APP_VERSION = "2026.12.03-c";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -486,7 +500,7 @@ function dismissNudge(m){ nudgeOff[todayStr()+":"+m] = 1; renderDiary(); }
 function renderNudge(isToday){
   const nb = $("nudgeBar");
   if(!nb) return;
-  const od = isToday ? overdueMeal() : null;
+  const od = isToday && !daySick(todayStr()) ? overdueMeal() : null; /* 2026.12.03-c: no "lunch is overdue" on a sick day */
   if(!od){ nb.classList.remove("show"); nb.innerHTML = ""; return; }
   nb.classList.add("show");
   const label = MEAL_LABEL[od.m];
@@ -1198,6 +1212,8 @@ function goalFoodScore(f, mode){
     if(!(+f.p>0)) return -1000 - cal/100;
     return 100*f.p/cal - 20*Math.max(0, sp.f - 0.35) + 0.3*Math.min(fib, 5);
   }
+  /* 2026.12.03-c: a sick day: easy foods and fluids first, some protein still counts, big portions don't */
+  if(mode==="sick") return 100*sickEase(f) + Math.min(25, +f.p||0) - Math.max(0, cal-500)/10;
   const t = goalSplit();
   return -100*(Math.abs(sp.p-t.p) + Math.abs(sp.c-t.c) + Math.abs(sp.f-t.f));
 }
@@ -1207,6 +1223,7 @@ function goalFoodReason(f, mode){
   const sp = foodSplit(f) || {p:0, c:0, f:0}, pc = v => Math.round(v*100);
   if(mode==="bulk"){ const ed = foodKcalPerGram(f); return (ed!=null ? ed.toFixed(1)+" kcal/g · " : "")+pc(sp.c+sp.f)+"% carbs + fat"; }
   if(mode==="lean") return (100*(+f.p||0)/f.cal).toFixed(1)+" g protein per 100 kcal";
+  if(mode==="sick"){ const e = sickEase(f); return e>=1.5 ? "Easy, and it counts toward water" : e>=1 ? "Easy on a sick day" : e<0 ? "Heavy for a sick day" : ""; }
   return "P "+pc(sp.p)+"% · C "+pc(sp.c)+"% · F "+pc(sp.f)+"%";
 }
 function sortByGoal(list, mode){ return list.slice().sort((a,b)=>{ const x = goalFoodScore(b, mode), y = goalFoodScore(a, mode); return x===y ? 0 : (x>y ? 1 : -1); }); }
@@ -1491,6 +1508,10 @@ function waterCalc(ds){
     if(ml>=60) adds.push({k:"solute", ml, label:[pX>0 ? Math.round(hy.p)+" g protein" : "", naX>0 ? Math.round(hy.na).toLocaleString()+" mg sodium" : ""].filter(Boolean).join(" + "),
       why:"your kidneys need water to clear the extra urea and salt"+(ml>=HY_SOLUTE_CAP-1 ? " (capped at 32 oz)" : "")});
   }
+  /* 2026.12.03-c: a sick day (you picked Sick on Energy today). Fluid guides raise needs about
+     10–12% for each °C of fever; one degree's worth is added, since Fuel doesn't know your temperature. */
+  if(daySick(ds)) adds.push({k:"sick", ml:baseMl*0.12, label:"Sick day",
+    why:"a fever raises fluid needs about 10–12% for each °C, so one degree’s worth is added. Broth, tea, juice and sports drinks all count"});
   const addMl = adds.reduce((a,x)=>a+x.ml, 0);
   const tier = (ACT_TIERS.find(t=>t.key===prof.activityKey)||ACT_TIERS[2]).label;
   return {target:Math.max(4, Math.min(32, Math.round((baseMl+addMl)/240))), manual:false, tdee, perKcal, xw:hy.fiberN>0, tier,
@@ -1682,10 +1703,11 @@ function weightOutlook(ds){
   }
   const pace = days.length >= 3 ? days.reduce((a,v)=>a+v,0)/days.length : null;
   const dd = S.days && S.days[ds];
-  const plan = dayPast(ds) && dd && +dd.maint>0 && +dd.goal>0 ? Math.max(0, +dd.goal - +dd.maint) : (+g.surplus>0 ? +g.surplus : 0);
+  const sick = daySick(ds); /* 2026.12.03-c: a sick day's plan is maintenance: the surplus waits */
+  const plan = sick ? 0 : dayPast(ds) && dd && +dd.maint>0 && +dd.goal>0 ? Math.max(0, +dd.goal - +dd.maint) : (+g.surplus>0 ? +g.surplus : 0);
   let scale = null;
   try { const tr = typeof weightTrend==="function" ? weightTrend() : null; if(tr && tr.rateWk!=null && tr.n>=4 && tr.spanD>=14) scale = tr.rateWk; } catch(e){}
-  return {ds, maint, live, extra, burn, eaten, done, bal, dir, lb: bal/KCAL_PER_LB, toEven: done ? 0 : Math.max(0, -bal),
+  return {ds, maint, live, extra, burn, eaten, done, bal, dir, sick, lb: bal/KCAL_PER_LB, toEven: done ? 0 : Math.max(0, -bal),
     pace, paceDays: days.length, paceSkipped: skipped, paceLbWk: pace==null ? null : pace*7/KCAL_PER_LB,
     plan, planLbWk: plan*7/KCAL_PER_LB, scaleLbWk: scale};
 }
@@ -1710,11 +1732,14 @@ function paintOutlook(){
      your plan does is green, holding steady when you plan to move (or drifting when you plan to hold)
      is yellow, moving the wrong way is red */
   const planDir = o.plan>0 ? "gain" : o.plan<0 ? "lose" : "even";
-  /* 2026.12.02-ab: the header is only the title; the state ("Losing −0.42 lb", "Nothing logged") shows when the tile opens */
+  /* 2026.12.03-c: the title is the live read, next to its icon: "Gaining", "Losing" or "Steady" (a
+     finished day: "Gained", "Lost", "Held steady"); "Gain or lose" until there's something to read.
+     The amount ("+0.14 lb") shows when the tile opens. */
   const set = (dir, head, val, html)=>{ box.dataset.dir = dir;
     box.dataset.tone = dir==="none" ? "" : dir===planDir ? "good" : (dir==="even" || planDir==="even") ? "mid" : "bad";
-    ic.innerHTML = WO_ICON[dir] || WO_ICON.none; hd.textContent = "Gain or lose";
-    vl.textContent = head==="Gain or lose" ? val : head+" "+val; body.innerHTML = html; };
+    ic.innerHTML = WO_ICON[dir] || WO_ICON.none; hd.textContent = head;
+    const hb = box.querySelector(".dhead"); if(hb){ hb.dataset.read = head==="Gain or lose" ? "Gain or lose, "+val : head+" "+val; hb.setAttribute("aria-label", hb.dataset.read+", details"); }
+    vl.textContent = val; body.innerHTML = html; };
   if(o.need==="maint"){
     set("none", "Gain or lose", "Set up", '<div class="wo-sub">Set your maintenance calories on the Goals page and this shows what today’s food does to your weight.</div>');
     return;
@@ -1729,14 +1754,16 @@ function paintOutlook(){
     if(L.paceA!=null) liveRows.push('<div class="wo-row wo-live"><span>On pace today'+(o.extra>0 ? '<small>'+N(o.extra)+' above a usual day</small>' : '<small>About a usual day so far</small>')+'</span><b>'+(L.pace!=null ? N(L.pace)+' kcal' : N(L.paceA)+' active')+'</b></div>');
   }
   const burnTxt = o.extra>0 ? N(o.burn)+' burned ('+N(o.maint)+' + '+N(o.extra)+' extra today)' : N(o.maint)+' burned';
+  /* 2026.12.03-c: a sick day (you picked Sick on Energy today): the plan's surplus waits */
+  const sickTxt = o.sick ? '<div class="wo-sub wo-sick">Sick day: your surplus waits, so maintenance is plenty. Eat what you can, fluids first.</div>' : '';
   if(!o.done && !(o.eaten>0)){ /* nothing logged yet: "losing 0.7 lb" at breakfast would be noise */
     set("none", "Gain or lose", "Nothing logged",
       '<div class="wo-sub">You burn about '+N(o.maint)+' kcal a day'+(o.extra>0 ? ', '+N(o.burn)+' today with the extra you’ve moved' : '')
-      +(o.plan>0 ? ' · '+N(o.burn+o.plan)+' for your plan ('+W(o.planLbWk)+'/wk)' : '')+'.</div>'
+      +(o.plan>0 ? ' · '+N(o.burn+o.plan)+' for your plan ('+W(o.planLbWk)+'/wk)' : '')+'.</div>'+sickTxt
       +(liveRows.length ? '<div class="wo-rows">'+liveRows.join("")+'</div>' : ''));
     return;
   }
-  const head = o.dir==="even" ? (o.done ? "Held steady" : "Holding steady")
+  const head = o.dir==="even" ? (o.done ? "Held steady" : "Steady")
     : o.done ? (o.dir==="gain" ? "Gained" : "Lost")
     : (o.dir==="gain" ? "Gaining" : "Losing");
   const when = o.done ? (isT ? "Today" : "This day") : "If you stop eating now";
@@ -1746,12 +1773,13 @@ function paintOutlook(){
   const rows = ['<div class="wo-row wo-main"><span>'+when+'</span><b>'+W(o.lb, 2)+' · '+K(o.bal)+' kcal</b></div>'].concat(liveRows);
   /* 2026.12.02-l: short labels; the method note folds away */
   if(o.paceLbWk!=null) rows.push('<div class="wo-row"><span>Pace · last '+o.paceDays+' full days'+(o.paceSkipped ? '<small> · '+o.paceSkipped+' partly logged left out</small>' : '')+'</span><b>'+W(o.paceLbWk)+'/wk · '+W(o.paceLbWk*30/7)+'/mo</b></div>');
-  rows.push('<div class="wo-row"><span>Plan · '+K(o.plan)+' kcal/day</span><b>'+W(o.planLbWk)+'/wk</b></div>');
+  rows.push(o.sick ? '<div class="wo-row"><span>Plan · sick day</span><b>Surplus waits</b></div>'
+    : '<div class="wo-row"><span>Plan · '+K(o.plan)+' kcal/day</span><b>'+W(o.planLbWk)+'/wk</b></div>');
   if(o.scaleLbWk!=null) rows.push('<div class="wo-row"><span>Scale trend</span><b>'+W(o.scaleLbWk)+'/wk</b></div>');
   /* the food math and the scale should roughly agree; when they don't, maintenance is the usual suspect */
   const off = o.paceLbWk!=null && o.scaleLbWk!=null && Math.abs(o.paceLbWk - o.scaleLbWk) > 0.5;
   set(o.dir, head, W(o.lb, 2),
-    '<div class="wo-sub">'+esc(sub)+'</div><div class="wo-rows">'+rows.join("")+'</div>'+
+    '<div class="wo-sub">'+esc(sub)+'</div>'+sickTxt+'<div class="wo-rows">'+rows.join("")+'</div>'+
     (off ? '<div class="wo-warn">Log and scale differ by '+W(Math.abs(o.paceLbWk - o.scaleLbWk)).slice(1)+'/wk — the Calorie Check on Progress can fix your maintenance.</div>' : '')+
     '<details class="isrc wo-note"><summary>How this is worked out</summary><div class="irow">Eaten minus what you burn (your maintenance), at about 3,500 kcal per lb of body tissue. Real change runs a little slower over months (Hall 2011), and the scale also moves with water day to day.'+(L && L.paceA!=null ? ' With today’s Apple Health export, what you’ve moved above a usual day (your average active calories) is added to today’s burn and to the goal on the dial (the orange Workout stage); your maintenance already counts a usual day. Tap the orange chip in the dial to leave it out.' : '')+'</div></details>');
 }
@@ -1803,7 +1831,7 @@ function renderDiary(){
   if(!(tCal>0)){ $("flagKcal").textContent = "No goal yet"; fsur.textContent = ""; fsur.classList.remove("on"); }
   else{
     $("flagKcal").textContent = left >= 0 ? Math.round(left).toLocaleString()+" kcal left" : Math.round(-left).toLocaleString()+" kcal over";
-    if(!(dg.sur>0)){ fsur.textContent = ""; fsur.classList.remove("on"); } /* maintaining: the surplus line has nothing to say */
+    if(!(dg.sur>0)){ fsur.textContent = daySick(k) && +g.surplus>0 ? "Sick day" : ""; fsur.classList.remove("on"); } /* maintaining: the surplus line has nothing to say; a sick day says why it's gone (2026.12.03-c) */
     else if(eCal > mCal+xw){ fsur.textContent = "+"+Math.round(eCal-mCal-xw).toLocaleString()+" surplus"; fsur.classList.add("on"); }
     else { fsur.textContent = Math.round(mCal+xw-eCal).toLocaleString()+" to surplus"; fsur.classList.remove("on"); }
   }
@@ -1922,24 +1950,133 @@ function renderDiary(){
   paintScoreWheel();
 }
 
-/* ============ ENERGY CHECK-IN (2026.09.24-e) ============
-   One-tap daily energy rating (1-5). This is the only logged energy series, so
-   next-day energy correlations run on it — never on the computed tired model. */
+/* ============ ENERGY CHECK-IN (2026.09.24-e; faces 2026.12.03-c) ============
+   One tap a day. Five faces drawn like the nutrition helper's (white eyes and mouth on a round
+   face), coloured on the app's one scale: red (Sick) → yellow (Okay) → green (Great). Faces are
+   quicker to read than numbers and agree with them: a face mood scale matched a slider (r = 0.97,
+   and people preferred the faces; Lancaster 2019) and an emoji pain scale matched 0–10 numbers
+   (weighted κ 0.84). So you pick a face and the number is what's kept: the tile reads "Energy 4".
+   The drop-down closes once you pick, like a menu. Tap the same face again to clear it.
+   This is the only logged energy series: next-day energy correlations run on it, never on the
+   computed tired model. Sick is the one face that changes the day, and only because you picked
+   it (see SICK DAY). */
+const ENERGY_LV = [null, "Sick", "Low", "Okay", "Good", "Great"];
+function energyColor(i){ return [CLR.none, CLR.bad, mixHex(CLR.bad, CLR.mid, .5), CLR.mid, mixHex(CLR.mid, CLR.good, .5), CLR.good][i] || CLR.none; }
+const EFACE_EYES = {
+  open:'<rect x="27" y="31" width="14" height="22" rx="7"/><rect x="59" y="31" width="14" height="22" rx="7"/>',
+  half:'<rect x="27" y="40" width="14" height="11" rx="5.5"/><rect x="59" y="40" width="14" height="11" rx="5.5"/>',
+  shut:'<path class="ef-s" d="M27 43 Q34 50 41 43"/><path class="ef-s" d="M59 43 Q66 50 73 43"/>',
+  happy:'<path class="ef-s" d="M27 46 Q34 34 41 46"/><path class="ef-s" d="M59 46 Q66 34 73 46"/>'
+};
+const EFACE_MOUTH = {
+  wavy:'<path class="ef-s" d="M34 71 q4 -5 8 0 t8 0 t8 0 t8 0"/>',
+  frown:'<path class="ef-s" d="M38 73 Q50 64 62 73"/>',
+  flat:'<path class="ef-s" d="M38 69 H62"/>',
+  smile:'<path class="ef-s" d="M37 65 Q50 77 63 65"/>',
+  big:'<path d="M34 62 Q50 87 66 62 Z"/>'
+};
+/* Sick: eyes shut, a queasy wavy mouth and a bead of sweat; Low: heavy lids and a slight frown;
+   Okay: a flat mouth; Good: the helper's smile; Great: the helper's happy eyes and big smile */
+const EFACE = [null, ["shut","wavy",'<path d="M78 16 Q83 24 78 28 Q73 24 78 16 Z"/>'], ["half","frown"], ["open","flat"], ["open","smile"], ["happy","big"]];
+function energyFaceSvg(i){
+  const f = EFACE[i]; if(!f) return "";
+  return '<svg viewBox="0 0 100 100" aria-hidden="true"><g class="ef-f">'+EFACE_EYES[f[0]]+EFACE_MOUTH[f[1]]+(f[2]||"")+'</g></svg>';
+}
 function paintEnergy(){
-  const box = document.getElementById("energyDots");
+  const box = $("energyDots");
   if(!box) return;
-  const d = S.days[viewDate()] || {}, v = d.energy||0; /* reading only: a tap below creates the day (2026.12.02-ae) */
-  box.innerHTML = "";
-  const labels = ["","Wrecked","Low","Okay","Good","Locked in"];
-  for(let i=1;i<=5;i++){
-    const b = document.createElement("button");
-    b.className = "edot"+(i<=v?" on":"");
-    b.textContent = i;
-    b.setAttribute("aria-label","Energy "+i+" of 5");
-    b.onclick = ()=>{ const dd=day(); dd.energy = (dd.energy===i?0:i); save(); paintEnergy(); };
-    box.appendChild(b);
+  const ds = viewDate(), d = S.days[ds] || {}, v = +d.energy||0; /* reading only: a tap below creates the day (2026.12.02-ae) */
+  const lv = v>=1 && v<=5 ? v : 0, card = $("energyCard"), hd = $("energyHead");
+  /* the title is the reading ("Energy 4"); the icon takes the face's colour */
+  if(hd) hd.textContent = lv ? "Energy "+lv : "Energy today";
+  if(card){
+    if(lv){ card.dataset.lvl = lv; card.style.setProperty("--el", energyColor(lv)); } else { delete card.dataset.lvl; card.style.removeProperty("--el"); }
+    const hb = card.querySelector(".dhead"); if(hb) hb.setAttribute("aria-label", (lv ? "Energy "+lv+" of 5, "+ENERGY_LV[lv] : "Energy today, not logged")+", details");
   }
-  document.getElementById("energyLabel").textContent = v ? labels[v] : "Not logged";
+  box.innerHTML = [1,2,3,4,5].map(i=>'<button type="button" class="eface'+(i===lv ? " on" : "")+'" data-e="'+i+'" aria-pressed="'+(i===lv)+'" aria-label="'+i+' of 5, '+ENERGY_LV[i]+'" style="--ec:'+energyColor(i)+'">'+
+    '<span class="ef-c">'+energyFaceSvg(i)+'</span><span class="ef-l">'+ENERGY_LV[i]+'</span></button>').join("");
+  box.classList.toggle("picked", !!lv);
+  box.querySelectorAll(".eface").forEach(b=>{ b.onclick = ()=>pickEnergy(+b.dataset.e); });
+  const sick = daySick(ds), wasSick = !lv && ds===todayStr() && daySick(addDays(ds,-1));
+  $("energyLabel").textContent = lv ? (sick ? "Sick day" : ENERGY_LV[lv]) : wasSick ? "Not logged · yesterday was a sick day" : "Not logged";
+  const note = $("energyNote");
+  if(note) note.innerHTML = sick ? sickDayHtml(ds)
+    : lv ? 'Tap it again to clear.'
+    : 'Pick the face that fits. <b>Sick</b> also switches the day to soup and easy foods, and only when you pick it.';
+}
+/* a pick closes the drop-down after the face pops, so the tile reads "Energy 4" */
+function pickEnergy(i){
+  const ds = viewDate(), dd = day(), was = +dd.energy||0, wasSick = !!dd.sick;
+  if(was===i){ delete dd.energy; delete dd.sick; }
+  else { dd.energy = i; if(i===1) dd.sick = 1; else delete dd.sick; }
+  save();
+  if(typeof haptic==="function") haptic();
+  const sickNow = !!dd.sick;
+  if(sickNow!==wasSick && typeof renderDiary==="function") renderDiary(); /* the goal, water and nudges follow a sick day */
+  else paintEnergy();
+  const now = +dd.energy||0, b = now && $("energyDots") && $("energyDots").querySelector('.eface[data-e="'+now+'"]');
+  if(b){ b.classList.add("pop"); clearTimeout(pickEnergy.t); pickEnergy.t = setTimeout(closeEnergyPanel, 450); }
+  if(sickNow && !wasSick && typeof showToast==="function")
+    showToast("Sick day: soup and easy foods first, surplus waits", "Undo", ()=>{
+      const d2 = S.days[ds]; if(!d2) return;
+      if(was) d2.energy = was; else delete d2.energy;
+      if(wasSick) d2.sick = 1; else delete d2.sick;
+      save(); if(typeof renderDiary==="function") renderDiary();
+    });
+}
+function closeEnergyPanel(){
+  const c = $("energyCard"); if(!c || !c.classList.contains("open")) return;
+  c.classList.remove("open");
+  (S.diaryPanels || (S.diaryPanels = {})).energy = 0; save();
+}
+
+/* ============ SICK DAY (2026.12.03-c) ============
+   Picking Sick on Energy today makes that day a sick day, and nothing else does: Fuel never
+   guesses you're ill. Only that day changes:
+   - Meal ideas and the Foods day plan lean to easy foods and fluids from your own foods (soup,
+     broth, toast, crackers, rice, oatmeal, eggs, yogurt, bananas, tea with honey, sports drinks);
+     fried, spicy and fizzy foods, alcohol and sweets drop out. Fuel ships no foods, so if none of
+     yours fit, the Energy card says which kinds to add.
+   - The surplus waits: the day's goal is its maintenance, with carbs and fat trimmed in
+     proportion and protein kept. You don't need to force a surplus while you're ill.
+   - Water goes up one degree of fever's worth (+12%), and "lunch is overdue" stays quiet.
+   Research: fluids first when you're ill (NHS flu advice: rest, keep warm, plenty of fluids;
+   sports drinks or juice when you're off your food). After that, normal food as you can: the
+   strict BRAT diet is no longer advised because it's too restrictive, and fried and sugary foods
+   are the ones to skip (Cleveland Clinic; AAP for children). Chicken soup has a mild
+   anti-inflammatory effect in the lab (Rennard et al. 2000, Chest), honey eases cough in upper
+   respiratory infections (Abuelgasim et al. 2021, BMJ EBM), and fluid guides add about 10–12% per
+   °C of fever. */
+function daySick(ds){ const d = S.days && S.days[ds || todayStr()]; return !!(d && d.sick && +d.energy===1); }
+const SICK_HARD = /\bfried\b|deep.?fried|\bfries\b|french fr|tater tots?|\bwings?\b|nuggets?|egg rolls?|spring rolls?|pizza|burgers?\b|bacon|sausages?|pepperoni|salami|hot ?dogs?|bratwurst|chorizo|spicy|hot sauce|sriracha|buffalo|jalape|habanero|cayenne|nachos?|\bchips\b|doritos|cheetos|onion rings?|\bbeers?\b|\bwine\b|vodka|whiske?y|tequila|\brum\b|liquor|cocktail|margarita|hard seltzer|\bsodas?\b|\bcola\b|\bcoke\b|pepsi|mountain dew|energy drink|monster energy|red bull|pork belly|brisket/i;
+const SICK_SWEET = /\b(cakes?|cupcakes?|donuts?|doughnuts?|candy|candies|brownies?|cookies?)\b/i;
+const SICK_EASY = /soup|broth|bouillon|\bstock\b|noodles?|ramen|\bpho\b|congee|\bjook\b|porridge|\boats?\b|oatmeal|cream of wheat|grits|\brice\b|toast|\bbread\b|bagels?|crackers?|saltines?|pretzels?|bananas?|apple ?sauce|\bpears?\b|peach(es)?|melon|yogh?urt|kefir|cottage cheese|\beggs?\b|potato(es)?|mashed|chicken|turkey|tofu|honey|ginger|\btea\b|lemon|juice|electrolyte|gatorade|powerade|pedialyte|liquid ?i\.?v|coconut water|popsicles?|ice pops?|jell-?o|gelatin|smoothies?|protein shakes?|\bshakes?\b|pudding|custard/i;
+const SICK_FLUID = /soup|broth|bouillon|\bstock\b|\bpho\b|ramen|congee|\btea\b|juice|electrolyte|gatorade|powerade|pedialyte|liquid ?i\.?v|coconut water|popsicles?|ice pops?|smoothies?|\bshakes?\b|\bwater\b/i;
+/* how a food sits on a sick day: 1.5 easy and a fluid, 1 easy, 0 neither, −0.5 very fatty, −1 skip */
+function sickEase(f){
+  const n = String((f && f.n) || "");
+  if(!n || (f && f.kind==="supp")) return 0;
+  if(SICK_HARD.test(n)) return -1;
+  if(SICK_SWEET.test(n) && !/protein|\bbars?\b|rice cakes?/i.test(n)) return -1;
+  if(SICK_EASY.test(n)) return SICK_FLUID.test(n) ? 1.5 : 1;
+  const cal = +f.cal||0, fat = +f.f||0;
+  if(cal>0 && fat>=15 && fat*9/cal>=0.55) return -0.5; /* a very fatty food sits heavy on an upset stomach */
+  return 0;
+}
+/* your easy foods, fluids first (soup, broth, tea), then in the order you use them */
+function sickFoods(){ return (typeof myFoods==="function" ? myFoods() : []).filter(f=>f && f.kind!=="supp" && sickEase(f)>=1).sort((a,b)=>sickEase(b)-sickEase(a)); }
+/* what a sick day changes, for the Energy card */
+function sickDayHtml(ds){
+  const m = dayMaint(ds), easy = sickFoods(), w = waterCalc(ds), add = (w.adds||[]).find(a=>a.k==="sick");
+  const N = v => Math.round(v).toLocaleString();
+  const rows = [
+    easy.length ? '<b>Meals</b> lean to your easy foods and fluids, like '+esc(easy.slice(0,3).map(f=>f.n).join(", "))+'. Fried, spicy and fizzy foods and alcohol drop out.'
+      : '<b>Meals:</b> none of your foods look like sick-day food yet. Add a soup or broth, toast or crackers, rice, bananas, or tea with honey and today’s ideas will use them.',
+    m>0 && +S.goals.surplus>0 ? '<b>Surplus waits:</b> today’s goal is your maintenance, '+N(m)+' kcal. Eat what you can; protein stays.' : '',
+    add ? '<b>Water</b> +'+waterFmt(Math.round(add.ml/HY_ML_OZ))+': a fever raises fluid needs.' : '',
+    'Only today, because you picked it. Tap <b>Sick</b> again to undo.'
+  ].filter(Boolean);
+  return '<div class="esick">'+rows.map(r=>'<div>'+r+'</div>').join("")+'</div>';
 }
 
 /* ============ ALCOHOL (research #10) ============ */

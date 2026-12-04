@@ -177,6 +177,9 @@ function talkFeel(p, e, topic){
   const good = e==="happy";
   let t = talkPick(TALK_REFLECT[e] || TALK_REFLECT.okay);
   if(topic && TALK_TOPIC_REFLECT[topic.k] && !good){ t += " "+TALK_TOPIC_REFLECT[topic.k]; aiTalk.topicSaid = topic.k; } /* said once, not again next turn */
+  /* 2026.12.03-c: being ill is something Fuel can plan around, but only if you say so on the Energy card */
+  if(topic && topic.k==="health" && /\b(sick|ill|flu|cold|fever|nause\w*|stomach bug|throwing up)\b/.test(p) && typeof daySick==="function" && !daySick(todayStr()))
+    t += " If you’re sick today, tap <b>Sick</b> on Energy today: today’s meal ideas switch to soup and easy foods from your own foods, and your surplus waits a day.";
   if(e==="hopeless") t += " If it ever turns into thoughts of not wanting to be here, please call or text <b>988</b>.";
   if(!good && e!=="okay"){ const tip = talkCareTip(e); if(tip) t += " "+tip; }
   t += " "+talkPick(TALK_ASK[e] || TALK_ASK.okay);

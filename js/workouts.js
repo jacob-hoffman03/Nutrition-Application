@@ -718,7 +718,8 @@ function woPaintFuel(ds){
   const old = box.querySelector(".wf-badge"); if(old) old.remove();
   const hd = box.querySelector(".dhead");
   const al = woFuelAlert(ds);
-  if(hd) hd.setAttribute("aria-label", "Weight outlook details"+(!al ? "" : al.kind==="due" ? ", protein after your workout is due" : al.kind==="short" ? ", you under-ate around your workout" : ""));
+  /* 2026.12.03-c: keeps the live read paintOutlook put there ("Gaining +0.14 lb") */
+  if(hd) hd.setAttribute("aria-label", (hd.dataset.read || "Gain or lose")+", details"+(!al ? "" : al.kind==="due" ? ", protein after your workout is due" : al.kind==="short" ? ", you under-ate around your workout" : ""));
   if(!al){ woFuelLast = ""; return; }
   box.classList.add("fuel-"+al.kind);
   const bd = document.createElement("span"); bd.className = "wf-badge"; bd.setAttribute("aria-hidden", "true"); bd.innerHTML = WF_BADGE;
