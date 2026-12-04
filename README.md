@@ -46,13 +46,13 @@ A private, phone-first nutrition tracker in the style of the RENPHO Health app, 
   - Progress: progress photos have their own section.
   - Diary: once the dial scrolls out of sight, a slim bar slides in at the top with the day, calories eaten, kcal left and the three macros. Tap it to go back to the top.
 
-All data is stored in the phone's browser (localStorage). Nothing you log is sent to any server, and the page enforces that: its Content Security Policy blocks every network call from the app's code (`connect-src 'none'`), runs no scripts but its own files (no inline or outside scripts), and sends no referrer. Photos are checked before they're shown, and only image data stored on the phone is drawn. A restored backup is checked the same way: bad photos, dates and weights are dropped. The only outside request is the Poppins font, which loads from Google Fonts.
+All data is stored in the phone's browser (localStorage). Nothing you log is sent to any server, and the page enforces that: its Content Security Policy blocks every network call from the app's code (`connect-src 'none'`), runs no scripts but its own files (no inline or outside scripts), and sends no referrer. Photos are checked before they're shown, and only image data stored on the phone is drawn. A restored backup is checked the same way: bad photos, dates and weights are dropped. Nothing loads from another site either: the Poppins font ships with the app (`fonts/`, under the SIL Open Font License in `fonts/OFL.txt`), so opening Fuel makes no outside requests at all.
 
 ## Deploy to Cloudflare Pages (free, your own link)
 
 1. In the [Cloudflare dashboard](https://dash.cloudflare.com), go to **Workers & Pages → Create → Pages → Connect to Git**.
 2. Select this repository (`Nutrition-Application`).
-3. Build settings: **no build command**, **output directory** = `/` (the site is static files: `index.html`, `styles.css`, `js/`).
+3. Build settings: **no build command**, **output directory** = `/` (the site is static files: `index.html`, `styles.css`, `js/`, `fonts/`).
 4. Deploy. You'll get a `*.pages.dev` link.
 
 ## Add to iPhone home screen

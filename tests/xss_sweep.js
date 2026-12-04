@@ -22,11 +22,31 @@ const ok = (c, n) => { if (c) { pass++; } else { fail++; console.log("  ✗ FAIL
   ok(/(^|; )script-src 'self'(;|$)/.test(csp), "policy: scripts only from Fuel's own files");
   ok(/connect-src 'none'/.test(csp) && /object-src 'none'/.test(csp) && /base-uri 'none'/.test(csp) && /form-action 'none'/.test(csp), "policy: nothing can be sent anywhere");
   ok(/img-src 'self' data: blob:(;|$)/.test(csp), "policy: pictures only from Fuel and on-device photos");
-  ok(/<meta name="referrer" content="no-referrer">/.test(page), "no referrer is sent with the font request");
+  ok(/<meta name="referrer" content="no-referrer">/.test(page), "no referrer is sent with links you open");
   ok(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(page), "no inline script blocks in the page");
   const handlers = (page + code).match(/<[^>]*\son[a-z]+\s*=\s*["'][^>]*>/gi) || [];
   ok(!handlers.length, "no inline on…= handlers (the policy would block them): " + handlers.slice(0, 2).join(" "));
   ok(!/\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|importScripts)\s*\(/.test(code.replace(/\/\*[\s\S]*?\*\//g, "")), "Fuel's code makes no network calls");
+  /* 2026.12.03-b: nothing loads from another site either. The Poppins font is Fuel's own file (fonts/)
+     with its license beside it, so opening the app asks nothing of Google or anyone else. */
+  const css = fs.readFileSync(path.join(ROOT, "styles.css"), "utf8");
+  ok(!/https?:|\/\//.test(csp), "policy: no other site is allowed for anything");
+  ok(/(^|; )font-src 'self'(;|$)/.test(csp) && /(^|; )style-src 'self' 'unsafe-inline'(;|$)/.test(csp), "policy: fonts and styles only from Fuel");
+  const outside = page.match(/<(?:link|script|img|iframe|source|video|audio)\b[^>]*\b(?:href|src)="(?:https?:)?\/\/[^"]*"[^>]*>/gi) || [];
+  ok(!outside.length, "the page loads nothing from another site: " + outside.slice(0, 2).join(" "));
+  ok(!/@import|url\(\s*["']?(?:https?:)?\/\//i.test(css), "the stylesheet loads nothing from another site");
+  const faces = css.match(/@font-face\s*\{[^}]*\}/g) || [];
+  ok(faces.length === 4, "four Poppins faces (400–700), got " + faces.length);
+  faces.forEach(f => {
+    const u = (f.match(/url\("([^"]+)"\)/) || [])[1] || "", w = (f.match(/font-weight:\s*(\d+)/) || [])[1];
+    const file = path.join(ROOT, u);
+    const woff2 = u.startsWith("fonts/") && fs.existsSync(file) && fs.readFileSync(file).subarray(0, 4).toString("latin1") === "wOF2";
+    ok(woff2 && u.endsWith("-" + w + ".woff2") && /font-family:\s*"Poppins"/.test(f) && /font-display:\s*swap/.test(f), "Poppins " + w + " is Fuel's own woff2 file: " + u);
+  });
+  const pre = page.match(/<link rel="preload"[^>]*>/g) || [];
+  ok(pre.length >= 1 && pre.every(l => { const m = l.match(/^<link rel="preload" href="(fonts\/[^"]+\.woff2)" as="font" type="font\/woff2" crossorigin>$/); return m && fs.existsSync(path.join(ROOT, m[1])); }), "preloaded fonts are Fuel's own files: " + pre.join(" "));
+  const ofl = path.join(ROOT, "fonts", "OFL.txt");
+  ok(fs.existsSync(ofl) && /SIL OPEN FONT LICENSE Version 1\.1/.test(fs.readFileSync(ofl, "utf8")) && /Copyright 2020 The Poppins Project Authors/.test(fs.readFileSync(ofl, "utf8")), "the font's license ships with it");
 }
 const tick = (ms = 120) => new Promise(r => setTimeout(r, ms));
 

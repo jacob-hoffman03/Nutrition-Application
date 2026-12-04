@@ -111,7 +111,10 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
      when the suite runs in the afternoon (this check failed after 2 pm) */
   ev(`S.days[todayStr()].meals.breakfast[0].t = Date.now() - 3600e3; S.days[todayStr()].waterOz = 400; save();`);
   const tc = ev(`tiredLevel(todayStr())`);
-  ok(/Coffee at .* is still working/.test(tc.why.join(" ")) && tc.score === 25, "coffee an hour ago is still lifting you (−5): " + tc.score);
+  /* 2026.12.03-b: measured against the same day with that cup made decaf, so the rules that depend on
+     the hour cancel out (after 3 pm, 5 kcal eaten is "running on fumes": this failed after 3 pm) */
+  const decafScore = ev(`(function(){ const e = S.days[todayStr()].meals.breakfast[0], n = e.n; e.n = "Decaf coffee"; const s = tiredLevel(todayStr()).score; e.n = n; return s; })()`);
+  ok(/Coffee at .* is still working/.test(tc.why.join(" ")) && tc.score === decafScore - 5, "coffee an hour ago is still lifting you (−5): " + tc.score + " vs " + decafScore + " decaf");
   reset();
   log("breakfast", "Decaf coffee");
   ok(ev(`cafEntries(todayStr()).length`) === 0, "decaf doesn't count as caffeine");

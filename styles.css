@@ -2305,6 +2305,13 @@ body{background:var(--bg); color:var(--ink);}
    Only 400–700 load, so the app's 800/900 headings settle on Poppins Bold,
    the heaviest weight that design uses. Corners everywhere were cut to about
    60% (cards 16 → 10 px, controls 8–10 → 5–6 px); circles stay round. */
+/* 2026.12.03-b: Poppins comes from Fuel's own files (fonts/, SIL Open Font License: fonts/OFL.txt), the
+   same Latin files Google Fonts served, so opening the app makes no request to any other site.
+   Characters outside the Latin set fall back to the phone's system font, as before. */
+@font-face{font-family:"Poppins"; font-style:normal; font-weight:400; font-display:swap; src:url("fonts/poppins-latin-400.woff2") format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:"Poppins"; font-style:normal; font-weight:500; font-display:swap; src:url("fonts/poppins-latin-500.woff2") format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:"Poppins"; font-style:normal; font-weight:600; font-display:swap; src:url("fonts/poppins-latin-600.woff2") format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
+@font-face{font-family:"Poppins"; font-style:normal; font-weight:700; font-display:swap; src:url("fonts/poppins-latin-700.woff2") format("woff2"); unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;}
 :root{
   --font-ui:"Poppins",-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
   --font-num:var(--font-ui);

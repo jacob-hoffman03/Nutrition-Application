@@ -4,9 +4,9 @@
 <meta charset="UTF-8">
 <!-- 2026.12.03: Fuel's data never leaves the phone, and the browser enforces it. Scripts run only from
      Fuel's own files (no inline or injected code), nothing can be sent anywhere (connect-src 'none'),
-     pictures are only Fuel's own files and on-device photos, and the one outside request is the Poppins
-     font. No referrer is sent with it. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+     and pictures are only Fuel's own files and on-device photos. 2026.12.03-b: the Poppins font is
+     Fuel's own file too (fonts/), so opening the app asks nothing of any other site. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -18,11 +18,14 @@
 <meta name="theme-color" content="#5b5bf0">
 <title>Fuel — Nutrition Tracker</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2064%2064%27%3E%3Crect%20width%3D%2764%27%20height%3D%2764%27%20rx%3D%2714%27%20fill%3D%27white%27%2F%3E%3Cpolygon%20points%3D%278%2C8%2056%2C8%2056%2C17%2029%2C31%2056%2C31%2056%2C40%208%2C40%208%2C31%2035%2C17%208%2C17%27%20fill%3D%27black%27%2F%3E%3Ctext%20x%3D%2732%27%20y%3D%2754%27%20font-family%3D%27Arial%2Csans-serif%27%20font-weight%3D%27900%27%20font-size%3D%278%27%20text-anchor%3D%27middle%27%20fill%3D%27black%27%20textLength%3D%2748%27%20lengthAdjust%3D%27spacingAndGlyphs%27%3ENUTRITION%3C%2Ftext%3E%3C%2Fsvg%3E">
-<!-- 2026.12.02-n: Poppins, the typeface of the payment-app reference design (Google Fonts, weights 400–700) -->
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=2026.12.03-a">
+<!-- 2026.12.02-n: Poppins, the typeface of the payment-app reference design (weights 400–700).
+     2026.12.03-b: served from fonts/ (SIL Open Font License, fonts/OFL.txt) instead of Google Fonts;
+     the @font-face rules are in styles.css. Preloading starts the download with the page, so text
+     doesn't flash in the system font first; 500 isn't on the first screen and loads when it's used. -->
+<link rel="preload" href="fonts/poppins-latin-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/poppins-latin-600.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/poppins-latin-700.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css?v=2026.12.03-b">
 </head>
 <body>
 <div id="app">
@@ -1269,17 +1272,17 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.03-a"></script>
-<script src="js/app.js?v=2026.12.03-a"></script>
-<script src="js/gestures.js?v=2026.12.03-a"></script>
-<script src="js/autopilot.js?v=2026.12.03-a"></script>
-<script src="js/health.js?v=2026.12.03-a"></script>
-<script src="js/meals.js?v=2026.12.03-a"></script>
-<script src="js/combos.js?v=2026.12.03-a"></script>
-<script src="js/supps.js?v=2026.12.03-a"></script>
-<script src="js/workouts.js?v=2026.12.03-a"></script>
-<script src="js/assistant.js?v=2026.12.03-a"></script>
-<script src="js/talk.js?v=2026.12.03-a"></script>
-<script src="js/boot.js?v=2026.12.03-a"></script>
+<script src="js/core.js?v=2026.12.03-b"></script>
+<script src="js/app.js?v=2026.12.03-b"></script>
+<script src="js/gestures.js?v=2026.12.03-b"></script>
+<script src="js/autopilot.js?v=2026.12.03-b"></script>
+<script src="js/health.js?v=2026.12.03-b"></script>
+<script src="js/meals.js?v=2026.12.03-b"></script>
+<script src="js/combos.js?v=2026.12.03-b"></script>
+<script src="js/supps.js?v=2026.12.03-b"></script>
+<script src="js/workouts.js?v=2026.12.03-b"></script>
+<script src="js/assistant.js?v=2026.12.03-b"></script>
+<script src="js/talk.js?v=2026.12.03-b"></script>
+<script src="js/boot.js?v=2026.12.03-b"></script>
 </body>
 </html>
