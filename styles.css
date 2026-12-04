@@ -308,73 +308,6 @@ span.calday{cursor:default;}
 .pmeta{flex:1; min-width:0;}
 .pname{font-size:17px; font-weight:800; letter-spacing:-.2px;}
 .psub{font-size:12px; color:var(--muted); font-weight:600;}
-/* medal collection system (2026.09.24): circular badges, rarity glints */
-.medals{display:flex; gap:10px; align-items:center;}
-.medal{width:40px; height:40px; border:none; background:none; padding:0; cursor:pointer; position:relative; transition:transform .15s; border-radius:50%; flex:none;}
-.medal:active{transform:scale(1.12);}
-.mbadge{display:block; position:relative; overflow:hidden; border-radius:50%; width:100%; height:100%;}
-.mbadge svg{width:100%; height:100%; display:block;}
-.medal.dim{opacity:.42;}
-.medal .mx{position:absolute; right:-6px; bottom:-6px; background:#111827; color:#fff; font-size:10px; font-weight:800; border-radius:3px; padding:1px 5px; z-index:2;}
-/* rarity glints: uncommon pulses, rare sweeps slow, epic sweeps fast + glow, legendary spins a conic ring */
-.medal.g-uncommon .mbadge{animation:mpulse 3.2s ease-in-out infinite;}
-@keyframes mpulse{0%,100%{box-shadow:0 0 0 rgba(52,211,153,0);}50%{box-shadow:0 0 9px rgba(52,211,153,.85);}}
-.medal.g-rare .mbadge::after,.medal.g-epic .mbadge::after,.medal.g-legendary .mbadge::after{content:""; position:absolute; top:-15%; bottom:-15%; left:-70%; width:45%;
-  background:linear-gradient(100deg, rgba(255,255,255,0), rgba(255,255,255,.85), rgba(255,255,255,0));
-  transform:skewX(-18deg); animation:glintSweep 6s ease-in-out infinite; pointer-events:none;}
-.medal.g-epic .mbadge::after{animation-duration:3.4s;}
-.medal.g-epic .mbadge{box-shadow:0 0 7px rgba(192,132,252,.65);}
-.medal.g-legendary::before{content:""; position:absolute; inset:-4px; border-radius:50%;
-  background:conic-gradient(from 0deg,#fbbf24,#f59e0b,#f43f5e,#fbbf24);
-  -webkit-mask:radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
-  mask:radial-gradient(farthest-side, transparent calc(100% - 4px), #000 calc(100% - 3px));
-  animation:mspin 4s linear infinite; pointer-events:none;}
-.medal.g-legendary .mbadge::after{animation-duration:2.8s;}
-@keyframes mspin{to{transform:rotate(360deg);}}
-@keyframes glintSweep{0%{left:-70%;}28%{left:135%;}100%{left:135%;}}
-/* big fanfare pop (repurposed totem) */
-#totemWrap{position:fixed; inset:0; z-index:200; display:flex; align-items:center; justify-content:center; pointer-events:none; opacity:0;}
-#totemWrap.show{animation:totemLife 1.9s ease forwards;}
-#totemWrap .toteminner{display:flex; flex-direction:column; align-items:center; gap:12px;}
-#totemWrap.show .toteminner{animation:totemPop 1.9s cubic-bezier(.2,1.35,.32,1) forwards;}
-#totemWrap .totemflash{position:absolute; inset:0; background:radial-gradient(circle at 50% 46%, rgba(255,255,255,.9), rgba(255,255,255,0) 62%);}
-.totemmedal{width:min(48vw,210px); height:min(48vw,210px); position:relative;
-  box-shadow:0 0 26px rgba(255,255,255,.95), 0 10px 34px rgba(0,0,0,.28); border-radius:50%;}
-.totemmedal .mbadge{overflow:visible;}
-.totemmedal.g-legendary::before{content:""; position:absolute; inset:-14px; border-radius:50%;
-  background:conic-gradient(from 0deg,#fbbf24,#f59e0b,#f43f5e,#fbbf24); filter:blur(10px); opacity:.8; animation:mspin 3s linear infinite;}
-.totemmedalname{font-size:24px; font-weight:900; letter-spacing:3px; text-shadow:0 0 16px #fff, 0 2px 10px rgba(0,0,0,.4);}
-.totemrar{font-size:13px; font-weight:800; letter-spacing:2px; color:#fff; text-shadow:0 1px 8px rgba(0,0,0,.5);}
-@keyframes totemPop{0%{transform:scale(.12) rotate(-10deg); opacity:0;}16%{transform:scale(1.14) rotate(2.5deg); opacity:1;}30%{transform:scale(1) rotate(0);}70%{transform:scale(1); opacity:1;}100%{transform:scale(1.5); opacity:0;}}
-@keyframes totemLife{0%{opacity:0;}10%{opacity:1;}70%{opacity:1;}100%{opacity:0;}}
-/* merge fly-to-center clones */
-.mergemedal{position:fixed; z-index:210; width:40px; height:40px; pointer-events:none;
-  transition:transform .8s cubic-bezier(.45,.05,.3,1), opacity .35s ease .7s;}
-/* daily sheet rows */
-.mrow{display:flex; gap:12px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line);}
-.mrow .medal{width:52px; height:52px;}
-.mmeta{flex:1; min-width:0;}
-.mmeta b{display:block; font-size:14px;}
-.mmeta i{display:block; font-style:normal; font-size:11px; font-weight:800; margin:2px 0;}
-.mmeta span{font-size:12px; color:var(--muted); display:block;}
-.mprog{display:flex; align-items:center; gap:8px; margin-top:6px;}
-.mprogbar{flex:1; height:6px; border-radius:3px; background:#e8eaf0; overflow:hidden;}
-.mprogbar i{display:block; height:100%; background:linear-gradient(90deg,var(--acc),#7c3aed); border-radius:3px;}
-.mprog span{font-size:11px; color:var(--muted); font-weight:700;}
-.mcheck{font-size:20px; color:#059669; font-weight:900; width:24px; text-align:center;}
-.mhero{display:flex; gap:14px; align-items:center; margin-bottom:8px;}
-.medal.big{width:84px; height:84px;}
-.mcasebtn{display:block; width:100%; margin-top:12px; padding:12px; border:none; border-radius:5px;
-  background:linear-gradient(135deg,var(--acc),#7c3aed); color:#fff; font-size:14px; font-weight:800; cursor:pointer;}
-/* medal case */
-.casebar{display:flex; align-items:center; gap:8px; font-size:13px; color:var(--muted); margin-bottom:10px; flex-wrap:wrap;}
-.casebar b{color:var(--ink); font-size:16px;}
-.rdot{font-size:11px; font-weight:800; padding:2px 8px; border-radius:5px; background:#f0f0f2;}
-.r-common{color:#6b7280;} .r-uncommon{color:#059669;} .r-rare{color:#2563eb;} .r-epic{color:#7c3aed;} .r-legendary{color:#d97706;}
-.casegrid{display:grid; grid-template-columns:repeat(6,1fr); gap:10px;}
-.casegrid .medal{width:100%; height:auto; aspect-ratio:1;}
-#pMedals{margin-right:0;}
-#pMedals .medal[data-crown]{margin-right:24px;}
 .prow{display:flex; align-items:center; gap:14px;}
 .prow .pmeta{flex:1;}
 /* adherence wheel + progress photos (Settings profile) */
@@ -1328,8 +1261,6 @@ body.reordering #progOverview{display:none}
 .segbtn, .wtseg button, .wrange button{color:#5c5c68;}
 .wtseg button.on, .wrange button.on{color:#fff;}
 .segbtn.on{color:var(--ink);}
-/* medal rarity counts (2.8–4.2 : 1) */
-.r-common{color:#4b5563;} .r-uncommon{color:#047857;} .r-legendary{color:#94500a;}
 /* groceries: the price summary wraps instead of cutting off */
 #grocPrice .gsub{white-space:normal; overflow:visible; text-overflow:clip;}
 
@@ -2804,3 +2735,133 @@ input[type=range]::-moz-range-thumb{border-color:var(--acc);}
 .ds-mac{margin-left:auto; display:flex; gap:9px; font-size:13px; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap;}
 .ds-mac em{font-style:normal; color:var(--muted); font-weight:700; font-size:11px; margin-right:2px;}
 @media (prefers-reduced-motion: reduce){ .dsum{transition:none;} }
+
+/* ===== MEDALS (2026.12.03-d): the same goals in the app's current look =====
+   A medal is a seal in its rarity's metal; one you haven't earned is a grey socket whose ring
+   fills in your theme colour. Names and goals under every medal, sheets in the one layout,
+   and no pulses, glints or spinning rings: the only motion is the pop when you earn one. */
+.sr-only{position:absolute !important; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;}
+.mart{display:block; width:100%; height:100%; overflow:visible;}
+.mart .m-gl{color:#fff;}
+.mart .m-sh{color:#000; opacity:.2;}
+.mart.off .m-track{stroke:#e4e4ea;}
+.mart.off .m-prog{stroke:var(--acc);}
+.mart.off .m-sock{fill:#f1f1f4;}
+.mart.off .m-gl{color:#8a8a96;}
+/* a rarity's metal as a dot, and its name in text */
+.rcoin{display:inline-block; flex:none; width:9px; height:9px; border-radius:50%; margin-right:6px;}
+.rcoin.r-common{background:linear-gradient(135deg,#f0c08f,#8f4c20);}
+.rcoin.r-uncommon{background:linear-gradient(135deg,#f3f5f8,#7a8497);}
+.rcoin.r-rare{background:linear-gradient(135deg,#ffe28f,#b27705);}
+.rcoin.r-epic{background:linear-gradient(135deg,#cdb6ff,#5c2fc6);}
+.rcoin.r-legendary{background:radial-gradient(circle, #1b1b1f 46%, transparent 50%), linear-gradient(135deg,#ffe8a8,#ffb3cf,#c2b5ff,#99e2ff);}
+.mrar{display:inline-block; font-style:normal; font-size:10.5px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; line-height:1.3;}
+.mrar.r-common{color:#8a4a1f;} .mrar.r-uncommon{color:#535e70;} .mrar.r-rare{color:#7f5200;} .mrar.r-epic{color:#6237c8;} .mrar.r-legendary{color:#1b1b1f;}
+/* a medal you can tap */
+.medals{display:flex; gap:8px; align-items:center;}
+.medal{width:40px; height:40px; border:none; background:none; padding:0; margin:0; cursor:pointer; position:relative; flex:none; border-radius:50%; font-family:inherit; color:inherit; -webkit-tap-highlight-color:transparent; transition:transform .12s ease;}
+.medal:active{transform:scale(.94);}
+/* the diary, under your name */
+#pMedals .medal{width:38px; height:38px;}
+#pMedals .mart.off .m-sock{fill:#fff;}
+#pMedals .mart.off .m-track{stroke:#e1e1e7;}
+/* Medal case: today's three on the page's theme card */
+.mtoday{margin-top:12px; background:linear-gradient(135deg,var(--acc),var(--acc-deep)); color:#fff; padding:14px 10px 8px;}
+.mt-top{display:flex; align-items:baseline; justify-content:space-between; padding:0 6px 10px;}
+.mt-top span{font-size:11.5px; font-weight:700; letter-spacing:.13em; text-transform:uppercase; color:rgba(255,255,255,.82);}
+.mt-top b{font-size:13px; font-weight:600; color:#fff;}
+.mt-row{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:4px;}
+.medal.mtm{width:auto; height:auto; border-radius:var(--r-in); display:flex; flex-direction:column; align-items:center; text-align:center; gap:2px; padding:4px 2px 6px; color:#fff;}
+.mtm .mt-art{width:64px; height:64px; display:block; margin-bottom:6px;}
+.mtm b{font-size:12.5px; font-weight:600; line-height:1.25; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}
+.mtm small{font-size:11px; color:rgba(255,255,255,.8); line-height:1.3;}
+.mtoday .mart.off .m-track{stroke:rgba(255,255,255,.22);}
+.mtoday .mart.off .m-prog{stroke:#fff;}
+.mtoday .mart.off .m-sock{fill:rgba(255,255,255,.14);}
+.mtoday .mart.off .m-gl{color:rgba(255,255,255,.8);}
+.mt-crown{display:flex; align-items:center; gap:10px; width:100%; margin:8px 0 0; padding:10px 6px 4px; border:none; border-top:1px solid rgba(255,255,255,.18); border-radius:0; background:none; color:#fff; font-family:inherit; text-align:left; cursor:pointer;}
+.mt-crart{width:30px; height:30px; flex:none;}
+.mt-crtx{display:flex; flex-direction:column; min-width:0; flex:1;}
+.mt-crtx b{font-size:13px; font-weight:600; line-height:1.3;}
+.mt-crtx small{font-size:11.5px; color:rgba(255,255,255,.8);}
+.mt-crown::after{content:"›"; font-size:20px; line-height:1; color:rgba(255,255,255,.7); font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;}
+/* the collection as squares; plain progress (no verdict) is the theme colour */
+.mstats{margin:0 0 12px;}
+.wosq > b.acc{color:var(--ink);}
+.sqbar u.acc{background:var(--acc);}
+.mc-lbl{display:flex; align-items:center; margin:18px 0 10px;}
+.card > .mc-lbl:first-child{margin-top:0;}
+/* medal cards: art, rarity, name, what it asks, how far along (Next up, today's sheet) */
+.mdcards{display:grid; gap:8px;}
+.mdcard{display:flex; align-items:flex-start; gap:12px; width:100%; margin:0; text-align:left; background:var(--card); border:1px solid var(--line); border-radius:var(--r-in); padding:11px 12px; font-family:inherit; color:var(--ink); cursor:pointer;}
+.md-art{width:48px; height:48px; flex:none;}
+.md-t{display:flex; flex-direction:column; gap:2px; min-width:0; flex:1;}
+.md-t b{font-size:14px; font-weight:600; line-height:1.3;}
+.md-t small{font-size:12px; color:var(--muted); line-height:1.4;}
+.md-t .sqbar{margin:6px 0 2px;}
+.md-t em{font-style:normal; font-size:11.5px; font-weight:600; color:var(--muted); font-variant-numeric:tabular-nums;}
+.md-t em.md-ok{color:var(--good-ink, #0e7a4a); margin-top:3px;}
+.mdcard.mdcrown{cursor:default;}
+#mNext .mdcards{gap:0;}
+#mNext .mdcard{border:none; border-radius:0; background:none; padding:10px 0;}
+#mNext .mdcard + .mdcard{border-top:1px solid var(--line);}
+#mNext .mdcard:first-child{padding-top:2px;}
+#mNext .mdcard:last-child{padding-bottom:0;}
+.mcasebtn{display:block; width:100%; margin-top:4px; padding:12px; border:none; border-radius:var(--r-ctl); background:var(--acc); color:#fff; font-family:inherit; font-size:14px; font-weight:600; cursor:pointer;}
+/* one medal's sheet: the medal, what it asks, squares, and its tiers */
+.mdhero{display:flex; align-items:center; gap:14px; margin:2px 0 14px;}
+.mdh-art{width:92px; height:92px; flex:none;}
+.mdh-t{display:flex; flex-direction:column; gap:5px; min-width:0;}
+.mdh-t b{font-size:15px; font-weight:600; line-height:1.4; color:var(--ink);}
+.mtiers{display:flex; gap:4px; overflow-x:auto; padding:2px 2px 8px; margin:0 -2px 6px; scrollbar-width:none; position:relative;}
+.mtiers::-webkit-scrollbar{display:none;}
+.mtier{flex:none; width:54px; display:flex; flex-direction:column; align-items:center; gap:5px; border:none; background:none; margin:0; padding:7px 0 6px; border-radius:var(--r-in); font-family:inherit; cursor:pointer; color:var(--muted);}
+.mti-art{width:38px; height:38px; display:block;}
+.mtier small{font-size:10.5px; font-weight:600; white-space:nowrap; font-variant-numeric:tabular-nums;}
+.mtier.on small{color:var(--ink);}
+.mtier.cur{background:var(--fill); box-shadow:inset 0 0 0 1.5px var(--ink);}
+/* the case: every medal with its name and goal, four a row */
+.casebar{margin:0;}
+.rtab > span{display:flex; align-items:center;}
+.casegrid{display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:14px 4px;}
+.medal.mcell{width:auto; height:auto; border-radius:var(--r-in); display:flex; flex-direction:column; align-items:center; text-align:center; gap:1px; padding:2px 1px 0;}
+.mcell .mc-art{width:54px; height:54px; display:block; position:relative; margin-bottom:6px;}
+.mcell b{font-size:11px; font-weight:600; line-height:1.25; color:var(--ink); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; max-width:100%; overflow-wrap:anywhere;}
+.mcell:not(.on) b{color:#5d5d68;}
+.mcell small{font-size:10px; color:var(--muted); line-height:1.3; max-width:100%; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:break-word;}
+.mcell .mx{position:absolute; top:-2px; right:-6px; background:var(--ink); color:#fff; font-size:9.5px; font-weight:700; font-style:normal; line-height:1; border-radius:4px; padding:3px 4px;}
+/* earning one: a card over the page (taps pass through), the medal pops in and a shine crosses it once */
+#totemWrap{position:fixed; inset:0; z-index:200; display:flex; align-items:center; justify-content:center; pointer-events:none; opacity:0; visibility:hidden;}
+#totemWrap.show{visibility:visible; animation:tmLife 1.9s ease forwards;}
+#totemWrap .totemflash{position:absolute; inset:0; background:rgba(17,17,20,.32);}
+#totemWrap .toteminner{position:relative; display:flex; flex-direction:column; align-items:center; gap:14px; background:var(--card); border-radius:14px; padding:26px 28px 20px; min-width:230px; max-width:min(300px, 84vw); box-shadow:0 24px 60px rgba(17,17,20,.28); text-align:center;}
+#totemWrap.show .toteminner{animation:tmCard 1.9s cubic-bezier(.2,1.2,.3,1) forwards;}
+.totemmedal{width:116px; height:116px; position:relative;}
+.totemmedal::before{content:""; position:absolute; inset:-18px; border-radius:50%; background:radial-gradient(closest-side, var(--tm-glow, rgba(91,91,240,.22)), rgba(255,255,255,0));}
+.totemmedal::after{content:""; position:absolute; inset:-4px; border-radius:50%; border:2px solid var(--tm-ring, var(--acc)); opacity:0;}
+#totemWrap.show .totemmedal::after{animation:tmRing .9s ease-out .2s;}
+.tm-coin{display:block; width:100%; height:100%; position:relative; border-radius:50%; overflow:hidden;}
+#totemWrap.show .tm-coin{animation:tmPop .7s cubic-bezier(.2,1.5,.35,1) both;}
+.tm-shine{position:absolute; top:-20%; bottom:-20%; left:-60%; width:40%; background:linear-gradient(100deg, rgba(255,255,255,0), rgba(255,255,255,.7), rgba(255,255,255,0)); transform:skewX(-18deg); pointer-events:none;}
+#totemWrap.show .tm-shine{animation:tmShine 1s ease-in-out .4s both;}
+.totemname{display:flex; flex-direction:column; align-items:center; gap:3px;}
+.totemname small{font-size:11px; font-weight:700; letter-spacing:.13em; text-transform:uppercase; color:var(--muted);}
+.totemname b{font-size:20px; font-weight:700; color:var(--ink); line-height:1.2;}
+.totemname span{font-size:12.5px; color:var(--muted);}
+.totemname .mrar{margin-right:6px;}
+#totemWrap[data-r="common"]{--tm-glow:rgba(201,141,94,.30); --tm-ring:#c98d5e;}
+#totemWrap[data-r="uncommon"]{--tm-glow:rgba(142,152,168,.32); --tm-ring:#8e98a8;}
+#totemWrap[data-r="rare"]{--tm-glow:rgba(239,181,46,.34); --tm-ring:#efb52e;}
+#totemWrap[data-r="epic"]{--tm-glow:rgba(139,92,240,.30); --tm-ring:#8b5cf0;}
+#totemWrap[data-r="legendary"]{--tm-glow:rgba(170,150,255,.40); --tm-ring:#c2b5ff;}
+@keyframes tmLife{0%{opacity:0;}10%{opacity:1;}78%{opacity:1;}100%{opacity:0;}}
+@keyframes tmCard{0%{transform:translateY(14px) scale(.94);}14%{transform:none;}80%{transform:none;}100%{transform:translateY(-6px) scale(.98);}}
+@keyframes tmPop{0%{transform:scale(.3) rotate(-14deg);}60%{transform:scale(1.07) rotate(2deg);}100%{transform:none;}}
+@keyframes tmShine{0%{left:-60%;}100%{left:130%;}}
+@keyframes tmRing{0%{opacity:.7; transform:scale(.86);}100%{opacity:0; transform:scale(1.32);}}
+/* all three today: the diary's three fly to the middle and become the crown */
+.mergemedal{position:fixed; z-index:210; width:38px; height:38px; pointer-events:none; transition:transform .8s cubic-bezier(.45,.05,.3,1), opacity .35s ease .7s;}
+@media (prefers-reduced-motion: reduce){
+  #totemWrap.show .toteminner, #totemWrap.show .tm-coin, #totemWrap.show .tm-shine, #totemWrap.show .totemmedal::after{animation:none;}
+  .mergemedal{transition:none;}
+}

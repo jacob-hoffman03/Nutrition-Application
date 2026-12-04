@@ -25,7 +25,7 @@
 <link rel="preload" href="fonts/poppins-latin-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=2026.12.03-c">
+<link rel="stylesheet" href="styles.css?v=2026.12.03-d">
 </head>
 <body>
 <div id="app">
@@ -48,7 +48,7 @@
     </div>
     <div class="pstrip">
       <button class="pavatar" id="pAvatar" aria-label="Profile"></button>
-      <div class="pmeta"><div class="pname" id="pName">You</div><div class="psub">Today's medals</div></div>
+      <div class="pmeta"><div class="pname" id="pName">You</div><div class="psub" id="pMedalSub">Today's medals</div></div>
       <div class="medals" id="pMedals"></div>
     </div>
     <div class="nudge" id="nudgeBar"></div>
@@ -736,13 +736,20 @@
       <h1>Medal case <button class="ginfo" id="medalCaseInfo" aria-label="Medals information">i</button></h1>
       <div style="width:44px"></div>
     </div>
-    <div class="card" style="margin-top:12px">
-      <div class="flabel" style="margin:0 0 8px">Today's medals</div>
-      <div class="medals" id="mMedals"></div>
-      <div class="rangenote" id="mMedalHint" style="margin-top:10px"></div>
+    <!-- 2026.12.03-d: today's three on the page's theme card, the collection as squares,
+         the nearest medals, then every medal with its name and goal -->
+    <div class="card mtoday">
+      <div class="mt-top"><span>Today's medals</span><b id="mTodayN"></b></div>
+      <div class="mt-row" id="mMedals"></div>
+      <button type="button" class="mt-crown" id="mMedalHint"></button>
+    </div>
+    <div class="wosqs mstats" id="mStats"></div>
+    <div class="card" id="mNextCard">
+      <div class="flabel mc-lbl">Next up</div>
+      <div id="mNext"></div>
     </div>
     <div class="card">
-      <div class="flabel" style="margin:0 0 8px">Collection by rarity</div>
+      <div class="flabel mc-lbl">Collection</div>
       <div class="casebar" id="mCaseBar"></div>
       <div id="mCaseGroups"></div>
     </div>
@@ -1235,7 +1242,7 @@
   </div>
 </div>
 
-<!-- TOTEM CELEBRATION -->
+<!-- MEDAL EARNED (2026.12.03-d: a card over the page; taps pass through) -->
 <div id="totemWrap" aria-hidden="true">
   <div class="totemflash"></div>
   <div class="toteminner">
@@ -1243,6 +1250,7 @@
     <div class="totemname" id="totemName"></div>
   </div>
 </div>
+<div class="sr-only" id="medalLive" role="status" aria-live="polite"></div>
 <!-- STORAGE WARNING -->
 <div id="saveWarn" hidden></div>
 
@@ -1274,17 +1282,17 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.03-c"></script>
-<script src="js/app.js?v=2026.12.03-c"></script>
-<script src="js/gestures.js?v=2026.12.03-c"></script>
-<script src="js/autopilot.js?v=2026.12.03-c"></script>
-<script src="js/health.js?v=2026.12.03-c"></script>
-<script src="js/meals.js?v=2026.12.03-c"></script>
-<script src="js/combos.js?v=2026.12.03-c"></script>
-<script src="js/supps.js?v=2026.12.03-c"></script>
-<script src="js/workouts.js?v=2026.12.03-c"></script>
-<script src="js/assistant.js?v=2026.12.03-c"></script>
-<script src="js/talk.js?v=2026.12.03-c"></script>
-<script src="js/boot.js?v=2026.12.03-c"></script>
+<script src="js/core.js?v=2026.12.03-d"></script>
+<script src="js/app.js?v=2026.12.03-d"></script>
+<script src="js/gestures.js?v=2026.12.03-d"></script>
+<script src="js/autopilot.js?v=2026.12.03-d"></script>
+<script src="js/health.js?v=2026.12.03-d"></script>
+<script src="js/meals.js?v=2026.12.03-d"></script>
+<script src="js/combos.js?v=2026.12.03-d"></script>
+<script src="js/supps.js?v=2026.12.03-d"></script>
+<script src="js/workouts.js?v=2026.12.03-d"></script>
+<script src="js/assistant.js?v=2026.12.03-d"></script>
+<script src="js/talk.js?v=2026.12.03-d"></script>
+<script src="js/boot.js?v=2026.12.03-d"></script>
 </body>
 </html>

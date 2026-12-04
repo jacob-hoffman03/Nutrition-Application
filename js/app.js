@@ -3650,10 +3650,13 @@ function infoContent(k){
      <div class="irow">This is the <b>only logged energy series</b>: next-day energy correlations run on these check-ins, never on the computed tired model. After a few weeks of daily taps, Progress insights can show what moves your next-day energy.</div>
      <div class="irow">Why faces: a face mood scale matched a slider (r = 0.97) and people preferred it, and an emoji pain scale agreed with 0–10 numbers (κ 0.84).</div>`};
   if(k==="medals") return {t:"Medals", b:
-    `<div class="irow">Every day brings <b>3 featured medals</b> — one easy, one medium, one hard — picked by date, so the set is different each day.</div>
-     <div class="irow">Earn all 3 in a day and they merge into the <b>Daily Crown</b>, which you can earn again every day.</div>
-     <div class="irow"><b>Lifetime medals</b> (streaks, all-time volumes, firsts) are always being chased quietly in the background — already-earned ones were banked silently, no fanfare storm.</div>
-     <div class="irow">The full collection lives in <b>Settings › Medal case</b>, grouped by rarity. Tap any medal for its details and progress.</div>`};
+    uiCap(`Three new medals every day: one easy, one medium and one hard, picked by the date. Earn all three in a day and they merge into the <b>Daily Crown</b>, which you can earn again every day.`)
+    + uiFacts([
+      "Lifetime medals — streaks, all-time totals and firsts are checked in the background and land in your case when you get there.",
+      "The ring — a medal you haven't earned fills its ring in your theme colour as you get close. Next up in the case lists the nearest.",
+      "Metals — Common is bronze, Uncommon silver, Rare gold, Epic amethyst and Legendary obsidian with a prism rim.",
+      "Where — Profile › Tools › Medals, or tap today's medals at the top of the diary. Tap any medal for its details and tiers."])
+    + uiSrc(`Visible progress keeps people going: effort speeds up as a goal gets closer (Kivetz, Urminsky & Zheng 2006, goal-gradient), and progress already made raises completion (Nunes & Drèze 2006, endowed progress). Rarities are metals rather than green, blue and purple so that green keeps meaning "good" everywhere else in the app.`)};
   if(k==="snapshots") return {t:"Automatic snapshots", b:
     `<div class="irow">One best-effort snapshot of your data is saved each day you log something, under a separate storage key.</div>
      <div class="irow">Snapshots stay under ~4 MB total and silently skip before they can ever crowd out your real data — they protect against <b>in-app data corruption</b>, not a lost phone or cleared browser data.</div>
@@ -3873,56 +3876,124 @@ const MEDAL_DEFS = [
 /* ================= MEDAL COLLECTION SYSTEM (2026.09.24) =================
    Research-backed design — variable rewards, streaks + loss aversion,
    visible progress, collection/completionism, tiered rarity, PRs vs self:
-   - 100+ medals in 5 rarity tiers (Common -> Legendary), each with its own
-     gradient + glint animation. Still called medals.
+   - 100+ medals in 5 rarity tiers (Common -> Legendary). Still called medals.
    - Every day gets 3 featured daily medals, seeded by date so they're
      different each day. Earn all 3 -> they merge into the Daily Crown.
    - Lifetime medals (streaks, volumes, firsts) are always being chased in
      the background. Everything earned lands in the medal case on the profile.
+   2026.12.03-d, the same goals in the app's current look:
+   - A medal is a seal: a scalloped rim and a round face in its rarity's metal
+     (Common bronze, Uncommon silver, Rare gold, Epic amethyst, Legendary obsidian
+     with a prism rim), a white glyph and one soft sheen. Metals rather than green,
+     blue and purple, so green keeps meaning "good" everywhere else in the app.
+     No pulses, glints or spinning rings: the only motion is the pop when you earn one.
+   - A medal you haven't earned is a grey socket whose ring fills in your theme colour
+     as you get close (lifetime medals and today's three), like every other progress
+     bar in the app. Visible progress keeps people going: effort speeds up as a goal
+     nears (Kivetz, Urminsky & Zheng 2006) and progress already made raises completion
+     (Nunes & Drèze 2006).
+   - Sheets use the app's one layout: a line on what it means, squares, cards.
    ========================================================================= */
 const RARITY = {
-  common:   {label:"Common",    g:["#a7b0c0","#6b7280"]},
-  uncommon: {label:"Uncommon",  g:["#34d399","#059669"]},
-  rare:     {label:"Rare",      g:["#60a5fa","#2563eb"]},
-  epic:     {label:"Epic",      g:["#c084fc","#7c3aed"]},
-  legendary:{label:"Legendary", g:["#fbbf24","#f59e0b","#f43f5e"]},
+  common:   {label:"Common",    metal:"Bronze",   ink:"#8a4a1f", bar:"#c27a43", rim:["#f4c99d","#b2652f"], face:["#c47a40","#6f3514"]},
+  uncommon: {label:"Uncommon",  metal:"Silver",   ink:"#535e70", bar:"#8e98a8", rim:["#ffffff","#c2c8d2"], face:["#a9b2c0","#626c80"]},
+  rare:     {label:"Rare",      metal:"Gold",     ink:"#7f5200", bar:"#e2a51f", rim:["#fff2c6","#efb52e"], face:["#e0a11b","#8f5c00"]},
+  epic:     {label:"Epic",      metal:"Amethyst", ink:"#6237c8", bar:"#8b5cf0", rim:["#ece1ff","#a27af3"], face:["#9466f2","#5329b8"]},
+  legendary:{label:"Legendary", metal:"Obsidian", ink:"#1b1b1f", bar:"#1b1b1f", rim:["#ffe8a8","#ffb3cf","#c2b5ff","#99e2ff"], face:["#3b3e4d","#0f1016"]},
 };
 const RORDER = ["common","uncommon","rare","epic","legendary"];
-/* white 24x24 glyphs for the badge centers (no emoji in app UI) */
+/* 24x24 glyphs for the medal faces (no emoji in app UI). 2026.12.03-d: drawn in currentColor, so a
+   glyph is white on a metal face and grey in an empty socket (the old hard-coded white strokes
+   vanished on the pale "not earned" disc: an unearned target showed as a lone dot) */
 const GLYPHS = {
-  target:'<circle cx="12" cy="12" r="8.5" fill="none" stroke="#fff" stroke-width="2.6"/><circle cx="12" cy="12" r="4.6" fill="none" stroke="#fff" stroke-width="2.6"/><circle cx="12" cy="12" r="1.9"/>',
+  target:'<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="12" cy="12" r="4.6" fill="none" stroke="currentColor" stroke-width="2.6"/><circle cx="12" cy="12" r="1.9"/>',
   bolt:'<path d="M13.5 2 5.5 13.5h5L10 22l8.5-11.5h-5.5z"/>',
-  bowl:'<path d="M3.5 12.5h17c0 4.8-3.8 8-8.5 8s-8.5-3.2-8.5-8z"/><path d="M9 8.5c1.5-2 6-2 7.5-4.5" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M13.5 8.5c1.5-2 5-2 6.5-4" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round"/>',
+  bowl:'<path d="M3.5 12.5h17c0 4.8-3.8 8-8.5 8s-8.5-3.2-8.5-8z"/><path d="M9 8.5c1.5-2 6-2 7.5-4.5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M13.5 8.5c1.5-2 5-2 6.5-4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/>',
   drop:'<path d="M12 2.8c3.6 4.6 6.2 8.2 6.2 11.8a6.2 6.2 0 0 1-12.4 0C5.8 11 8.4 7.4 12 2.8z"/>',
   leaf:'<path d="M5 19C5 10.5 10 5.5 19 5c.5 9-4.5 14-14 14z"/>',
   grid:'<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>',
   flame:'<path d="M12 2.5s5.5 5 5.5 10a5.5 5.5 0 0 1-11 0c0-2 1-3.8 2.2-5.2.4 1.2 1.2 2.2 2.3 2.7-.3-2.7.2-5.2 1-7.5z"/>',
-  scale:'<circle cx="12" cy="12" r="8.5" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M12 12l3.6-4.2" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="12" r="1.6"/>',
+  scale:'<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M12 12l3.6-4.2" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="12" cy="12" r="1.6"/>',
   chart:'<rect x="4" y="12" width="4.2" height="8" rx="1.2"/><rect x="9.9" y="8" width="4.2" height="12" rx="1.2"/><rect x="15.8" y="4" width="4.2" height="16" rx="1.2"/>',
   plus:'<path d="M10 4h4v6h6v4h-6v6h-4v-6H4v-4h6z"/>',
-  clock:'<circle cx="12" cy="12" r="8.5" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M12 7.5V12l3.4 2" stroke="#fff" stroke-width="2.6" fill="none" stroke-linecap="round"/>',
+  clock:'<circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2.6"/><path d="M12 7.5V12l3.4 2" stroke="currentColor" stroke-width="2.6" fill="none" stroke-linecap="round"/>',
   camera:'<path d="M4 8.5h3l1.8-2.5h6.4L17 8.5h3A1.5 1.5 0 0 1 21.5 10v7.5a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 17.5V10A1.5 1.5 0 0 1 4 8.5z"/><circle cx="12" cy="13.8" r="3.4" fill="rgba(0,0,0,.35)"/>',
   flask:'<path d="M10 2.5h4V8l5.2 9.8a1.8 1.8 0 0 1-1.6 2.7H6.4a1.8 1.8 0 0 1-1.6-2.7L10 8z"/>',
   crown:'<path d="M3.5 16.5 2.5 7.5l5 3.4L12 4.5l4.5 6.4 5-3.4-1 9z"/><rect x="3.5" y="18" width="17" height="2.6" rx="1.3"/>',
   star:'<path d="M12 2.8l2.8 5.7 6.2.9-4.5 4.3 1.1 6.2-5.6-3-5.6 3 1.1-6.2L3 9.4l6.2-.9z"/>',
   heart:'<path d="M12 20.5S3.8 14.8 3.8 9.4A4.6 4.6 0 0 1 12 6.6a4.6 4.6 0 0 1 8.2 2.8c0 5.4-8.2 11.1-8.2 11.1z"/>',
-  sun:'<circle cx="12" cy="12" r="5"/><g stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></g>',
+  sun:'<circle cx="12" cy="12" r="5"/><g stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></g>',
   moon:'<path d="M20 14.8A8.6 8.6 0 0 1 9.2 4 8.6 8.6 0 1 0 20 14.8z"/>',
   cal:'<rect x="4" y="5" width="16" height="15" rx="2.5"/><rect x="6.6" y="11" width="10.8" height="6.4" rx="1.2" fill="rgba(0,0,0,.32)"/>',
   spark:'<path d="M12 2l2.1 7.9L22 12l-7.9 2.1L12 22l-2.1-7.9L2 12l7.9-2.1z"/>',
 };
-/* circular badge: rarity gradient ring, dark inner disc, white glyph */
-let __mgN = 0; /* 2026.09.27-c: unique gradient id per badge instance — duplicate
-   SVG def ids are invalid HTML and trip audits when a medal renders twice */
-function medalBadge(md, earned){
-  const r = RARITY[md.rarity] || RARITY.common;
-  const cols = earned ? r.g : ["#d9d9e2","#b9b9c6"];
-  const gid = "mg" + String(md.id||md.icon||"m").replace(/[^a-z0-9]/gi,"") + (++__mgN);
-  const stops = cols.map((c,i)=>`<stop offset="${cols.length>1 ? (i/(cols.length-1)) : 0}" stop-color="${c}"/>`).join("");
-  return `<svg width="48" height="48" viewBox="0 0 48 48"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="1" y2="1">${stops}</linearGradient></defs>`+
-    `<circle cx="24" cy="24" r="22" fill="url(#${gid})"/>`+
-    `<circle cx="24" cy="24" r="16.5" fill="${earned?"rgba(0,0,0,.30)":"#f0f0f5"}"/>`+
-    `<g transform="translate(14,14) scale(0.833)" fill="${earned?"#ffffff":"#c3c3d0"}">${GLYPHS[md.icon]||""}</g></svg>`;
+/* the seal's rim: 18 shallow scallops around r 21.3 (peaks at about r 22.6), drawn once */
+const MSEAL = (()=>{ const N = 18, R = 21.3; let d = "";
+  for(let i=0;i<=N;i++){ const a = -Math.PI/2 + i*2*Math.PI/N, x = (24 + R*Math.cos(a)).toFixed(2), y = (24 + R*Math.sin(a)).toFixed(2);
+    d += i ? "A5 5 0 0 1 "+x+" "+y : "M"+x+" "+y; }
+  return d + "Z"; })();
+const MRING = 2*Math.PI*22.2; /* the progress ring around an empty socket */
+/* the metals, defined once for the whole page: every medal points at them, so no medal carries ids
+   of its own (a medal drawn twice can't duplicate an id) */
+function ensureMedalDefs(){
+  if(typeof document==="undefined" || document.getElementById("mDefs")) return;
+  const lg = (id, cols)=>`<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1">`+cols.map((c,i)=>`<stop offset="${cols.length>1 ? (i/(cols.length-1)).toFixed(3) : 0}" stop-color="${c}"/>`).join("")+`</linearGradient>`;
+  const box = document.createElement("div");
+  box.innerHTML = `<svg id="mDefs" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden"><defs>`
+    + Object.keys(RARITY).map(k=>lg("mr-"+k, RARITY[k].rim) + lg("mf-"+k, RARITY[k].face)).join("") + `</defs></svg>`;
+  document.body.appendChild(box.firstChild);
+}
+/* one medal. Earned: the seal in its metal. Not earned: a socket; o.pct (0..1) fills its ring
+   in your theme colour. It never shows a full ring before the medal is yours. */
+function medalArt(md, earned, o){
+  o = o || {};
+  ensureMedalDefs();
+  const k = RARITY[md.rarity] ? md.rarity : "common", g = GLYPHS[md.icon] || "";
+  const glyph = `<g class="m-sh" transform="translate(15.6 16.3) scale(.7)" fill="currentColor">${g}</g><g class="m-gl" transform="translate(15.6 15.6) scale(.7)" fill="currentColor">${g}</g>`;
+  if(earned) return `<svg class="mart r-${k}" viewBox="0 0 48 48" aria-hidden="true" focusable="false">`
+    + `<path d="${MSEAL}" fill="url(#mr-${k})"/>`
+    + `<circle cx="24" cy="24" r="17.2" fill="url(#mf-${k})"/>`
+    + `<circle cx="24" cy="24" r="16.6" fill="none" stroke="#fff" stroke-opacity=".42" stroke-width=".9"/>`
+    + `<circle cx="24" cy="24" r="13.7" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width=".7"/>`
+    + `<path d="M7.4 24a16.6 16.6 0 0 1 33.2 0a16.6 10.5 0 0 0-33.2 0z" fill="#fff" fill-opacity=".14"/>`
+    + glyph + `</svg>`;
+  const p = o.pct==null ? 0 : Math.max(0, Math.min(.97, +o.pct||0));
+  return `<svg class="mart off r-${k}" viewBox="0 0 48 48" aria-hidden="true" focusable="false">`
+    + `<circle class="m-track" cx="24" cy="24" r="22.2" fill="none" stroke-width="2.4"/>`
+    + (p>0 ? `<circle class="m-prog" cx="24" cy="24" r="22.2" fill="none" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="${Math.max(1, MRING*p).toFixed(2)} 200" transform="rotate(-90 24 24)"/>` : "")
+    + `<circle class="m-sock" cx="24" cy="24" r="17.2"/>`
+    + `<g class="m-gl" transform="translate(15.6 15.6) scale(.7)" fill="currentColor">${g}</g></svg>`;
+}
+function medalBadge(md, earned){ return medalArt(md, earned); } /* the old name, kept for anything that still calls it */
+/* a tiered medal's family ("On Target" 40% … 125%); a one-off medal is its own family */
+function mFam(md){ return md.fam || md.id; }
+function medalFamily(md){ const f = mFam(md); return MDEF.filter(m=>mFam(m)===f); }
+/* how close you are, or null when a medal has no measure. Daily medals only count on a day they're
+   featured, so their progress shows only then (no "100%" on a medal that can't be won today). */
+function medalLive(md){ return md.kind==="life" || dailyMedals(todayStr()).some(x=>x.id===md.id); }
+function medalProg(md){
+  if(!md || !md.prog || !medalLive(md)) return null;
+  let p; try{ p = md.prog(); }catch(e){ return null; }
+  if(!p || !(p.t>0)) return null;
+  const f = p.invert ? null : Math.max(0, Math.min(1, p.v/p.t));
+  return {f, v:p.v, t:p.t, big:!!p.big, invert:!!p.invert};
+}
+/* the unit each family counts in, for "2 of 5 foods" */
+const MUNIT = {cal:"%", pro:" g", meals:" meals", water:"%", fiber:" g", variety:" foods", photo:" photos", "sugar-1":" g", "bigpro-1":" g",
+  logstreak:" days", goalstreak:" days", waterstreak:" days", prostreak:" days", weighstreak:" weeks", weighins:" weigh-ins", "weigh20-1":" weeks",
+  calvol:" kcal", provol:" kg", watervol:" L", customs:" foods", daycount:" days", "adherence-1":"%", "supp-1":" days"};
+function medalProgTxt(md, p){
+  if(!p) return "";
+  const u = MUNIT[mFam(md)] || "", n = v => p.big ? fmtBig(v) : (Math.round(v*10)/10).toLocaleString();
+  /* a percent reads "40% of 50%", a count "3 of 5 foods" */
+  return p.invert ? n(p.v)+u+" so far, under "+n(p.t)+u : n(Math.min(p.v, p.t))+(u==="%"?"%":"")+" of "+n(p.t)+u;
+}
+const mDate = ds => ds ? new Date(ds+"T12:00:00").toLocaleDateString(undefined, {month:"short", day:"numeric"}) : "";
+/* the first word of a tier's goal is its step on the ladder: "40%", "3-day", "50k", "1kg" */
+const mTierLbl = md => String(md.goal||"").split(" ")[0];
+function medalAria(md, earned, p){
+  const R = RARITY[md.rarity] || RARITY.common;
+  return md.name+", "+(md.goal||"")+", "+R.label+(earned ? ", earned" : p && p.f!=null ? ", "+Math.round(p.f*100)+"% of the way" : ", not earned yet");
 }
 /* ---------- data helpers for medal tests ---------- */
 const FOOD_MEALS = ["breakfast","lunch","dinner","snacks"];
@@ -3980,7 +4051,7 @@ function defMedal(o){ MDEF.push(Object.assign({kind:"daily", prog:null}, o)); re
 function defTiered(o){
   o.tiers.forEach(tr=>{
     const v=tr[0], rarity=tr[1];
-    defMedal({id:o.id+"-"+String(v).replace(/\./g,"p"), name:o.name, goal:o.goal(v),
+    defMedal({id:o.id+"-"+String(v).replace(/\./g,"p"), name:o.name, goal:o.goal(v), fam:o.id,
       cat:o.cat, icon:o.icon, rarity, kind:o.kind||"daily",
       desc:o.desc(v), test:()=>o.test(v), prog:o.prog?()=>o.prog(v):null});
   });
@@ -4196,18 +4267,28 @@ function checkMedals(){
   if(fresh.length||crowned) refreshMedalRows();
 }
 function refreshMedalRows(){
-  ["pMedals","mMedals"].forEach(id=>{ const el=document.getElementById(id); if(el){ el.innerHTML=medalRowHTML(todayStr()); wireMedals(el); } });
-  const mh=document.getElementById("mMedalHint"); if(mh) mh.innerHTML=medalHintHTML();
-  renderMedalCase();
+  const pm=document.getElementById("pMedals"); if(pm){ pm.innerHTML=medalRowHTML(todayStr()); wireMedals(pm); }
+  paintMedalSub();
+  renderMedalsPage();
 }
-/* big center-screen celebration for a newly earned medal */
+/* the line under your name on the diary: how today's three are going */
+function paintMedalSub(){
+  const el=document.getElementById("pMedalSub"); if(!el) return;
+  const got=dailyMedals(todayStr()).filter(m=>medalEarnedToday(m.id)).length;
+  el.textContent = medalEarnedToday("crown") ? "Daily Crown today" : "Today's medals · "+got+" of 3";
+}
+/* earning one: a card pops up over the page with the medal, its name and rarity. It doesn't block
+   taps and goes after 1.9 s; screen readers hear it through a live region. */
 function medalFanfare(md){
   const wrap=document.getElementById("totemWrap");
   const mel=document.getElementById("totemMedal"), nm=document.getElementById("totemName");
+  const R=RARITY[md.rarity]||RARITY.common;
   wrap.classList.remove("show"); void wrap.offsetWidth;
-  mel.className="totemmedal g-"+md.rarity;
-  mel.innerHTML=`<span class="mbadge">${medalBadge(md,true)}</span>`;
-  nm.innerHTML=`<div class="totemmedalname">${esc(md.name.toUpperCase())}</div><div class="totemrar">${RARITY[md.rarity].label} medal earned</div>`;
+  wrap.dataset.r=md.rarity;
+  mel.className="totemmedal r-"+md.rarity;
+  mel.innerHTML=`<span class="tm-coin">${medalArt(md,true)}<i class="tm-shine"></i></span>`;
+  nm.innerHTML=`<small>${md.id==="crown"?"All three today":"Medal earned"}</small><b>${esc(md.name)}</b><span><i class="mrar r-${md.rarity}">${R.label}</i>${md.goal&&md.kind!=="special"?" "+esc(md.goal):""}</span>`;
+  const live=document.getElementById("medalLive"); if(live) live.textContent=(md.id==="crown"?"Daily Crown earned: all three of today's medals.":"Medal earned: "+md.name+", "+R.label+".");
   wrap.classList.add("show");
   setTimeout(()=>{ wrap.classList.remove("show"); refreshMedalRows(); },1900);
 }
@@ -4221,79 +4302,123 @@ function crownMerge(){
   const clones=kids.map(b=>{
     const rc=b.getBoundingClientRect(), c=document.createElement("div");
     c.className="mergemedal"; c.innerHTML=b.innerHTML;
-    c.style.left=rc.left+"px"; c.style.top=rc.top+"px";
+    c.style.left=rc.left+"px"; c.style.top=rc.top+"px"; c.style.width=rc.width+"px"; c.style.height=rc.height+"px";
     document.body.appendChild(c); return c;
   });
   row.style.visibility="hidden";
   const cx=innerWidth/2, cy=innerHeight/2;
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    clones.forEach(c=>{ c.style.transform=`translate(${cx-c.offsetLeft-20}px,${cy-c.offsetTop-20}px) scale(2.4)`; c.style.opacity="0"; });
+    clones.forEach(c=>{ const h=c.offsetWidth/2; c.style.transform=`translate(${cx-c.offsetLeft-h}px,${cy-c.offsetTop-h}px) scale(2.4)`; c.style.opacity="0"; });
   }));
   setTimeout(()=>{ clones.forEach(c=>c.remove()); row.style.visibility=""; showBig(); },950);
 }
-/* header + profile rows */
+/* the diary's row under your name: today's three, each filling its ring as you go */
 function medalRowHTML(ds){
   if(medalEarnedToday("crown")){
     const crown=MDEF.find(m=>m.id==="crown");
-    return `<button class="medal g-legendary" data-crown="1" aria-label="Daily Crown"><span class="mbadge">${medalBadge(crown,true)}</span></button>`;
+    return `<button class="medal r-legendary" data-crown="1" aria-label="Daily Crown, earned today">${medalArt(crown,true)}</button>`;
   }
-  return dailyMedals(ds).map(md=>{ const earned=medalEarnedToday(md.id);
-    return `<button class="medal g-${md.rarity}${earned?"":" dim"}" data-m="${md.id}" aria-label="${esc(md.name)}"><span class="mbadge">${medalBadge(md,earned)}</span></button>`; }).join("");
+  return dailyMedals(ds).map(md=>{ const earned=medalEarnedToday(md.id), p=earned?null:medalProg(md);
+    return `<button class="medal r-${md.rarity}${earned?" on":""}" data-m="${md.id}" aria-label="${esc(medalAria(md,earned,p))}">${medalArt(md,earned,{pct:p&&p.f})}</button>`; }).join("");
 }
 function wireMedals(el){ el.querySelectorAll(".medal").forEach(b=>b.onclick=openDailySheet); }
-function medalHintHTML(){
-  const n=Object.keys(medalCase()).length;
-  return `3 new medals every day · <b>${n}/${MDEF.length}</b> in your case — tap a medal for details.`;
+/* the medal case's theme card: today's three, larger, with names and how far along each is */
+function medalTodayHTML(){
+  return dailyMedals(todayStr()).map(md=>{ const earned=medalEarnedToday(md.id), p=earned?null:medalProg(md);
+    const sub = earned ? "Earned ✓" : p && p.f!=null ? medalProgTxt(md,p) : esc(md.goal||"");
+    return `<button type="button" class="medal mtm r-${md.rarity}${earned?" on":""}" data-m="${md.id}" aria-label="${esc(medalAria(md,earned,p))}">`
+      + `<span class="mt-art">${medalArt(md,earned,{pct:p&&p.f})}</span><b>${esc(md.name)}</b><small>${sub}</small></button>`; }).join("");
 }
-/* ---------- sheets ---------- */
-function progBarHTML(md){
-  if(!md.prog) return "";
-  let p; try{ p=md.prog(); }catch(e){ return ""; }
-  if(!p||!(p.t>0)) return "";
-  const pct=Math.max(0,Math.min(100,(p.invert?Math.max(0,(p.t-p.v)/p.t*100):p.v/p.t*100)));
-  const txt=(p.big?fmtBig(p.v)+" / "+fmtBig(p.t):Math.round(p.v)+" / "+Math.round(p.t));
-  return `<div class="mprog"><div class="mprogbar"><i style="width:${pct}%"></i></div><span>${txt}</span></div>`;
+function medalHintHTML(){
+  const crown=MDEF.find(m=>m.id==="crown"), e=medalCase().crown;
+  const got=dailyMedals(todayStr()).filter(m=>medalEarnedToday(m.id)).length, today=medalEarnedToday("crown");
+  return `<span class="mt-crart">${medalArt(crown,today,{pct:got/3})}</span><span class="mt-crtx">`
+    + (today ? `<b>Daily Crown earned today</b>` : `<b>Earn all 3 for the Daily Crown</b>`)
+    + `<small>${today ? (e&&e.n>1 ? "×"+e.n+" all time" : "your first") : got+" of 3 so far"+(e ? " · ×"+e.n+" all time" : "")}</small></span>`;
+}
+/* ---------- sheets: the app's one layout ---------- */
+/* a medal card in a sheet: art, rarity, name, what it asks, and how far along you are */
+function medalCardHTML(md, earned, o){
+  o = o || {};
+  const R=RARITY[md.rarity]||RARITY.common, p=earned?null:medalProg(md);
+  const bar = p && p.f!=null ? `<i class="sqbar"><u class="acc" style="width:${p.f>0 ? Math.max(3,Math.round(p.f*100)) : 0}%"></u></i>` : "";
+  const state = earned ? `<em class="md-ok">${o.okTxt||"Earned ✓"}</em>` : p ? `${bar}<em>${medalProgTxt(md,p)}</em>` : (o.noneTxt ? `<em>${o.noneTxt}</em>` : "");
+  return `<button type="button" class="mdcard r-${md.rarity}${earned?" on":""}" data-mid="${md.id}" aria-label="${esc(medalAria(md,earned,p))}">`
+    + `<span class="md-art">${medalArt(md,earned,{pct:p&&p.f})}</span>`
+    + `<span class="md-t"><i class="mrar r-${md.rarity}">${R.label}${md.goal&&md.kind!=="special"?` · ${esc(md.goal)}`:""}</i><b>${esc(md.name)}</b><small>${esc(md.desc)}</small>${state}</span></button>`;
 }
 function openDailySheet(){
-  const featured=dailyMedals(todayStr());
-  const crown=MDEF.find(m=>m.id==="crown");
+  const featured=dailyMedals(todayStr()), crown=MDEF.find(m=>m.id==="crown");
+  const got=featured.filter(m=>medalEarnedToday(m.id)).length, ce=medalCase().crown;
   document.getElementById("infoTitle").textContent="Today's medals";
   document.getElementById("infoBody").innerHTML=
-    featured.map(md=>{ const earned=medalEarnedToday(md.id);
-      return `<div class="mrow" data-mid="${md.id}"><button class="medal g-${md.rarity}${earned?"":" dim"}"><span class="mbadge">${medalBadge(md,earned)}</span></button>`+
-      `<div class="mmeta"><b>${esc(md.name)}</b><i class="r-${md.rarity}">${RARITY[md.rarity].label} · ${esc(md.goal||"")}</i>`+
-      `<span>${esc(md.desc)}</span>${earned?"":progBarHTML(md)}</div><div class="mcheck">${earned?"✓":""}</div></div>`; }).join("")+
-    (medalEarnedToday("crown")?`<div class="mrow" data-mid="crown"><button class="medal g-legendary"><span class="mbadge">${medalBadge(crown,true)}</span></button>`+
-      `<div class="mmeta"><b>Daily Crown</b><i class="r-legendary">Legendary</i><span>All 3 daily medals earned.</span></div><div class="mcheck">✓</div></div>`:"")+
-    `<div class="irow" style="color:var(--muted)">Fresh medals every day. Lifetime medals are always being chased in the background.</div>`+
-    `<button class="mcasebtn" id="openCaseBtn">Open medal case · ${Object.keys(medalCase()).length}/${MDEF.length}</button>`;
+    uiCap(`Three new medals every day: one easy, one medium and one hard, picked by the date. Earn all three for the <b>Daily Crown</b>.`)
+    + `<div class="mdcards">`+featured.map(md=>medalCardHTML(md, medalEarnedToday(md.id), {okTxt:"Earned today ✓"})).join("")
+    + `<div class="mdcard mdcrown${medalEarnedToday("crown")?" on":""}" data-mid="crown"><span class="md-art">${medalArt(crown,medalEarnedToday("crown"),{pct:got/3})}</span>`
+    + `<span class="md-t"><i class="mrar r-legendary">Legendary</i><b>Daily Crown</b><small>${medalEarnedToday("crown")?"All three earned today.":got+" of 3 earned today."}${ce?` ×${ce.n} all time.`:""}</small></span></div></div>`
+    + uiSub("Lifetime medals")
+    + `<div class="wocap" style="margin-bottom:12px">Streaks, all-time totals and firsts are checked in the background and land in your case when you get there.</div>`
+    + `<button class="mcasebtn" id="openCaseBtn">Open medal case · ${Object.keys(medalCase()).length}/${MDEF.length}</button>`;
   document.getElementById("infoSheet").classList.add("open");
-  document.querySelectorAll("#infoBody .mrow .medal").forEach(b=>{ const mid=b.closest(".mrow").dataset.mid; if(mid) b.onclick=()=>openMedalDetail(mid); });
+  document.querySelectorAll("#infoBody .mdcard[data-mid]").forEach(b=>b.onclick=()=>openMedalDetail(b.dataset.mid));
   document.getElementById("openCaseBtn").onclick=()=>{ document.getElementById("infoSheet").classList.remove("open"); openMedalCase(); };
 }
 function openMedalDetail(id){
   const md=MDEF.find(m=>m.id===id); if(!md) return;
-  const e=medalCase()[id];
+  const c=medalCase(), e=c[id], R=RARITY[md.rarity]||RARITY.common, p=e?null:medalProg(md);
+  const feat=dailyMedals(todayStr()).some(m=>m.id===id);
+  const ofR=MDEF.filter(m=>m.rarity===md.rarity), gotR=ofR.filter(m=>c[m.id]).length;
+  const sq=[];
+  if(e){
+    sq.push(uiSq("Earned", mDate(e.d), null, e.n>1 ? "most recently "+mDate(e.ld) : md.kind==="life" ? "a lifetime medal, yours to keep" : "your first time"));
+    sq.push(uiSq("Times", "×"+(e.n||1), null, md.kind==="daily" ? "once each day it's featured and you hit it" : md.id==="crown" ? "once each day you earn all three" : md.kind==="life" ? "earned once" : "carried over"));
+  } else if(p && p.f!=null){
+    /* a percent medal shows where you are (120%) against what it needs (150%), not "80% of the way" */
+    const pc = MUNIT[mFam(md)]==="%";
+    sq.push(uiSq(md.kind==="daily" ? "Today" : "So far", Math.round(pc ? p.v : p.f*100)+"%", p.f*100, pc ? "it needs "+Math.round(p.t)+"%" : medalProgTxt(md,p), {tone:"acc"}));
+  } else if(p){
+    sq.push(uiSq("Today", medalProgTxt(md,p).split(",")[0], null, "it counts once the day is logged", {tone:""}));
+  } else {
+    sq.push(uiSq("Status", "Not yet", null, md.kind==="daily" ? (feat ? "one of today's three" : "comes up in the daily rotation") : md.id==="crown" ? "earn all three of today's medals" : md.kind==="special" ? "from the old medal system" : "Fuel checks it in the background", {none:true}));
+  }
+  sq.push(uiSq("Rarity", R.label, null, R.metal+" · "+gotR+" of "+ofR.length+" "+R.label.toLowerCase()+" earned"));
+  const fam=medalFamily(md);
+  const ladder = fam.length>1 ? uiSub(esc(md.name)+" · "+fam.filter(m=>c[m.id]).length+" of "+fam.length+" earned")
+    + `<div class="mtiers">`+fam.map(m=>{ const me=!!c[m.id], mp=me?null:medalProg(m);
+        return `<button type="button" class="mtier${m.id===id?" cur":""}${me?" on":""}" data-mid="${m.id}" aria-label="${esc(medalAria(m,me,mp))}"><span class="mti-art">${medalArt(m,me,{pct:mp&&mp.f})}</span><small>${esc(mTierLbl(m))}</small></button>`; }).join("")+`</div>` : "";
+  const how = md.kind==="daily" ? (feat ? "One of today's three: hit it before midnight." : "A daily medal: it can only be earned on a day it's one of the three.")
+    : md.kind==="life" ? "A lifetime medal: Fuel checks it in the background and it lands in your case when you get there."
+    : md.id==="crown" ? "Earn all three of a day's medals and they merge into the crown. You can earn it every day." : "Carried over from the original 3-medal system.";
   document.getElementById("infoTitle").textContent=md.name;
   document.getElementById("infoBody").innerHTML=
-    `<div class="mhero"><div class="medal big g-${md.rarity}"><span class="mbadge">${medalBadge(md,!!e)}</span></div>`+
-    `<div><b class="r-${md.rarity}" style="font-size:15px">${RARITY[md.rarity].label}</b><br><span style="color:var(--muted);font-size:13px">${esc(md.goal||"")}</span></div></div>`+
-    `<div class="irow">${esc(md.desc)}</div>${e?"":progBarHTML(md)}`+
-    `<div class="irow" style="color:var(--muted)">${e?`Earned ${e.d}${e.n>1?` · ×${e.n}`:""}`:"Not yet earned."}${md.kind==="daily"?" This medal appears in the daily rotation.":""}</div>`;
+    `<div class="mdhero r-${md.rarity}${e?" on":""}"><span class="mdh-art">${medalArt(md,!!e,{pct:p&&p.f})}</span>`
+    + `<span class="mdh-t"><i class="mrar r-${md.rarity}">${R.label}${md.goal&&md.kind!=="special"?` · ${esc(md.goal)}`:""}</i><b>${esc(md.desc)}</b></span></div>`
+    + uiSqs(sq) + ladder + uiCap(how);
   document.getElementById("infoSheet").classList.add("open");
+  /* a long ladder (On a Roll has 8 tiers) scrolls sideways: bring the open tier into view */
+  const lad=document.querySelector("#infoBody .mtiers"), cur=lad&&lad.querySelector(".mtier.cur");
+  if(cur && lad.scrollWidth>lad.clientWidth) lad.scrollLeft=Math.max(0, cur.offsetLeft-(lad.clientWidth-cur.offsetWidth)/2);
+  document.querySelectorAll("#infoBody .mtier[data-mid]").forEach(b=>b.onclick=()=>{ if(b.dataset.mid!==id){ haptic(); openMedalDetail(b.dataset.mid); } });
 }
-/* ---------- medal case: its own page, grouped by rarity ---------- */
+/* ---------- medal case: its own page ---------- */
 const CAT_LABEL={goal:"Goals",protein:"Protein",meals:"Meals",water:"Water",fiber:"Fiber",variety:"Variety",streak:"Streaks",weigh:"Weigh-ins",volume:"All-time",first:"Firsts",time:"Time",photo:"Photos",create:"Created",crown:"Crowns"};
 /* 2026.12.02-p: the rarity counts are squares that work as tabs (All, or one rarity) */
 let mCaseTab = "all";
+/* the nearest medals: the next tier of each lifetime family you're part way to, closest first */
+function medalNext(n){
+  const c=medalCase(), seen=new Set(), out=[];
+  MDEF.forEach(md=>{ if(md.kind!=="life" || c[md.id] || seen.has(mFam(md))) return; seen.add(mFam(md));
+    const p=medalProg(md); if(p && p.f!=null && p.f>0 && p.f<1) out.push({md, p}); });
+  return out.sort((a,b)=>b.p.f-a.p.f).slice(0, n||3);
+}
 function renderMedalCase(){
   const c=medalCase(), n=Object.keys(c).length;
   const bar=document.getElementById("mCaseBar");
   if(bar){
-    const tabs=[["all","All",n,MDEF.length,"var(--ink)"]].concat(RORDER.map(r=>{
+    const tabs=[["all","All",n,MDEF.length,"var(--acc)"]].concat(RORDER.map(r=>{
       const ms=MDEF.filter(m=>m.rarity===r);
-      return [r,(RARITY[r]&&RARITY[r].label)||r,ms.filter(m=>c[m.id]).length,ms.length,(RARITY[r]&&RARITY[r].g[RARITY[r].g.length-1])||"var(--ink)"]; }));
-    bar.innerHTML=tabs.map(([k,l,got,tot,col])=>`<button type="button" class="rtab r-${k}${k===mCaseTab?" on":""}" data-rtab="${k}" aria-pressed="${k===mCaseTab}"><span>${esc(l)}</span><b>${got}<small>/${tot}</small></b><i class="sqbar"><u style="width:${tot?Math.max(3,Math.round(got/tot*100)):0}%;background:${col}"></u></i></button>`).join("");
+      return [r,(RARITY[r]&&RARITY[r].label)||r,ms.filter(m=>c[m.id]).length,ms.length,(RARITY[r]&&RARITY[r].bar)||"var(--ink)"]; }));
+    bar.innerHTML=tabs.map(([k,l,got,tot,col])=>`<button type="button" class="rtab r-${k}${k===mCaseTab?" on":""}" data-rtab="${k}" aria-pressed="${k===mCaseTab}"><span>${k!=="all"?`<i class="rcoin r-${k}"></i>`:""}${esc(l)}</span><b>${got}<small>/${tot}</small></b><i class="sqbar"><u style="width:${tot?Math.max(3,Math.round(got/tot*100)):0}%;background:${col}"></u></i></button>`).join("");
     bar.querySelectorAll("[data-rtab]").forEach(b=>b.onclick=()=>{ mCaseTab=b.dataset.rtab; haptic(); renderMedalCase(); });
   }
   const host=document.getElementById("mCaseGroups");
@@ -4301,16 +4426,42 @@ function renderMedalCase(){
   host.innerHTML=RORDER.filter(r=>mCaseTab==="all"||r===mCaseTab).map(r=>{
     const ms=MDEF.filter(m=>m.rarity===r), rn=ms.filter(m=>c[m.id]).length;
     const label=(RARITY[r]&&RARITY[r].label)||r;
-    return `<div class="flabel" style="margin:14px 0 8px">${esc(label)} · ${rn}/${ms.length}</div>`
-      +`<div class="casegrid">`+ms.map(md=>{ const e=c[md.id];
-        return `<button class="medal g-${md.rarity}${e?"":" dim"}" data-m="${md.id}" title="${esc(md.name)}" aria-label="${esc(md.name)}"><span class="mbadge">${medalBadge(md,!!e)}</span>${e&&e.n>1?`<span class="mx">×${e.n}</span>`:""}</button>`; }).join("")+`</div>`;
+    return `<div class="flabel mc-lbl"><i class="rcoin r-${r}"></i>${esc(label)} · ${rn}/${ms.length}</div>`
+      +`<div class="casegrid">`+ms.map(md=>{ const e=c[md.id], p=e?null:medalProg(md);
+        return `<button type="button" class="medal mcell r-${md.rarity}${e?" on":""}" data-m="${md.id}" aria-label="${esc(medalAria(md,!!e,p))}">`
+          + `<span class="mc-art">${medalArt(md,!!e,{pct:p&&p.f})}${e&&e.n>1?`<i class="mx">×${e.n}</i>`:""}</span>`
+          + `<b>${esc(md.name)}</b><small>${esc(md.kind==="special"?(md.id==="crown"?"all 3 in a day":"old system"):md.goal||"")}</small></button>`; }).join("")+`</div>`;
   }).join("");
   host.querySelectorAll(".medal").forEach(b=>b.onclick=()=>openMedalDetail(b.dataset.m));
 }
 function renderMedalsPage(){
+  const c=medalCase(), feat=dailyMedals(todayStr());
   const mm=document.getElementById("mMedals");
-  if(mm){ mm.innerHTML=medalRowHTML(todayStr()); wireMedals(mm); }
-  const mh=document.getElementById("mMedalHint"); if(mh) mh.innerHTML=medalHintHTML();
+  if(!mm) return;
+  mm.innerHTML=medalTodayHTML();
+  mm.querySelectorAll(".medal").forEach(b=>b.onclick=()=>openMedalDetail(b.dataset.m));
+  const tn=document.getElementById("mTodayN"); if(tn) tn.textContent=medalEarnedToday("crown") ? "Crowned" : feat.filter(m=>medalEarnedToday(m.id)).length+" of 3";
+  const mh=document.getElementById("mMedalHint"); if(mh){ mh.innerHTML=medalHintHTML(); mh.onclick=openDailySheet; }
+  /* the collection as squares */
+  const st=document.getElementById("mStats");
+  if(st){
+    const n=Object.keys(c).length, T=todayStr(), wk=addDays(T,-6);
+    const week=Object.keys(c).filter(k=>(c[k].ld||c[k].d||"")>=wk).length;
+    const last=Object.keys(c).sort((a,b)=>String(c[b].ld||c[b].d).localeCompare(String(c[a].ld||c[a].d)))[0], lm=last && MDEF.find(m=>m.id===last);
+    const cr=c.crown ? c.crown.n||1 : 0;
+    st.innerHTML=uiSq("Collected", n+"<small>/"+MDEF.length+"</small>", n/MDEF.length*100, Math.round(n/MDEF.length*100)+"% of the case", {tone:"acc"})
+      + uiSq("Daily Crowns", String(cr), null, cr ? "most recently "+mDate(c.crown.ld) : "earn all 3 in a day")
+      + uiSq("This week", String(week), null, week===1 ? "medal earned in the last 7 days" : "medals earned in the last 7 days")
+      + uiSq("Latest", lm ? esc(lm.name) : "None yet", null, lm ? mDate(c[last].ld||c[last].d)+" · "+(RARITY[lm.rarity]||RARITY.common).label : "your first is a log away", {none:!lm});
+  }
+  /* the nearest medals */
+  const nx=document.getElementById("mNext"), nc=document.getElementById("mNextCard");
+  if(nx){
+    const list=medalNext(3);
+    if(nc) nc.style.display=list.length ? "" : "none";
+    nx.innerHTML=`<div class="mdcards">`+list.map(o=>medalCardHTML(o.md,false)).join("")+`</div>`;
+    nx.querySelectorAll(".mdcard[data-mid]").forEach(b=>b.onclick=()=>openMedalDetail(b.dataset.mid));
+  }
   renderMedalCase();
 }
 /* jump to the case from the daily sheet */
@@ -4330,6 +4481,7 @@ function renderProfileStrip(){
   const pm = document.getElementById("pMedals");
   pm.innerHTML = medalRowHTML(todayStr());
   wireMedals(pm);
+  paintMedalSub();
   checkMedals();
 }
 document.getElementById("pAvatar").onclick = ()=>showView("profile");

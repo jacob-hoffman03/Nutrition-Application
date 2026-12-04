@@ -32,6 +32,7 @@ A private, phone-first nutrition tracker in the style of the RENPHO Health app, 
 - Goal sorts: Foods page and Add food sort by Bulk (calorie-dense, easy to eat a surplus), Lean (most protein per calorie) or Balanced (closest to your macro split), with the reason under each food.
 - Food photos: a photo you add while logging a food (tap its picture on the food screen) stays with that food everywhere.
 - Nutrition Analysis: calories by meal, macro rings, your calorie split against your goal's, and today's biggest contributors. The full nutrient list starts folded into Vitamins, Minerals, Fats and Carbs & fiber.
+- Medals: three new medals every day (one easy, one medium, one hard, picked by the date); earn all three and they merge into the Daily Crown. Lifetime medals (streaks, all-time totals, firsts) fill in the background. Each rarity is a metal: Common bronze, Uncommon silver, Rare gold, Epic amethyst and Legendary obsidian with a prism rim. An earned medal is a seal in its metal with a white glyph. One you haven't earned is a grey socket whose ring fills in your theme colour as you get close, because seeing progress keeps people going (Kivetz, Urminsky & Zheng 2006; Nunes & Drèze 2006). The Medals page (Profile › Tools) opens with today's three on your theme card, then squares for Collected, Daily Crowns, This week and Latest, Next up (the lifetime tiers you're closest to) and the case. Tap any medal for how far along you are, its rarity and its family's tiers. A new medal pops up on a white card.
 - One colour scale: every bar, ring, line and verdict number runs green (good) → yellow (medium) → red (bad), blended smoothly, flipped where high is bad (fatigue, bloat, sodium). Macros are black → light grey, meals orange → pale yellow, progress with no verdict uses your theme colour, and the calorie and surplus arcs stay white and grey.
 - Look: Poppins for every word and number, tight corners (10 px cards, 5–6 px controls), white cards with hairline edges on a soft grey page, small uppercase page titles and section labels, and a flat white tab bar with an accent dash over the active tab. Your theme colour fills one card per page (Diary intake, Progress weight, Profile goal, Calorie Goal), the + button and main buttons; selected chips are black.
 - Short by default: cards and sheets lead with the number and one line on what to do. The research, citations and method behind a number fold under "Research and sources", "How it's worked out" or "Where the numbers come from", one tap away.
@@ -39,7 +40,7 @@ A private, phone-first nutrition tracker in the style of the RENPHO Health app, 
   - Day scores in Information: Adherence, Fatigue, Bloat
   - Training: Growth, Recovery, Adherence
   - Groceries: List, Add, Running low, each with its count
-  - Medal case: All, or one rarity
+  - Medal case: All, or one rarity (each marked with its metal)
 - Other folds and squares: Progress's weekly review is a grid of squares, Calorie Goal folds the BMR math, and the custom food form folds price, store and the grocery switch (they open when a food has them set).
 - Pages: each main page is a stack of labelled sections; Profile's and Progress's can be reordered.
   - Profile: Your plan (the goal), About you, Apple Health, Habits and Tools (Groceries, Medals, Work schedule), with Settings at the bottom.
