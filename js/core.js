@@ -244,7 +244,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.03-d";
+const APP_VERSION = "2026.12.04-a";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a

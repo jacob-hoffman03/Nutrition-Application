@@ -25,7 +25,7 @@
 <link rel="preload" href="fonts/poppins-latin-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=2026.12.03-d">
+<link rel="stylesheet" href="styles.css?v=2026.12.04-a">
 </head>
 <body>
 <div id="app">
@@ -451,13 +451,14 @@
             <span class="xrow-val"><b id="bmiVal" style="font-size:17px">—</b><span class="pill" id="bmiPill" style="display:none"></span></span>
             <span class="chev2">›</span>
           </button>
-          <button class="xrow" data-x="calcheck" aria-label="Calorie target check details">
-            <span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg></span>
-            <span class="xrow-main"><b>Target check</b></span>
-            <span class="xrow-val"><b id="calCheckVerdict" style="font-size:14px">—</b></span>
+          </div><!-- /pg-duo -->
+          <button class="xrow" data-x="muscle" aria-label="Muscle estimate details">
+            <span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 8v8M17 8v8M4 10v4M20 10v4M7 12h10"/></svg></span>
+            <span class="xrow-main"><b>Muscle</b><span class="rangenote" style="display:block; margin-top:1px" id="muscleRowGoal">Estimated gain</span></span>
+            <span class="xrow-val"><b id="muscleRowVal" style="font-size:17px">–</b></span>
             <span class="chev2">›</span>
           </button>
-          </div><!-- /pg-duo -->
+
           <div class="xdetail" id="xdetail-bmi"><div class="pad">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><button class="ginfo" id="bmiInfo" aria-label="About BMI">i</button><span class="rangenote">How BMI is calculated</span></div>
             <!-- BMI (2026.12.01-l): scale labels sit on their real boundaries; adults, lower NICE thresholds and CDC teen percentiles -->
@@ -470,19 +471,6 @@
             <div class="statgrid" id="wtStats" style="margin-top:10px"></div>
             <div class="rangenote" id="wtContext" style="margin-top:10px"></div>
           </div></div>
-
-          <div class="xdetail" id="xdetail-calcheck"><div class="pad">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><button class="ginfo" id="calCheckInfo" aria-label="How this checks your target">i</button><span class="rangenote">How the check works</span></div>
-            <div class="rangenote" id="calCheckOut" style="color:var(--ink)">Log weight for 2+ weeks to grade your target against your real rate of gain.</div>
-            <div id="calCheckApply" style="margin-top:10px; display:none"><button class="bigbtn" id="calApplyBtn"></button></div>
-          </div></div>
-
-          <button class="xrow" data-x="muscle" aria-label="Muscle estimate details">
-            <span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M7 8v8M17 8v8M4 10v4M20 10v4M7 12h10"/></svg></span>
-            <span class="xrow-main"><b>Muscle</b><span class="rangenote" style="display:block; margin-top:1px" id="muscleRowGoal">Estimated gain</span></span>
-            <span class="xrow-val"><b id="muscleRowVal" style="font-size:17px">–</b></span>
-            <span class="chev2">›</span>
-          </button>
           <div class="xdetail" id="xdetail-muscle"><div class="pad">
             <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><button class="ginfo" id="muscleInfo" aria-label="How this is estimated">i</button><span class="rangenote">How the estimate works</span></div>
             <div style="display:flex; gap:16px; align-items:center;">
@@ -499,84 +487,78 @@
         </div><!-- /card body details -->
       </div><!-- /punit data-pid="body" -->
 
+      <!-- PROGRESS LAYOUT (2026.12.04): labelled sections like Profile. This week is one card:
+           six squares (daily average, days on goal) pick the chart below, with one week navigator
+           for every metric. The weekly review has its own section, and Autopilot holds everything
+           about the calorie goal: maintenance, the goal, the target check and its history. -->
       <div class="punit" data-pid="week">
+        <div class="pgsec"><span>This week</span></div>
         <div class="card weekcard">
-          <div class="cardttl"><span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M8 3v4M16 3v4"/><path d="m10.5 14.5 2 2 3.5-4"/></svg></span><b>This week</b></div>
-          <div class="segctl" id="weekSeg" role="tablist" aria-label="Week views">
-            <button class="segbtn on" data-seg="cal" role="tab">Calories</button>
-            <button class="segbtn" data-seg="mac" role="tab">Macros</button>
-            <button class="segbtn" data-seg="sum" role="tab">Summary</button>
+          <div class="pg-wkhead">
+            <span class="pg-wkttl" id="anaRange">This week</span>
+            <span class="wk-nav"><button id="pgWkPrev" aria-label="Previous week">‹</button><button id="pgWkNext" aria-label="Next week">›</button></span>
           </div>
-          <div class="wseg" id="wseg-sum" hidden>
-            <div id="insCard">
-              <div id="insRows"></div>
-              <div class="rangenote" style="margin-top:8px">Estimates from your log — not medical advice.</div>
-            </div>
-            <div id="wkrevCard" style="display:none">
-              <div class="subhead">Weekly review</div>
-              <div class="rangenote" id="wkrevRange" style="margin:2px 0 6px"></div>
-              <div id="wkrevRows"></div>
-              <div id="wkrevTip" class="rangenote" style="margin-top:8px; color:var(--ink); font-weight:600"></div>
-            </div>
-            <div class="ministats" style="margin-top:14px">
-              <div class="ministat"><span class="ms-label">Day streak</span><b id="stStreak">0</b></div>
-              <div class="ministat"><span class="ms-label">Avg kcal / 7d</span><b id="stAvgCal">0</b></div>
-              <div class="ministat"><span class="ms-label">Avg protein / 7d</span><b id="stAvgP">0g</b></div>
-              <div class="ministat"><span class="ms-label">Water today</span><b id="stWater">0 <small>oz</small></b></div>
-            </div>
-          </div>
-          <div class="wseg" id="wseg-cal">
-            <div class="ana-top"><div><b id="anaTotal">0</b><span class="ana-unit">kcal</span><div class="ana-sub" id="anaAvg"></div></div><span class="wk-nav"><button id="pgWkPrev" aria-label="Previous week">‹</button><span class="ana-range" id="anaRange">Last 7 days</span><button id="pgWkNext" aria-label="Next week">›</button></span></div>
-            <div class="bars7" id="bars7"></div>
-            <div class="bkey" id="bars7Key"></div>
-            <div class="rangenote" id="trendChip" style="margin-top:8px"></div>
-            <div class="chal">
-              <div class="chal-head"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Goal days</div>
-              <div class="chal-row" id="goalDays"></div>
-            </div>
-          </div>
-          <div class="wseg" id="wseg-mac" hidden>
-            <div class="mc-head"><span class="mc-legend"><i style="background:var(--carb)"></i>Carbs<i style="background:var(--pro)"></i>Protein<i style="background:var(--fat)"></i>Fat</span><span class="mc-week" id="mcWeek">Weekly</span></div>
-            <div class="mstack" id="macroStack"></div>
-            <div class="mstack-lbls" id="macroStackLbls"></div>
-          </div>
-        </div><!-- /card weekcard -->
-        <div class="card dbcard">
-          <div class="cardttl"><span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20v-6M11 20V6M17 20v-9M3 20h18"/></svg></span><b>Day by day</b></div>
-          <div class="segctl" id="dbSeg" role="tablist" aria-label="Day by day metrics">
-            <button class="segbtn on" data-dseg="crb" role="tab">Carbs</button>
-            <button class="segbtn" data-dseg="wtr" role="tab">Water</button>
-            <button class="segbtn" data-dseg="sod" role="tab">Sodium</button>
-          </div>
-          <div class="ana-top"><div><b id="dbTotal">0</b><span class="ana-unit" id="dbUnit">g</span><div class="ana-sub" id="dbAvg"></div></div><span class="wk-nav"><button id="dbPrev" aria-label="Previous week">‹</button><span class="ana-range" id="dbRange">Last 7 days</span><button id="dbNext" aria-label="Next week">›</button></span></div>
-          <div class="bars7" id="dbBars"></div>
-          <div class="bkey" id="dbKey"></div>
+          <div class="wotiles pg-mtiles" id="weekTiles" role="group" aria-label="Pick a metric"></div>
+          <div class="ana-top"><div><b id="anaTotal">0</b><span class="ana-unit" id="anaUnit">kcal</span><div class="ana-sub" id="anaAvg"></div></div></div>
+          <div class="bars7" id="bars7"></div>
+          <div class="bkey" id="bars7Key"></div>
           <div class="rangenote" id="dbNote" style="margin-top:8px"></div>
-        </div><!-- /card dbcard -->
+        </div><!-- /card weekcard -->
       </div><!-- /punit data-pid="week" -->
-      <div class="punit" data-pid="heatmap">
+      <div class="punit" data-pid="review">
+        <div class="pgsec"><span>Weekly review</span><em id="wkrevRange"></em></div>
         <div class="card">
-          <div class="cardttl"><span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg></span><b>Consistency</b><span id="hmSum" class="hmstat"></span></div>
+          <div id="wkrevCard" style="display:none">
+            <div id="wkrevTip" class="pg-tip"></div>
+            <div id="wkrevRows"></div>
+          </div>
+          <div class="ministats" id="wkMini">
+            <div class="ministat"><span class="ms-label">Day streak</span><b id="stStreak">0</b></div>
+            <div class="ministat"><span class="ms-label">Avg kcal / 7d</span><b id="stAvgCal">0</b></div>
+            <div class="ministat"><span class="ms-label">Avg protein / 7d</span><b id="stAvgP">0g</b></div>
+            <div class="ministat"><span class="ms-label">Water today</span><b id="stWater">0 <small>oz</small></b></div>
+          </div>
+          <div class="rangenote" id="trendChip" hidden></div><!-- kept for paintTrendChip; the Trend weight square says it, and two weekly rates side by side read as a contradiction -->
+          <details class="wofold pg-insfold" id="insCard">
+            <summary><span>What your data shows</span><em id="insMeta"></em></summary>
+            <div class="wofold-b"><div id="insRows"></div>
+            <div class="rangenote" style="margin-top:8px">Estimates from your log, not medical advice.</div></div>
+          </details>
+        </div>
+      </div><!-- /punit data-pid="review" -->
+      <div class="punit" data-pid="auto">
+        <div class="pgsec"><span>Autopilot</span><em id="autoLastRun"></em></div>
+        <div class="card">
+          <div id="autoSqs"></div>
+          <div id="autoProps"></div>
+          <button class="xrow" data-x="calcheck" aria-label="Calorie target check details">
+            <span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="m8.5 12.2 2.4 2.4 4.6-5"/></svg></span>
+            <span class="xrow-main"><b>Target check</b></span>
+            <span class="xrow-val"><b id="calCheckVerdict" style="font-size:14px">—</b></span>
+            <span class="chev2">›</span>
+          </button>
+          <div class="xdetail" id="xdetail-calcheck"><div class="pad">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><button class="ginfo" id="calCheckInfo" aria-label="How this checks your target">i</button><span class="rangenote">How the check works</span></div>
+            <div class="rangenote" id="calCheckOut" style="color:var(--ink)">Log weight for 2+ weeks to grade your target against your real rate of gain.</div>
+            <div id="calCheckApply" style="margin-top:10px; display:none"><button class="bigbtn" id="calApplyBtn"></button></div>
+          </div></div>
+          <div id="autoZoneP" class="nosign"></div>
+        </div><!-- /card -->
+      </div><!-- /punit data-pid="auto" -->
+      <div class="punit" data-pid="heatmap">
+        <div class="pgsec"><span>Consistency</span><em id="hmSum"></em></div>
+        <div class="card">
           <div class="hmgrid" id="hmGrid"></div>
           <div class="hmlegend"><span>Less</span><i style="background:var(--card2)"></i><i style="background:var(--acc);opacity:.3"></i><i style="background:var(--acc);opacity:.55"></i><i style="background:var(--acc);opacity:.85"></i><i style="background:var(--acc)"></i><span>More</span><span style="margin-left:auto">tap a day to open it</span></div>
         </div>
       </div><!-- /punit data-pid="heatmap" -->
       <div class="punit" data-pid="photos">
+        <div class="pgsec"><span>Progress photos</span><em id="photoSum"></em></div>
         <div class="card">
-          <div class="cardttl"><span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.5h3l1.6-2.5h6.8L17 8.5h3v10H4z"/><circle cx="12" cy="13.2" r="3.3"/></svg></span><b>Progress photos</b><span id="photoSum" class="hmstat"></span></div>
-          <div class="photostrip" id="photoStrip" style="margin-top:8px"></div>
+          <div class="photostrip" id="photoStrip"></div>
           <div class="rangenote" style="margin-top:2px">Same light and pose every few weeks shows change the scale can't.</div>
         </div>
       </div><!-- /punit data-pid="photos" -->
-
-
-      
-      <div class="punit" data-pid="auto">
-        <div class="card">
-          <div class="cardttl"><span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 3v4h-4"/></svg></span><b>Autopilot</b><span id="autoLastRun" style="margin-left:auto;font-size:11px;color:var(--muted)"></span></div>
-                    <div id="autoZoneP" class="nosign"></div>
-        </div><!-- /card -->
-      </div><!-- /punit data-pid="auto" -->
     </div><!-- /progOverview -->
   </section>
 
@@ -1282,17 +1264,17 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.03-d"></script>
-<script src="js/app.js?v=2026.12.03-d"></script>
-<script src="js/gestures.js?v=2026.12.03-d"></script>
-<script src="js/autopilot.js?v=2026.12.03-d"></script>
-<script src="js/health.js?v=2026.12.03-d"></script>
-<script src="js/meals.js?v=2026.12.03-d"></script>
-<script src="js/combos.js?v=2026.12.03-d"></script>
-<script src="js/supps.js?v=2026.12.03-d"></script>
-<script src="js/workouts.js?v=2026.12.03-d"></script>
-<script src="js/assistant.js?v=2026.12.03-d"></script>
-<script src="js/talk.js?v=2026.12.03-d"></script>
-<script src="js/boot.js?v=2026.12.03-d"></script>
+<script src="js/core.js?v=2026.12.04-a"></script>
+<script src="js/app.js?v=2026.12.04-a"></script>
+<script src="js/gestures.js?v=2026.12.04-a"></script>
+<script src="js/autopilot.js?v=2026.12.04-a"></script>
+<script src="js/health.js?v=2026.12.04-a"></script>
+<script src="js/meals.js?v=2026.12.04-a"></script>
+<script src="js/combos.js?v=2026.12.04-a"></script>
+<script src="js/supps.js?v=2026.12.04-a"></script>
+<script src="js/workouts.js?v=2026.12.04-a"></script>
+<script src="js/assistant.js?v=2026.12.04-a"></script>
+<script src="js/talk.js?v=2026.12.04-a"></script>
+<script src="js/boot.js?v=2026.12.04-a"></script>
 </body>
 </html>

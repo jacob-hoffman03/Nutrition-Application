@@ -5,7 +5,7 @@
    2. Rolling averages (protein, sodium, "/ 7d") use the last finished days.
    3. The weekly review is the last 7 finished days (its label), judges each day against
       the goal it was logged under, and never names today as the worst day.
-   4. Day-by-day charts: the total includes today, the average uses finished days.
+   4. This week's chart: the total includes today, the average uses finished days.
    5. Closing the day makes it count straight away. */
 const { JSDOM } = require("jsdom");
 const html = require("./_harness").appHtml();
@@ -75,10 +75,13 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ok(/You hit your calorie goal exactly/.test(ai) && /of 2,500/.test(ai) && !/left/.test(ai), "the helper talks about a past day in the past tense, against its own 2,500 goal: " + ai.replace(/<[^>]+>/g, ""));
   ok(/\/ 160 g/.test(ev(`aiMacros(addDays(todayStr(), -2)).t`)), "and its macros against that day's 160 g protein");
 
-  console.log("4. day-by-day chart");
-  ev(`S.dbSeg = "sod"; dbOffset = 0; paintDayCharts();`);
-  ok($("dbTotal").textContent.replace(/,/g, "") === "12400", "total includes today so far (6 × 2,000 + 400): " + $("dbTotal").textContent);
-  ok(/^2,000\/day average · 6 full days \+ today so far/.test($("dbAvg").textContent), "average uses the 6 finished days: " + $("dbAvg").textContent);
+  console.log("4. this week's chart (2026.12.04: one calendar week, Mon–Sun, for every metric)");
+  ev(`S.weekMetric = "sod"; weekOffset = 0; paintWeek();`);
+  const nDone = (new Date().getDay() + 6) % 7; /* finished days this week: Monday … yesterday, all seeded at 2,000 mg */
+  ok($("anaTotal").textContent.replace(/,/g, "") === String(nDone * 2000 + 400), "total includes today so far (" + nDone + " × 2,000 + 400): " + $("anaTotal").textContent);
+  ok(nDone ? new RegExp("^2,000/day average · " + nDone + " full days? \\+ today so far").test($("anaAvg").textContent)
+           : /^today so far/.test($("anaAvg").textContent), "average uses the finished days only: " + $("anaAvg").textContent);
+  ok($("anaUnit").textContent === "mg" && $("weekTiles").querySelector('[data-wkm="sod"]').classList.contains("on"), "the Sodium square is picked and the chart reads mg");
 
   console.log("5. closing the day");
   ev(`S.days[todayStr()].closed = Date.now(); save();`);

@@ -30,33 +30,34 @@ const sleep = ms => new Promise(r=>setTimeout(r, ms));
   const ev = x => w.eval(x);
   const doc = w.document;
 
-  /* --- Day-by-day panel: default Carbs, current week --- */
-  ev("renderProgress()");
-  const bars = () => doc.getElementById("dbBars");
-  ok(bars().querySelectorAll(".bcol").length === 7, "panel renders 7 day columns, got " + bars().querySelectorAll(".bcol").length);
-  ok(doc.getElementById("dbUnit").textContent === "g", "default category is Carbs (unit g)");
-  ok(/of 7 days/.test(doc.getElementById("dbAvg").textContent), "avg line populated: '" + doc.getElementById("dbAvg").textContent + "'");
-  ok(doc.getElementById("dbRange").textContent === "Last 7 days", "range label is Last 7 days");
-  ok(doc.getElementById("dbNext").disabled === true && doc.getElementById("dbPrev").disabled === false, "nav state: next disabled at current week, prev enabled");
-  ok(doc.querySelector('#dbSeg .segbtn[data-dseg="crb"]').classList.contains("on"), "Carbs tab marked on");
+  /* --- This week (2026.12.04): six metric squares pick one chart; one calendar week for all --- */
+  ev('S.weekMetric = "c"; weekOffset = 0; renderProgress()');
+  const bars = () => doc.getElementById("bars7");
+  ok(doc.querySelectorAll("#weekTiles [data-wkm]").length === 6, "six metric squares: Calories, Protein, Carbs, Fat, Water, Sodium");
+  ok(bars().querySelectorAll(".bcol").length === 7, "chart renders 7 day columns, got " + bars().querySelectorAll(".bcol").length);
+  ok(doc.getElementById("anaUnit").textContent === "g", "Carbs picked: unit g");
+  ok(/average|today so far|no logged days/.test(doc.getElementById("anaAvg").textContent), "avg line populated: '" + doc.getElementById("anaAvg").textContent + "'");
+  ok(/\u2013/.test(doc.getElementById("anaRange").textContent), "the card names this week's dates: " + doc.getElementById("anaRange").textContent);
+  ok(doc.getElementById("pgWkNext").disabled === true && doc.getElementById("pgWkPrev").disabled === false, "nav state: next disabled at current week, prev enabled");
+  ok(doc.querySelector('#weekTiles [data-wkm="c"]').classList.contains("on"), "Carbs square marked on");
 
-  /* --- Sodium category --- */
-  ev('S.dbSeg = "sod"; paintDayCharts()');
+  /* --- Sodium --- */
+  doc.querySelector('#weekTiles [data-wkm="sod"]').click();
   ok(bars().innerHTML.includes("8.1k"), "sodium bars show Oct 15's 8,085 mg as 8.1k");
-  ok(doc.getElementById("dbUnit").textContent === "mg", "sodium unit is mg");
+  ok(doc.getElementById("anaUnit").textContent === "mg", "sodium unit is mg");
   ok(/Sodium averaged/.test(doc.getElementById("dbNote").textContent), "vs-last-week note renders for sodium: '" + doc.getElementById("dbNote").textContent + "'");
 
-  /* --- Water category --- */
-  ev('S.dbSeg = "wtr"; paintDayCharts()');
-  ok(bars().querySelectorAll(".bcol").length === 7 && doc.getElementById("dbUnit").textContent === "oz", "water category renders 7 columns, unit oz");
+  /* --- Water --- */
+  ev('S.weekMetric = "wtr"; paintWeek()');
+  ok(bars().querySelectorAll(".bcol").length === 7 && doc.getElementById("anaUnit").textContent === "oz", "water renders 7 columns, unit oz");
 
   /* --- Paging back one week: Oct 5 - Oct 11 --- */
-  ev('S.dbSeg = "crb"; dbOffset = 1; paintDayCharts()');
-  const lbl = doc.getElementById("dbRange").textContent;
-  ok(lbl.includes("Oct 5") && lbl.includes("Oct 11"), "backtrack label is the date range, got '" + lbl + "'");
-  ok(bars().querySelector(".bdn").textContent === "5", "first column is Oct 5");
-  ok(doc.getElementById("dbNext").disabled === false, "next re-enables after paging back");
-  ev("dbOffset = 0; paintDayCharts()");
+  ev('S.weekMetric = "c"; weekOffset = 1; paintWeek()');
+  const lbl = doc.getElementById("anaRange").textContent;
+  ok(lbl.includes("Oct 5") && lbl.includes("Oct 11"), "backtrack label names the week, got '" + lbl + "'");
+  ok(bars().querySelector(".bdn").textContent === "5", "first column is Monday Oct 5");
+  ok(doc.getElementById("pgWkNext").disabled === false, "next re-enables after paging back");
+  ev("weekOffset = 0; paintWeek()");
 
   /* --- Weight chart dots (All range so Sep light days are in view) --- */
   ev("wRange = 0");

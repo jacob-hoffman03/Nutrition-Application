@@ -102,64 +102,48 @@ function paintHeatmap(){
   }; });
 }
 
+/* Autopilot card (2026.12.04): everything about the calorie goal in one section, laid out like
+   the app's sheets. Squares lead with the two numbers that matter (the maintenance the goal
+   uses now, and the daily goal on top of it), a suggestion that needs your OK sits under them,
+   then Target check (in index.html), the maintenance trend line, and the change history folded
+   under "Changes". The squares always show the live number, so a feed entry written earlier
+   in the day is never presented as current (2026.12.03). */
 function paintAutoZone(){
   var z = document.getElementById("autoZoneP");
   if(!z) return;
-  var a = autoState(), html = "";
+  var a = autoState(), g = S.goals || {};
+  var fmtD = function(ds){ var p = String(ds || "").split("-"); if(p.length !== 3) return ds || ""; var mo = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]; return (mo[parseInt(p[1], 10) - 1] || "") + " " + parseInt(p[2], 10); };
+  var maintVal = function(t){ var m = /→\s*([\d,]+)\s*kcal/.exec(t); return m ? parseInt(m[1].replace(/,/g, ""), 10) : null; };
+  /* 1. squares */
+  var sq = document.getElementById("autoSqs");
+  if(sq){
+    var liveM = g.maintenance > 0 ? Math.round(g.maintenance) : 0;
+    var goal = typeof goalTotal === "function" ? Math.round(goalTotal()) : 0, sur = Math.round(+g.surplus || 0);
+    var src = g.derived && g.derived.src === "formula+data" ? "your stats + your last 3 weeks" : "from your stats";
+    sq.className = "wosqs nosign";
+    sq.innerHTML = [
+      uiSq("Maintenance", liveM ? liveM.toLocaleString() + "<small> kcal</small>" : "—", null, liveM ? src : "add your stats in About you", {none: !liveM}),
+      uiSq("Daily goal", goal > 0 ? goal.toLocaleString() + "<small> kcal</small>" : "—", null,
+        !(goal > 0) ? "set once maintenance is known" : sur > 0 ? sur.toLocaleString() + " kcal surplus" : sur < 0 ? Math.abs(sur).toLocaleString() + " kcal deficit" : "eat at maintenance", {none: !(goal > 0)})
+    ].join("");
+  }
+  /* 2. a suggestion that needs your OK */
+  var pz = document.getElementById("autoProps"), ph = "";
   a.props.forEach(function(p){
     if(p.done) return;
-    html += '<div style="border:1.5px solid var(--acc);border-radius:4px;padding:10px;margin:8px 0">' +
-      '<div style="font-size:12px;font-weight:800;letter-spacing:.4px;color:var(--acc);margin-bottom:4px">AUTOPILOT SUGGESTION</div>' +
-      '<div style="font-size:14px;line-height:1.5">' + esc(p.text) + '</div>' +
-      '<div style="display:flex;gap:8px;margin-top:10px">' +
-      '<button class="bigbtn" style="flex:1;margin:0" data-ap-apply="' + p.id + '">Apply</button>' +
-      '<button class="bigbtn" style="flex:1;margin:0;background:none;border:1.5px solid var(--line);color:var(--ink)" data-ap-dismiss="' + p.id + '">Not now</button>' +
-      '</div></div>';
+    ph += '<div class="ap-prop"><div class="ap-prop-h">Suggestion</div>' +
+      '<div class="ap-prop-t">' + esc(p.text) + '</div>' +
+      '<div class="ap-prop-b"><button class="bigbtn" data-ap-apply="' + p.id + '">Apply</button>' +
+      '<button class="bigbtn ap-ghost" data-ap-dismiss="' + p.id + '">Not now</button></div></div>';
   });
-  /* Compact feed (2026.10.14-i): the current maintenance is a hero number;
-     history is one slim row per entry (value + delta + date) instead of the
-     same long sentence repeated. Nothing is hidden — just said once. */
-  var feed = a.feed.slice(0, 4);
-  var curIx = -1;
-  for(var cix = 0; cix < feed.length; cix++){ if(feed[cix].t.indexOf("Maintenance ") === 0){ curIx = cix; break; } }
-  var maintVal = function(t){ var m = /→\s*([\d,]+)\s*kcal/.exec(t); return m ? parseInt(m[1].replace(/,/g, ""), 10) : null; };
-  var fmtD = function(ds){ var p = String(ds || "").split("-"); if(p.length !== 3) return ds || ""; var mo = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]; return (mo[parseInt(p[1], 10) - 1] || "") + " " + parseInt(p[2], 10); };
-  var pill = ' <span style="display:inline-block;font-size:10px;font-weight:800;letter-spacing:.6px;color:var(--acc);background:var(--acc-soft);border-radius:3px;padding:2px 8px;margin-left:2px;vertical-align:3px">CURRENT</span>';
-  /* 2026.12.03: the feed is written once a day, but your goal also moves when you weigh in or edit
-     your stats. When the newest entry isn't the maintenance your goal uses now, the hero is the live
-     number and every feed entry is history (it used to call a stale number CURRENT all day). */
-  var liveM = S.goals && S.goals.maintenance > 0 ? Math.round(S.goals.maintenance) : 0;
-  if(liveM > 0 && (curIx < 0 || maintVal(feed[curIx].t) !== liveM)){
-    html += '<div style="display:flex;align-items:baseline;gap:7px;padding:8px 0 10px;border-top:1px solid var(--line)"><b style="font-size:23px;letter-spacing:-.02em;color:var(--acc)">' + liveM.toLocaleString() + '</b>' +
-      '<span style="font-size:12px;color:var(--muted)">kcal maintenance</span>' + pill +
-      '<span style="margin-left:auto;color:var(--muted);font-size:12px">now</span></div>';
-    curIx = -1;
+  if(pz){
+    pz.innerHTML = ph;
+    pz.querySelectorAll("[data-ap-apply]").forEach(function(b){ b.onclick = function(){ autoApplyProp(b.getAttribute("data-ap-apply")); }; });
+    pz.querySelectorAll("[data-ap-dismiss]").forEach(function(b){ b.onclick = function(){ autoDismissProp(b.getAttribute("data-ap-dismiss")); }; });
   }
-  if(feed.length){
-    html += feed.map(function(f, ix){
-      var v = maintVal(f.t);
-      if(ix === curIx && v != null){
-        var dm = /last (\d+) days/.exec(f.t);
-        return '<div style="display:flex;align-items:baseline;gap:7px;padding:8px 0 10px;border-top:1px solid var(--line)"><b style="font-size:23px;letter-spacing:-.02em;color:var(--acc)">' + v.toLocaleString() + '</b>' +
-          '<span style="font-size:12px;color:var(--muted)">kcal maintenance</span>' + pill +
-          '<span style="margin-left:auto;color:var(--muted);font-size:12px">' + (dm ? dm[1] + 'd \u00b7 ' : '') + fmtD(f.d) + '</span></div>';
-      }
-      if(v != null){
-        var older = null;
-        for(var k = ix + 1; k < feed.length; k++){ var ov = maintVal(feed[k].t); if(ov != null){ older = ov; break; } }
-        var dHtml = "";
-        if(older != null && v !== older){ var dv = v - older; dHtml = ' <span style="font-size:11.5px;font-weight:700;color:' + "var(--muted)" /* 2026.12.02-s: a new maintenance estimate is neither good nor bad */ + '">' + (dv > 0 ? "+" : "\u2212") + Math.abs(dv).toLocaleString() + '</span>'; }
-        return '<div style="display:flex;align-items:baseline;gap:6px;font-size:13px;padding:6px 0;border-top:1px solid var(--line)"><b>' + v.toLocaleString() + '</b><span style="color:var(--muted)">kcal</span>' + dHtml + '<span style="margin-left:auto;color:var(--muted);font-size:12px">' + fmtD(f.d) + '</span></div>';
-      }
-      return '<div style="font-size:12.5px;color:var(--muted);padding:6px 0;border-top:1px solid var(--line);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(f.t) + ' <span style="font-size:11.5px">\u00b7 ' + fmtD(f.d) + '</span></div>';
-    }).join("");
-  }
-  var lr = document.getElementById("autoLastRun");
-  if(lr) lr.textContent = a.lastRun ? "Updated " + fmtD(a.lastRun) : ""; /* 2026.12.02-l: "Dec 2", not 2026-12-02 */
-  /* Maintenance sparkline (2026.10.18-c, Jay's ask): the learned number as a
-     line over its stored history (adaptiveHist, capped at 26 entries) —
-     appended after the feed, same card, no new chrome. */
-  var hist = (S.goals && S.goals.adaptiveHist) || [];
+  var html = "";
+  /* 3. Maintenance sparkline (2026.10.18-c): the learned number over its stored history */
+  var hist = g.adaptiveHist || [];
   if(hist.length >= 2){
     var hw = 320, hh = 56, hp = 6;
     var vs = hist.map(function(h){ return h.v; });
@@ -169,20 +153,32 @@ function paintAutoZone(){
     var py = function(v){ return (hh - 15 - (v - mn2) / (mx2 - mn2) * (hh - 25)).toFixed(1); };
     var line = hist.map(function(h, i){ return (i ? "L" : "M") + px(i) + "," + py(h.v); }).join("");
     var lastH = hist[hist.length - 1];
-    html += '<div style="border-top:1px solid var(--line);padding-top:8px;margin-top:2px">' +
-      '<div style="display:flex;align-items:baseline;gap:6px"><span style="font-size:12px;font-weight:700">Maintenance trend</span>' +
-      '<span style="margin-left:auto;font-size:11px;color:var(--muted)">' + fmtD(hist[0].d) + ' \u2192 ' + fmtD(lastH.d) + '</span></div>' +
+    html += '<div class="ap-trend">' +
+      '<div class="ap-trend-h"><span>Maintenance trend</span><em>' + fmtD(hist[0].d) + ' → ' + fmtD(lastH.d) + '</em></div>' +
       '<svg width="100%" height="' + hh + '" viewBox="0 0 ' + hw + ' ' + hh + '" preserveAspectRatio="none" style="display:block;margin-top:2px" aria-label="Learned maintenance history">' +
       '<path d="' + line + '" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
       '<circle cx="' + px(hist.length - 1) + '" cy="' + py(lastH.v) + '" r="3" fill="var(--acc)"/>' +
       '<text x="' + hp + '" y="' + (hh - 3) + '" font-size="9" fill="#9a9aa5">' + Math.round(hist[0].v).toLocaleString() + '</text>' +
       '<text x="' + (hw - hp) + '" y="' + (hh - 3) + '" font-size="9" fill="#9a9aa5" text-anchor="end">' + Math.round(lastH.v).toLocaleString() + '</text></svg></div>';
   }
+  /* 4. what changed, newest first: one slim row per entry (value, change, date), folded */
+  var feed = a.feed.slice(0, 8);
+  if(feed.length){
+    var rows = feed.map(function(f, ix){
+      var v = maintVal(f.t);
+      if(v != null){
+        var older = null;
+        for(var k = ix + 1; k < a.feed.length; k++){ var ov = maintVal(a.feed[k].t); if(ov != null){ older = ov; break; } }
+        var dHtml = older != null && v !== older ? '<span class="ap-d">' + (v > older ? "+" : "−") + Math.abs(v - older).toLocaleString() + '</span>' : ""; /* a new estimate is neither good nor bad: grey */
+        return '<div class="ap-row"><b>' + v.toLocaleString() + '</b><span class="ap-u">kcal maintenance</span>' + dHtml + '<span class="ap-date">' + fmtD(f.d) + '</span></div>';
+      }
+      return '<div class="ap-row ap-txt"><span>' + esc(f.t) + '</span><span class="ap-date">' + fmtD(f.d) + '</span></div>';
+    }).join("");
+    html += uiFold("Changes", feed.length + (feed.length === 1 ? " entry" : " entries"), rows, false);
+  }
   z.innerHTML = html;
-  var unit = document.querySelector('#progOverview [data-pid="auto"]');
-  if(unit) unit.style.display = html ? "" : "none";
-  z.querySelectorAll("[data-ap-apply]").forEach(function(b){ b.onclick = function(){ autoApplyProp(b.getAttribute("data-ap-apply")); }; });
-  z.querySelectorAll("[data-ap-dismiss]").forEach(function(b){ b.onclick = function(){ autoDismissProp(b.getAttribute("data-ap-dismiss")); }; });
+  var lr = document.getElementById("autoLastRun");
+  if(lr) lr.textContent = a.lastRun ? "Updated " + fmtD(a.lastRun) : ""; /* 2026.12.02-l: "Dec 2", not 2026-12-02 */
 }
 
 function autoPilot(){

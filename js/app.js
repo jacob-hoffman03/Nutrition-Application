@@ -2395,19 +2395,7 @@ function wtStatusText(){
   if(flat) return "Holding steady.";
   return "Trending "+sgn(rate)+" "+wu+"/wk.";
 }
-/* Day-by-day panel (2026.10.18-d, Jay's ask): works like This week — metric
-   categories (Carbs / Water / Sodium) in a segctl, a 7-day window with the
-   same < > paging and backtrack labels, the total + per-day-average header,
-   and bars7 bars with per-metric gradients. Averages count only days with
-   data (food logged for carbs/sodium, water logged for water), locked days
-   excluded — the same rules as the week panel above it. */
-let dbOffset = 0;
-const DB_METRICS = {
-  crb: { unit:"g", get:t=>t.c, has:t=>t.foodLogged, fmt:v=>String(Math.round(v)), tot:v=>Math.round(v).toLocaleString(), grad:"", gradT:"background:linear-gradient(var(--acc),var(--acc-deep));" },
-  wtr: { get unit(){ return waterUnit(); }, get:t=>waterMet() ? t.fluidOz*ML_PER_FLOZ : t.fluidOz, has:t=>t.fluidOz>0, fmt:v=>String(waterMet() ? Math.round(v/10)*10 : Math.round(v)), tot:v=>Math.round(v).toLocaleString(), grad:"", gradT:"background:linear-gradient(var(--acc),var(--acc-deep));" },
-  sod: { unit:"mg", get:t=>t.sodium, has:t=>t.foodLogged, fmt:v=>v>=1000?((v/1000).toFixed(1).replace(/\.0$/,"")+"k"):String(Math.round(v)), tot:v=>Math.round(v).toLocaleString(), grad:"", gradT:"background:linear-gradient(var(--acc),var(--acc-deep));" }
-};
-/* Bar columns for This week + Day by day (2026.11.25-e). The bar lives in its
+/* Bar columns for the This week chart (2026.11.25-e). The bar lives in its
    own area so a dashed goal line can sit at the true goal height across all
    seven columns. Grey = not there, tinted = reached the target (90%+), red =
    over a limit (sodium), solid = today. */
@@ -2420,136 +2408,118 @@ function barKeyHTML(goalTxt, hitTxt, isLimit){
   if(!goalTxt) return "";
   return `<span><i class="bkey-line"></i>${goalTxt}</span><span><i class="bkey-sw ${isLimit?"over":"hit"}"></i>${hitTxt}</span>`;
 }
-function paintDayCharts(){
-  const seg = S.dbSeg || "crb", m = DB_METRICS[seg] || DB_METRICS.crb;
-  document.querySelectorAll("#dbSeg .segbtn").forEach(b=>b.classList.toggle("on", b.dataset.dseg===seg));
-  const box = document.getElementById("dbBars"); if(!box) return;
-  const end = addDays(todayStr(), -dbOffset*7);
-  const rows = [];
-  for(let i=6;i>=0;i--){ const ds = addDays(end, -i), t = dayTotals(ds); rows.push({k:ds, v:m.get(t), has:m.has(t), locked:isLocked(ds), future: ds>todayStr()}); }
-  const lgAll = rows.filter(r=>r.has && !r.locked);
-  /* 2026.12.01-g: the headline total includes today so far; the average uses finished days only */
-  const lg = lgAll.filter(r=>dayDone(r.k));
-  const total = lg.reduce((a,r)=>a+r.v, 0), totalAll = lgAll.reduce((a,r)=>a+r.v, 0);
-  const todayOpen = lgAll.some(r=>!dayDone(r.k));
-  $("dbTotal").textContent = m.tot(totalAll);
-  $("dbUnit").textContent = m.unit;
-  const rnd = v => seg==="wtr" && waterMet() ? Math.round(v/10)*10 : Math.round(v); /* mL to the nearest 10, like the diary */
-  $("dbAvg").textContent = lg.length ? rnd(total/lg.length).toLocaleString()+"/day average · "+lg.length+" full day"+(lg.length===1?"":"s")+(todayOpen ? " + today so far" : "")
-    : lgAll.length ? "today so far · the average starts once a day is over" : "no logged days yet";
-  $("dbRange").textContent = dbOffset===0 ? "Last 7 days" : weekLabel(rows);
-  $("dbPrev").disabled = dbOffset>=MAX_WEEKS_BACK;
-  $("dbNext").disabled = dbOffset===0;
-  /* goal line: your carb target, water target, or the 2,300 mg sodium limit */
-  const goal = seg==="crb" ? (S.goals.carbs||0) : seg==="wtr" ? ((waterTarget(todayStr())*8||0)*(waterMet() ? ML_PER_FLOZ : 1)) : 2300;
-  const isLimit = seg==="sod";
-  const max = Math.max(...rows.map(r=>r.v), goal, 1);
-  box.className = "bars7 m-"+seg;
+/* ============ THIS WEEK (2026.12.04) ============
+   One card for the week, in place of "This week" (Calories / Macros / Summary tabs) and
+   "Day by day" (Carbs / Water / Sodium tabs), which had two week navigators on two different
+   windows (the calendar week and the last 7 days). Six squares show each metric's daily
+   average and how many finished days reached the goal; tapping one picks the chart under
+   them. Every metric uses the same calendar week (Mon–Sun, like the diary, the heatmap and
+   Analysis) and the same ‹ › navigator, so the numbers can't disagree.
+   Rules, unchanged from the two old panels: averages count finished days with data (food
+   logged; water logged for water), locked days stay out, and the headline total includes
+   today so far. Each day is judged against the goal it was logged under (dayGoal,
+   dayMacGoals). A day is on goal at 90%+ of its target; sodium is a limit, so a day is on
+   goal at or under 2,300 mg. */
+const WK_LIMIT_SOD = 2300;
+const wkWaterK = () => waterMet() ? ML_PER_FLOZ : 1;
+const WK_METRICS = {
+  cal: {lbl:"Calories", unit:()=>"kcal", get:t=>t.cal, has:t=>t.foodLogged, goal:ds=>dayGoal(ds), line:()=>goalTotal(), fmt:v=>Math.round(v).toLocaleString()},
+  p:   {lbl:"Protein", unit:()=>"g", get:t=>t.p, has:t=>t.foodLogged, goal:ds=>+dayMacGoals(ds).p||0, line:()=>+S.goals.protein||0, fmt:v=>String(Math.round(v))},
+  c:   {lbl:"Carbs", unit:()=>"g", get:t=>t.c, has:t=>t.foodLogged, goal:ds=>+dayMacGoals(ds).c||0, line:()=>+S.goals.carbs||0, fmt:v=>String(Math.round(v))},
+  f:   {lbl:"Fat", unit:()=>"g", get:t=>t.f, has:t=>t.foodLogged, goal:ds=>+dayMacGoals(ds).f||0, line:()=>+S.goals.fat||0, fmt:v=>String(Math.round(v))},
+  wtr: {lbl:"Water", unit:()=>waterUnit(), get:t=>t.fluidOz*wkWaterK(), has:t=>t.fluidOz>0, goal:ds=>(waterTarget(ds)*8||0)*wkWaterK(), line:()=>(waterTarget(todayStr())*8||0)*wkWaterK(),
+        fmt:v=>(waterMet() ? Math.round(v/10)*10 : Math.round(v)).toLocaleString()}, /* mL to the nearest 10, like the diary */
+  sod: {lbl:"Sodium", unit:()=>"mg", get:t=>t.sodium, has:t=>t.foodLogged, goal:()=>WK_LIMIT_SOD, line:()=>WK_LIMIT_SOD, limit:true,
+        fmt:v=>v>=1000 ? (v/1000).toFixed(1).replace(/\.0$/,"")+"k" : String(Math.round(v))}
+};
+const WK_ORDER = ["cal","p","c","f","wtr","sod"];
+function weekMetricKey(){ return WK_METRICS[S.weekMetric] ? S.weekMetric : "cal"; }
+/* days: weekDays(); tots: dayTotals for each of those days (read once per draw) */
+function weekMetricStats(days, tots, key){
+  const m = WK_METRICS[key];
+  const rows = days.map((x, i)=>{
+    const t = tots[i], v = m.get(t)||0, has = m.has(t) && !x.locked, g = has ? m.goal(x.k) : 0;
+    return {k:x.k, v, has, g, done:dayDone(x.k), locked:x.locked, future:x.future,
+      hit: has && g>0 && (m.limit ? v<=g : v>=g*0.9), over: has && !!m.limit && v>g};
+  });
+  const all = rows.filter(r=>r.has), fin = all.filter(r=>r.done);
+  return {rows, all, fin,
+    total: all.reduce((a,r)=>a+r.v, 0),
+    avg: fin.length ? fin.reduce((a,r)=>a+r.v, 0)/fin.length : null,
+    hits: fin.filter(r=>r.hit).length,
+    goalSet: m.limit || m.line()>0 || fin.some(r=>r.g>0),
+    todayOpen: all.some(r=>!r.done)};
+}
+function paintWeekTiles(days, tots, cur){
+  const box = $("weekTiles"); if(!box) return;
+  box.innerHTML = WK_ORDER.map(k=>{
+    const m = WK_METRICS[k], s = weekMetricStats(days, tots, k), u = m.unit();
+    let val = "–", sub = "no data", tone = "", aria = m.lbl+", no data";
+    if(s.fin.length){
+      val = m.fmt(s.avg);
+      sub = s.goalSet ? s.hits+"/"+s.fin.length+(m.limit ? " under" : " on goal") : "avg a day";
+      tone = s.goalSet ? uiTone(s.hits/s.fin.length*100) : "";
+      aria = m.lbl+", "+val+" "+u+" a day"+(s.goalSet ? ", "+s.hits+" of "+s.fin.length+" days "+(m.limit ? "under the limit" : "on goal") : "");
+    } else if(s.all.length){
+      val = m.fmt(s.total); sub = "today so far"; aria = m.lbl+", "+val+" "+u+" today so far";
+    }
+    return `<button type="button" class="wotile${k===cur ? " on" : ""}" data-wkm="${k}" aria-pressed="${k===cur}" aria-label="${esc(aria)}"><span>${m.lbl}</span><b class="${tone}">${val}</b><small>${sub}</small></button>`;
+  }).join("");
+  box.querySelectorAll("[data-wkm]").forEach(b=>{ b.onclick = ()=>{ S.weekMetric = b.dataset.wkm; save(); paintWeek(); }; });
+}
+function paintWeekChart(days, tots, key){
+  const m = WK_METRICS[key], s = weekMetricStats(days, tots, key), u = m.unit();
+  const rnd = v => key==="wtr" && waterMet() ? Math.round(v/10)*10 : Math.round(v);
+  $("anaTotal").textContent = rnd(s.total).toLocaleString();
+  $("anaUnit").textContent = u;
+  $("anaAvg").textContent = s.fin.length
+    ? rnd(s.avg).toLocaleString()+"/day average · "+s.fin.length+" full day"+(s.fin.length===1 ? "" : "s")+(s.todayOpen ? " + today so far" : "")
+    : s.all.length ? "today so far · the average starts once a day is over" : "no logged days yet";
+  /* the dashed line is today's goal; each bar's tint uses its own day's goal */
+  const line = m.line(), max = Math.max(...s.rows.map(r=>r.v), line, 1);
+  const box = $("bars7");
+  box.className = "bars7 m-"+key;
   box.innerHTML = "";
-  rows.forEach(r=>{
-    const c = document.createElement("div");
-    const dt = new Date(r.k+"T12:00:00"), isT = r.k===todayStr();
-    const hit = !isLimit && goal>0 && r.has && r.v>=goal*0.9, over = isLimit && r.has && r.v>goal;
-    c.className = "bcol"+(isWorkDayAuto(r.k)?" work":"")+(isT?" today":"")+(r.future?" future":"")+(hit?" hit":"")+(over?" over":"")+(r.locked?" locked":"");
-    c.innerHTML = barColHTML({val: r.has?m.fmt(r.v):"–", pct: r.v/max*100, goalPct: goal>0 ? goal/max*100 : 0,
-      style: isT && !hit && !over ? m.gradT : "", wd: dt.toLocaleDateString(undefined,{weekday:"short"}), dn: dt.getDate()});
+  s.rows.forEach(r=>{
+    const c = document.createElement("div"), dt = new Date(r.k+"T12:00:00"), isT = r.k===todayStr();
+    c.className = "bcol"+(isWorkDayAuto(r.k) ? " work" : "")+(isT ? " today" : "")+(r.future ? " future" : "")+
+      (r.hit && !m.limit ? " hit" : "")+(r.over ? " over" : "")+(r.locked ? " locked" : "");
+    c.innerHTML = barColHTML({val: r.has ? m.fmt(r.v) : "–", pct: r.v/max*100, goalPct: line>0 ? line/max*100 : 0,
+      style: isT && !(r.hit && !m.limit) && !r.over ? "background:linear-gradient(var(--acc),var(--acc-deep));" : "",
+      wd: dt.toLocaleDateString(undefined,{weekday:"short"}), dn: dt.getDate()});
     box.appendChild(c);
   });
-  const dk = $("dbKey");
-  if(dk) dk.innerHTML = goal>0 ? barKeyHTML((isLimit?"Limit ":"Goal ")+rnd(goal).toLocaleString()+" "+m.unit, isLimit?"over the limit":"reached the goal", isLimit) : "";
-  /* vs the week before: one quiet line in the rangenote style */
+  const kEl = $("bars7Key");
+  if(kEl) kEl.innerHTML = line>0 ? barKeyHTML((m.limit ? "Limit " : "Goal ")+rnd(line).toLocaleString()+" "+u, m.limit ? "over the limit" : "reached the goal", !!m.limit) : "";
+  /* vs the week before: one quiet line */
   const note = $("dbNote");
   if(note){
-    const prows = [];
-    for(let i=6;i>=0;i--){ const ds = addDays(end, -7-i), t = dayTotals(ds); prows.push({v:m.get(t), has:m.has(t), locked:isLocked(ds)}); }
-    const plg = prows.filter(r=>r.has && !r.locked);
-    if(lg.length && plg.length){
-      const cur = total/lg.length, prev = plg.reduce((a,r)=>a+r.v,0)/plg.length;
-      const nm = seg==="crb" ? "Carbs" : seg==="wtr" ? "Water" : "Sodium";
-      note.textContent = nm+" averaged "+rnd(cur).toLocaleString()+" "+m.unit+"/day — "+(Math.abs(cur-prev)<0.5 ? "same as " : (cur>prev ? "up from " : "down from "))+rnd(prev).toLocaleString()+" "+m.unit+" the week before.";
-    } else note.textContent = "";
+    const pdays = weekDays(weekOffset+1), ps = weekMetricStats(pdays, pdays.map(x=>dayTotals(x.k)), key);
+    note.textContent = s.fin.length && ps.fin.length
+      ? m.lbl+" averaged "+rnd(s.avg).toLocaleString()+" "+u+"/day, "+(Math.abs(s.avg-ps.avg)<0.5 ? "same as " : (s.avg>ps.avg ? "up from " : "down from "))+rnd(ps.avg).toLocaleString()+" "+u+" the week before."
+      : "";
   }
+}
+function paintWeek(){
+  if(!$("weekTiles")) return;
+  const days = weekDays(weekOffset), tots = days.map(x=>dayTotals(x.k)), key = weekMetricKey();
+  /* the section label says "This week"; the card names the dates, and "Last week" one step back */
+  $("anaRange").textContent = weekOffset===1 ? "Last week · "+weekLabel(days) : weekLabel(days);
+  $("pgWkPrev").disabled = weekOffset>=MAX_WEEKS_BACK;
+  $("pgWkNext").disabled = weekOffset===0;
+  paintWeekTiles(days, tots, key);
+  paintWeekChart(days, tots, key);
 }
 function renderProgress(){
   renderPhotoStrip(); /* 2026.12.03: progress photos are a Progress panel now */
   if(typeof paintHeatmap==="function") paintHeatmap(); /* defined in a later script block — same guard as paintAutoZone in renderDiary */
-  (function(){ var s=S.weekSeg||"cal";
-    document.querySelectorAll("#weekSeg .segbtn").forEach(function(x){x.classList.toggle("on",x.dataset.seg===s);});
-    ["sum","cal","mac"].forEach(function(k){ var el=document.getElementById("wseg-"+k); if(el) el.hidden = k!==s; });
-  })();
-  const days = weekDays(weekOffset);
-  const logged = days.filter(x=>x.logged && !x.locked);
-  /* 2026.09.27-a: one window (last 7 days incl. today) and one rule (days with
-     food logged) for every average on this page, so they can never disagree.
-     2026.10.08-f: locked days are excluded from every average. */
-  const lgAll = days.filter(x=>x.cal>0 && !x.locked);
-  /* 2026.12.01-g: averages use finished days; on a Monday with only today logged it shows today so far */
-  const lgDone = lgAll.filter(x=>dayDone(x.k)), lg = lgDone.length ? lgDone : lgAll;
-  const todayOpen = lgAll.some(x=>!dayDone(x.k));
   document.getElementById("stStreak").textContent = streak();
-  /* the "/ 7d" ministats are the last 7 finished days, the same window the insight cards use */
+  /* the "/ 7d" ministats are the last 7 finished days, the same window the weekly review uses */
   const r7c = rollingAvg("cal", 7), r7p = rollingAvg("p", 7);
   document.getElementById("stAvgCal").textContent = r7c ? Math.round(r7c.avg).toLocaleString() : "–";
   document.getElementById("stAvgP").textContent = r7p ? Math.round(r7p.avg)+"g" : "–";
-  const bb = document.getElementById("bars7"); bb.innerHTML = "";
-  const wkGoal = goalTotal(); /* the bar's goal line is today's goal; each day's "hit" uses its own goal */
-  const max = Math.max(...days.map(x=>x.cal), wkGoal, 1);
-  days.forEach(x=>{
-    const c = document.createElement("div");
-    const dt = new Date(x.k+"T12:00:00"), isT = x.k===todayStr();
-    /* 2026.09.27-e: schedule-strip style labels — kcal, name, day number,
-       work/off dot. 2026.11.25-e: dashed goal line; days at 90%+ of goal are
-       tinted (same rule as the Goal days row below). */
-    const hit = dayGoal(x.k)>0 && x.logged && !x.locked && x.cal>=dayGoal(x.k)*0.9;
-    c.className = "bcol"+(isWorkDayAuto(x.k)?" work":"")+(isT?" today":"")+(x.future?" future":"")+(hit?" hit":"")+(x.locked?" locked":"");
-    c.innerHTML = barColHTML({val: x.logged?Math.round(x.cal).toLocaleString():"–", pct: x.cal/max*100, goalPct: wkGoal>0 ? wkGoal/max*100 : 0,
-      style: isT && !hit ? "background:linear-gradient(var(--acc),var(--acc-deep));" : "", wd: dt.toLocaleDateString(undefined,{weekday:"short"}), dn: dt.getDate()});
-    bb.appendChild(c);
-  });
-  const wk = $("bars7Key");
-  if(wk) wk.innerHTML = wkGoal>0 ? barKeyHTML("Goal "+Math.round(wkGoal).toLocaleString()+" kcal", "reached the goal", false) : "";
-  paintDayCharts();
+  paintWeek();
   const w = S.weights.slice().sort((a,b)=>a.d<b.d?-1:1);
-  /* analytics header: 7-day total */
-  const wkTotal = days.filter(x=>!x.locked).reduce((a,x)=>a+x.cal,0);
-  $("anaTotal").textContent = Math.round(wkTotal).toLocaleString();
-  /* 2026.09.27-a: average over logged days (not ÷7), with the count shown —
-     matches the weekly review and the ministat below */
-  /* 2026.11.30-g: this panel is the calendar week (Mon–Sun), so it says "This week", and the
-     day count leaves out days that haven't happened yet (a Monday read "1 of 7 days") */
-  const elapsed = days.filter(x=>!x.future).length;
-  const avgTot = lg.reduce((a,x)=>a+x.cal,0), fullDays = days.filter(x=>!x.future && !x.locked && dayDone(x.k)).length;
-  $("anaAvg").textContent = !lg.length ? "no logged days yet"
-    : !lgDone.length ? Math.round(avgTot).toLocaleString()+" so far today · the average starts once a day is over"
-    : Math.round(avgTot/lg.length).toLocaleString()+"/day average · "+lg.length+" of "+fullDays+" full day"+(fullDays===1?"":"s")+(todayOpen ? " · today counts once it's over" : (weekOffset===0 && elapsed<7 ? " so far" : ""));
-  /* week backtrack labels + nav state */
-  const wkLbl = weekOffset===0 ? "This week" : weekLabel(days);
-  $("anaRange").textContent = wkLbl;
-  $("mcWeek").textContent = weekOffset===0 ? "Weekly" : weekLabel(days);
-  $("pgWkPrev").disabled = weekOffset>=MAX_WEEKS_BACK;
-  $("pgWkNext").disabled = weekOffset===0;
-  /* goal days: checkmarks for days that hit the calorie goal */
-  const CHECK = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4 10-11"/></svg>';
-  const gd = $("goalDays"); gd.innerHTML = "";
-  days.forEach(x=>{
-    const hit = x.logged && dayGoal(x.k)>0 && x.cal >= dayGoal(x.k)*0.9;
-    const el = document.createElement("div");
-    el.className = "chal-day"+(hit?" hit":"")+(x.k===todayStr()?" today":"");
-    el.innerHTML = '<span class="chal-dot">'+(hit?CHECK:"")+'</span><span>'+x.label+'</span>';
-    gd.appendChild(el);
-  });
-  /* stacked macro chart from the week's diary data */
-  const ms = $("macroStack"), ml = $("macroStackLbls"); ms.innerHTML = ""; ml.innerHTML = "";
-  const maxG = Math.max(...days.map(x=>x.c+x.p+x.f), 1);
-  days.forEach(x=>{
-    const tot = x.c+x.p+x.f, col = document.createElement("div"); col.className = "mscol";
-    col.innerHTML = '<div class="msbar" style="height:'+Math.max(tot/maxG*100,3)+'%">'
-      +'<i style="height:'+(tot?x.f/tot*100:0)+'%;background:var(--fat)"></i>'
-      +'<i style="height:'+(tot?x.p/tot*100:0)+'%;background:var(--pro)"></i>'
-      +'<i style="height:'+(tot?x.c/tot*100:0)+'%;background:var(--carb)"></i></div>'; /* same carbs/protein/fat greys as the rest of the app (2026.12.02-s) */
-    ms.appendChild(col);
-    const lb = document.createElement("span"); lb.textContent = x.label; ml.appendChild(lb);
-  });
   const dw = S.days[todayStr()];
   $("stWater").innerHTML = waterNum(dw ? fluidOz(todayStr()) : 0).toLocaleString()+' <small>'+waterUnit()+'</small>';
   const wu = wUnit();
@@ -2728,11 +2698,12 @@ function paintWeeklyReview(){
   if(!card) return;
   /* 2026.12.02-l: the ministats repeat the review (avg kcal, avg protein), so they show only
      while there's no review yet; the streak moves into the review's header line */
-  const ms = document.querySelector("#wseg-sum .ministats");
-  if(!r.ok){ card.style.display = "none"; if(ms) ms.style.display = ""; return; }
+  /* 2026.12.04: the review is its own Progress section; its range sits on the section label */
+  const ms = document.getElementById("wkMini"), rng = document.getElementById("wkrevRange");
+  if(!r.ok){ card.style.display = "none"; if(ms) ms.style.display = ""; if(rng) rng.textContent = "needs 3 logged days"; return; }
   card.style.display = ""; if(ms) ms.style.display = "none";
   const wu = wUnit(), stk = streak();
-  document.getElementById("wkrevRange").textContent = "Last 7 days · "+r.n+" logged"+(stk>1 ? " · "+stk+"-day streak" : "");
+  if(rng) rng.textContent = "Last 7 days · "+r.n+" logged"+(stk>1 ? " · "+stk+"-day streak" : "");
   const pct = r.goal>0 ? Math.round(r.avgCal/r.goal*100) : 0;
   /* 2026.12.02-p: the review as a grid of squares, like the Training sheet */
   const onDays = Math.round(r.adh*r.n/100), closeTo = p => Math.max(0, 100-Math.abs(100-p)*2.5);
@@ -2851,6 +2822,8 @@ function paintInsights(){
     el.appendChild(b);
   });
   document.getElementById("insCard").style.display = shown.length ? "" : "none";
+  const im = document.getElementById("insMeta"); /* 2026.12.04: the findings fold under the review */
+  if(im){ const solid = shown.filter(r=>r.conf==="solid").length; im.textContent = solid ? solid+" clear" : shown.length+" developing"; }
 }
 function paintTrajectory(){
   const p = goalProjection(), gs = weightGoalState();
@@ -2922,8 +2895,8 @@ document.querySelectorAll("#wtSeg button").forEach(b=>{
   };
 });
 /* week backtrack navigator */
-document.getElementById("pgWkPrev").onclick = ()=>{ if(weekOffset<MAX_WEEKS_BACK){ weekOffset++; renderProgress(); } };
-document.getElementById("pgWkNext").onclick = ()=>{ if(weekOffset>0){ weekOffset--; renderProgress(); } };
+document.getElementById("pgWkPrev").onclick = ()=>{ if(weekOffset<MAX_WEEKS_BACK){ weekOffset++; paintWeek(); } };
+document.getElementById("pgWkNext").onclick = ()=>{ if(weekOffset>0){ weekOffset--; paintWeek(); } };
 /* Weight detail: full-screen sheet opened by tapping the Progress weight circle. */
 function openWtDetail(){
   document.getElementById("wtDetail").classList.add("open");
@@ -5353,8 +5326,8 @@ function showView(v){
   paintSigned();
 }
 /* 2026.09.22-k: Apple-Photos-style reorder — compact row list with drag handles, checkmark saves */
-const PROG_UNITS = ["body","week","heatmap","photos","auto"]; /* 2026.12.03: progress photos moved here from Settings */
-const PROG_TITLES = {body:"Weight",week:"This week",heatmap:"Consistency",photos:"Progress photos",auto:"Autopilot"};
+const PROG_UNITS = ["body","week","review","auto","heatmap","photos"]; /* 2026.12.04: the weekly review is its own section; Autopilot follows it */ /* 2026.12.03: progress photos moved here from Settings */
+const PROG_TITLES = {body:"Weight",week:"This week",review:"Weekly review",heatmap:"Consistency",photos:"Progress photos",auto:"Autopilot"};
 const LINES_SVG = '<svg viewBox="0 0 24 24"><path d="M5 8h14M5 12h14M5 16h14"/></svg>';
 const CHECK_SVG = '<svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></svg>';
 function progUnits(){ return Array.prototype.slice.call(document.querySelectorAll("#progOverview .punit")); }
@@ -5362,8 +5335,13 @@ function progOrder(){
   const saved = (typeof S!=="undefined" && S && Array.isArray(S.progLayout)) ? S.progLayout.filter(function(p){ return PROG_UNITS.indexOf(p)>=0; }) : [];
   /* 2026.11.25-a: keep the SAVED order — this used to re-sort saved panels
      back into the default order, so Edit → drag → ✓ never stuck */
-  const order = saved.filter(function(p, i){ return saved.indexOf(p)===i; })
-    .concat(PROG_UNITS.filter(function(p){ return saved.indexOf(p)<0; }));
+  const order = saved.filter(function(p, i){ return saved.indexOf(p)===i; });
+  /* 2026.12.04: a section the saved order doesn't know yet (Weekly review) goes in after the one it follows by default */
+  PROG_UNITS.forEach(function(p, i){
+    if(order.indexOf(p)>=0) return;
+    const after = i>0 ? order.indexOf(PROG_UNITS[i-1]) : -1;
+    if(after>=0) order.splice(after+1, 0, p); else order.push(p);
+  });
   const bIdx = order.indexOf("body");
   if(bIdx > 0){ order.splice(bIdx, 1); order.unshift("body"); }
   return order;
@@ -5603,19 +5581,8 @@ document.getElementById("progEditBtn").onclick = function(){
     setProgEdit(false);
   } else setProgEdit(true);
 };
-/* 2026.09.24-l: week-card segments + body expandable rows */
-document.querySelectorAll("#weekSeg .segbtn").forEach(function(b){
-  b.onclick=function(){
-    document.querySelectorAll("#weekSeg .segbtn").forEach(function(x){x.classList.toggle("on",x===b);});
-    ["sum","cal","mac"].forEach(function(s){ var el=document.getElementById("wseg-"+s); if(el) el.hidden = b.dataset.seg!==s; });
-    S.weekSeg=b.dataset.seg; save();
-  };
-});
-document.querySelectorAll("#dbSeg .segbtn").forEach(function(b){
-  b.onclick=function(){ S.dbSeg=b.dataset.dseg; save(); paintDayCharts(); };
-});
-document.getElementById("dbPrev").onclick = ()=>{ if(dbOffset<MAX_WEEKS_BACK){ dbOffset++; paintDayCharts(); } };
-document.getElementById("dbNext").onclick = ()=>{ if(dbOffset>0){ dbOffset--; paintDayCharts(); } };
+/* 2026.09.24-l: expandable rows (BMI, Muscle, Target check). The week card's metric squares
+   wire themselves in paintWeekTiles (2026.12.04). */
 document.querySelectorAll(".xrow").forEach(function(r){
   r.onclick=function(){
     var d=document.getElementById("xdetail-"+r.dataset.x); if(!d) return;
