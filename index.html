@@ -25,7 +25,7 @@
 <link rel="preload" href="fonts/poppins-latin-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=2026.12.04-e">
+<link rel="stylesheet" href="styles.css?v=2026.12.04-f">
 </head>
 <body>
 <div id="app">
@@ -172,12 +172,21 @@
 
     <!-- 2026.12.04-e: Water's header is a meal-style row (light blue circle, name, fold chevron, amount)
          and folds to that one line like the log sections above it -->
+    <!-- DRINKS (2026.12.04-f, was Water): water, caffeine and alcohol from everything you log (js/drinks.js).
+         Same header as the meals: a light blue circle, the name, the fold chevron, the amount, a +. -->
     <div class="card mealcard watercard dcard" id="waterCard">
-      <div class="mrow noborder dhead" data-d="water" role="button" tabindex="0" aria-label="Water"><span class="mico wico"><svg viewBox="0 0 24 24" fill="none" stroke="#111114" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5c3.2 4.3 5.8 7.7 5.8 10.7a5.8 5.8 0 1 1-11.6 0C6.2 11.2 8.8 7.8 12 3.5z"/><path d="M9.2 14.6a2.9 2.9 0 0 0 2.6 2.7"/></svg></span><span class="mname mname-water"><span class="mlbl">Water</span><svg class="mfold" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><button class="ginfo" id="waterInfo" aria-label="About your water target">i</button></span><span class="mkcal" id="waterLabel"></span></div>
+      <div class="mrow noborder dhead" data-d="water" role="button" tabindex="0" aria-label="Drinks"><span class="mico wico"><svg viewBox="0 0 24 24" fill="none" stroke="#111114" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.5h12l-1.6 14.6a2 2 0 0 1-2 1.9H9.6a2 2 0 0 1-2-1.9L6 4.5z"/><path d="M6.6 10c1.8-1.1 3.6-1.1 5.4 0s3.6 1.1 5.4 0"/></svg><span class="mbadge dkbadge" id="drinkBadge"></span></span><span class="mname mname-water"><span class="mlbl">Drinks</span><svg class="mfold" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg><button class="ginfo" id="waterInfo" aria-label="About your drinks">i</button></span><span class="mkcal" id="waterLabel"></span><button class="madd" id="drinkAdd" aria-label="Add a drink">+</button></div>
       <div class="ddetail"><div class="pad">
-      <div class="sbtrack wtrack"><div class="sbfill wfill" id="waterFill"></div></div>
+      <div class="dkstrip" id="drinkStrip">
+        <button type="button" class="dkstat dk-water" data-dk="water" aria-label="Water: see why"><span class="dkl">Water</span><b id="dkWaterV"></b><i><u class="wfill" id="waterFill"></u></i><em id="dkWaterS"></em></button>
+        <button type="button" class="dkstat dk-caf" data-dk="caf" aria-label="Caffeine: see why"><span class="dkl">Caffeine</span><b id="dkCafV"></b><i><u id="dkCafFill"></u></i><em id="dkCafS"></em></button>
+        <button type="button" class="dkstat dk-alc" data-dk="alc" aria-label="Alcohol: see why"><span class="dkl">Alcohol</span><b id="dkAlcV"></b><i><u id="dkAlcFill"></u></i><em id="dkAlcS"></em></button>
+      </div>
+      <div class="dknudge" id="drinkNudge" style="display:none"></div>
       <div class="bottlerow" id="bottleRow"></div>
       <div class="wfoot"><button class="wlink" id="bottleMgr">My bottles</button><button class="wlink" id="waterUndo" style="display:none">Undo</button></div>
+      <div class="chips dkquick" id="drinkQuick"></div>
+      <div class="dklist" id="drinkList" style="display:none"></div>
       <div class="wbreak" id="waterFrom" style="display:none"></div>
       <div class="whint" id="waterNote" style="margin-top:6px"></div>
       </div></div>
@@ -975,6 +984,7 @@
         <div class="segtabs" id="sheetTabs">
           <button class="segtab sel" data-t="recent">Recent</button>
           <button class="segtab" data-t="favorites">Favorites</button>
+          <button class="segtab" data-t="drinks">Drinks</button>
           <button class="segtab" data-t="supps">Supplements</button>
           <button class="segtab" data-t="custom">All</button>
         </div>
@@ -1093,8 +1103,24 @@
       <div class="cfcard"><div class="chips" id="cKindChips" style="padding:12px 0">
         <button type="button" class="chip sel" data-kind="food">Food</button>
         <button type="button" class="chip" data-kind="combo">Combo</button>
+        <button type="button" class="chip" data-kind="drink">Drink</button>
         <button type="button" class="chip" data-kind="supp">Supplement</button>
       </div></div>
+      <!-- DRINK (2026.12.04-f): what kind, its caffeine and, for alcohol, its strength. The volume is
+           asked below with the serving; Drinks reads all three (js/drinks.js) -->
+      <div id="cDrinkSec" style="display:none">
+        <div class="cfsec">Drink type</div>
+        <div class="cfcard"><div class="chips" id="cDtChips" style="padding:12px 0 6px"></div><div class="cnote" id="cDtNote"></div></div>
+        <div class="cfsec">Caffeine and alcohol</div>
+        <div class="cfcard">
+          <div class="cfrow"><span>Caffeine (mg)<span class="chint" id="cCafHint">per serving, from the label · blank = a typical amount</span></span><input id="cCaf" type="number" inputmode="decimal" min="0" step="any" placeholder="Optional"></div>
+          <div id="cAbvSec" style="display:none">
+            <div class="cfrow"><span><span class="req">*</span>Alcohol (% ABV)<span class="chint">from the label: beer about 5, wine 12, spirits 40</span></span><input id="cAbv" type="number" inputmode="decimal" min="0" max="80" step="any" placeholder="Required"></div>
+            <div class="chips" id="cAbvChips" style="padding:2px 0 8px"></div>
+          </div>
+          <div class="cnote" id="cDrinkNote" style="padding-bottom:12px"></div>
+        </div>
+      </div>
       <div id="cFoodServSec">
         <div class="cfsec">Serving unit</div>
         <div class="cfcard"><div class="chips" id="cFoodUnitChips" style="padding:12px 0"></div></div>
@@ -1268,17 +1294,18 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.04-e"></script>
-<script src="js/app.js?v=2026.12.04-e"></script>
-<script src="js/gestures.js?v=2026.12.04-e"></script>
-<script src="js/autopilot.js?v=2026.12.04-e"></script>
-<script src="js/health.js?v=2026.12.04-e"></script>
-<script src="js/meals.js?v=2026.12.04-e"></script>
-<script src="js/combos.js?v=2026.12.04-e"></script>
-<script src="js/supps.js?v=2026.12.04-e"></script>
-<script src="js/workouts.js?v=2026.12.04-e"></script>
-<script src="js/assistant.js?v=2026.12.04-e"></script>
-<script src="js/talk.js?v=2026.12.04-e"></script>
-<script src="js/boot.js?v=2026.12.04-e"></script>
+<script src="js/core.js?v=2026.12.04-f"></script>
+<script src="js/app.js?v=2026.12.04-f"></script>
+<script src="js/gestures.js?v=2026.12.04-f"></script>
+<script src="js/autopilot.js?v=2026.12.04-f"></script>
+<script src="js/health.js?v=2026.12.04-f"></script>
+<script src="js/meals.js?v=2026.12.04-f"></script>
+<script src="js/combos.js?v=2026.12.04-f"></script>
+<script src="js/supps.js?v=2026.12.04-f"></script>
+<script src="js/workouts.js?v=2026.12.04-f"></script>
+<script src="js/drinks.js?v=2026.12.04-f"></script>
+<script src="js/assistant.js?v=2026.12.04-f"></script>
+<script src="js/talk.js?v=2026.12.04-f"></script>
+<script src="js/boot.js?v=2026.12.04-f"></script>
 </body>
 </html>

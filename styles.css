@@ -2958,3 +2958,44 @@ input[type=range]::-moz-range-thumb{border-color:var(--acc);}
 .watercard .mkcal{flex:none;}
 .watercard:not(.open) .mfold{transform:none;}
 .watercard .ddetail .pad{padding-bottom:12px;} /* the meal card's slim padding, plus room under the last line */
+/* 2026.12.04-f: Drinks (was Water). Three meters in the workout strip's style (water blue, caffeine
+   brown, alcohol purple; amber, then red, past a limit), one line on what matters now, your drinks
+   as one-tap chips, and what you logged grouped by type. Folded, the icon counts your drinks. */
+.watercard > .mrow .madd{flex:none;}
+.watercard .mico{position:relative;}
+.watercard:not(.open) .dkbadge.on{display:block;}
+.dkstrip{display:flex; gap:8px; padding:2px 0 10px;}
+.dkstat{flex:1 1 0; min-width:0; display:flex; flex-direction:column; align-items:stretch; gap:3px; text-align:left; border:none; background:var(--fill); border-radius:6px; padding:7px 9px 8px; font:inherit; color:inherit; cursor:pointer; -webkit-tap-highlight-color:transparent;}
+.dkstat:active{opacity:.72;}
+.dkl{font-size:11px; font-weight:700; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.dkstat b{font-size:16px; font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.dkstat b small{font-size:11px; font-weight:700; color:var(--muted);}
+.dkstat i{display:block; height:4px; border-radius:2px; background:rgba(0,0,0,.07); overflow:hidden; margin-top:2px;}
+.dkstat u{display:block; height:100%; width:0; border-radius:2px; transition:width .5s cubic-bezier(.2,.8,.2,1);}
+.dkstat.dk-water u.wfill{background:linear-gradient(90deg,#8cc0ff,#2f7be6);}
+.dk-caf u{background:#9a5b2e;}
+.dk-alc u{background:#8e3ec2;}
+.dkstat u.mid{background:var(--g-mid);}
+.dkstat u.lo{background:var(--g-bad);}
+.dkstat em{font-style:normal; font-size:10.5px; font-weight:600; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.dknudge{font-size:12.5px; line-height:1.35; font-weight:600; color:var(--ink); background:var(--fill); border-radius:6px; padding:7px 10px; margin:0 0 10px; border-left:3px solid #5aa2ff;}
+.dknudge.warn{border-left-color:#e8a013;}
+.dknudge.bad{border-left-color:#e5484d;}
+.dknudge.ok{border-left-color:#14a06f;}
+.dkquick{display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; padding:0;}
+.dkquick .chip{display:inline-flex; align-items:center; gap:6px; font-size:12.5px; padding:6px 10px; color:var(--ink); max-width:100%; margin:0;}
+.dkquick .chip i, .dkgh i, .dkgrp i{width:8px; height:8px; border-radius:50%; flex:none; display:inline-block;}
+.dkquick .dknew{color:var(--acc); border-style:dashed;}
+.dklist{margin-top:8px;}
+.dkgh{display:flex; align-items:center; gap:6px; font-size:11px; font-weight:800; letter-spacing:.03em; color:var(--muted); text-transform:uppercase; padding:8px 0 2px;}
+.dkgh span{margin-left:auto; text-transform:none; letter-spacing:0; font-variant-numeric:tabular-nums;}
+.dklist .logrow{padding-left:0;}
+.dkelse{font-size:11.5px; color:var(--muted); line-height:1.35; padding-top:8px;}
+.dkgrp{display:flex; align-items:center; gap:6px; font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:.03em; color:var(--muted); padding:12px 2px 4px;}
+.dkbedrow{display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;}
+.dkbedin{display:flex; align-items:center; gap:10px;}
+.dkbedin input{font:inherit; padding:6px 8px; border:1.5px solid var(--line); border-radius:5px; background:var(--card, #fff); color:var(--ink);}
+#cDtChips .chip, #cAbvChips .chip{margin-bottom:6px;}
+/* five tabs on the add sheet (Drinks joined, 2026.12.04-f): a little smaller so All still fits at 375 px */
+#sheetTabs{gap:2px;}
+#sheetTabs .segtab{font-size:14.5px; padding:10px 1px; white-space:nowrap;}

@@ -94,7 +94,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
 
   console.log("water folds like the log sections (2026.12.04-e)");
   const wc = $("waterCard"), wh = wc.querySelector(".dhead");
-  ok(wc.classList.contains("mealcard") && wh.classList.contains("mrow") && wc.querySelector(".mico.wico svg") && wc.querySelector(".mname .mlbl").textContent === "Water" && wc.querySelector(".mname .mfold"), "Water's header is a meal-style row: light blue circle with a drop, name, fold chevron");
+  ok(wc.classList.contains("mealcard") && wh.classList.contains("mrow") && wc.querySelector(".mico.wico svg") && wc.querySelector(".mname .mlbl").textContent === "Drinks" && wc.querySelector(".mname .mfold"), "Drinks (was Water, 2026.12.04-f) has a meal-style header: light blue circle with a cup, name, fold chevron");
   ok(wh.querySelector(".mkcal#waterLabel") && /oz|mL/.test($("waterLabel").textContent), "the amount sits where the meals show kcal: " + $("waterLabel").textContent);
   const wOpen = wc.classList.contains("open");
   wh.querySelector(".mlbl").click();

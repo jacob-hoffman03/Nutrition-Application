@@ -392,7 +392,8 @@ function dayPlan(ds){
   const label = sick ? "Sick day" : (typeof PHASE_LABEL!=="undefined" && PHASE_LABEL[phase]) || "Maintain";
   const goal = typeof planGoal==="function" ? planGoal(ds) : goalTotal();
   if(!(goal>0)) return {need:"goal", phase, label, sick};
-  const foods = myFoods().filter(f=>f && f.kind!=="supp" && +f.cal>0 && !(sick && sickEase(f)<0));
+  /* 2026.12.04-f: alcohol is never part of a suggested meal */
+  const foods = myFoods().filter(f=>f && f.kind!=="supp" && +f.cal>0 && !(sick && sickEase(f)<0) && !(typeof hyIsAlc==="function" && hyIsAlc(f)));
   if(foods.length<3) return {need:"foods", phase, label};
   const t = totals(ds), ms = (S.days[ds]||{}).meals || {};
   const K = goal - t.cal, P = Math.max(0, (+S.goals.protein||0) - t.p);

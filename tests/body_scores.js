@@ -113,7 +113,8 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   const tc = ev(`tiredLevel(todayStr())`);
   /* 2026.12.03-b: measured against the same day with that cup made decaf, so the rules that depend on
      the hour cancel out (after 3 pm, 5 kcal eaten is "running on fumes": this failed after 3 pm) */
-  const decafScore = ev(`(function(){ const e = S.days[todayStr()].meals.breakfast[0], n = e.n; e.n = "Decaf coffee"; const s = tiredLevel(todayStr()).score; e.n = n; return s; })()`);
+  /* 2026.12.04-f: a label's caffeine number now wins over the name, so the decaf cup drops the label's 140 mg too */
+  const decafScore = ev(`(function(){ const e = S.days[todayStr()].meals.breakfast[0], n = e.n, nu = e.nutrs; e.n = "Decaf coffee"; e.nutrs = []; const s = tiredLevel(todayStr()).score; e.n = n; e.nutrs = nu; return s; })()`);
   ok(/Coffee at .* is still working/.test(tc.why.join(" ")) && tc.score === decafScore - 5, "coffee an hour ago is still lifting you (−5): " + tc.score + " vs " + decafScore + " decaf");
   reset();
   log("breakfast", "Decaf coffee");

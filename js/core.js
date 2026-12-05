@@ -4,30 +4,33 @@ const FOODS = []; /* 2026.11.01-b: the baked-in personal food library was remove
 /* 2026.12.01-b: the built-in "Verified" food database is gone too. Every food in Fuel is one you
    added yourself; logged entries carry their own numbers, so old days keep their totals. */
 
-const MEALS = ["breakfast","lunch","dinner","snacks","supplements"];
+/* 2026.12.04-f: "drinks" is the Drinks panel's slot: water bottles stay as bottles, every drink you
+   log (coffee, energy drinks, shakes, juice, beer, cocktails) lands here and counts in your totals */
+const MEALS = ["breakfast","lunch","dinner","snacks","supplements","drinks"];
 /* Fresh-app defaults (2026.11.01-a): no personal data ships in the code — no name,
    no photos, no bottles, no backup. A new install starts completely blank. */
 const DEFAULT_BOTTLES = [{"id":"b0","name":"Glass","oz":8}];
 const DEFAULT_PROFILE = {name:"", img:"", theme:"#5b5bf0"};
-const MEAL_LABEL = {breakfast:"Breakfast", lunch:"Lunch", dinner:"Dinner", snacks:"Snacks", supplements:"Supplements"};
+const MEAL_LABEL = {breakfast:"Breakfast", lunch:"Lunch", dinner:"Dinner", snacks:"Snacks", supplements:"Supplements", drinks:"Drinks"};
 const MEAL_ICON = {
   breakfast:'<svg viewBox="0 0 24 24" fill="none" stroke="#111114" stroke-width="2" stroke-linecap="round"><path d="M12 3v3M5.6 5.6l2.1 2.1M18.4 5.6l-2.1 2.1"/><path d="M7 15a5 5 0 0 1 10 0"/><path d="M3 15h18M6 18.5h12"/></svg>',
   lunch:'<svg viewBox="0 0 24 24" fill="none" stroke="#111114" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></svg>',
   dinner:'<svg viewBox="0 0 24 24" fill="none" stroke="#111114" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg>',
   snacks:'<svg viewBox="0 0 24 24" fill="none" stroke="#111114" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="9.5" cy="10" r="1" fill="#111114" stroke="none"/><circle cx="14.5" cy="9" r="1" fill="#111114" stroke="none"/><circle cx="11" cy="14.5" r="1" fill="#111114" stroke="none"/><circle cx="15" cy="14" r="1" fill="#111114" stroke="none"/></svg>',
-  supplements:'<svg viewBox="0 0 24 24" fill="none" stroke="#111114" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="9" width="17" height="7" rx="3.5" transform="rotate(-35 12 12.5)"/><line x1="10.2" y1="7.4" x2="13.8" y2="17.6"/></svg>'
+  supplements:'<svg viewBox="0 0 24 24" fill="none" stroke="#111114" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="9" width="17" height="7" rx="3.5" transform="rotate(-35 12 12.5)"/><line x1="10.2" y1="7.4" x2="13.8" y2="17.6"/></svg>',
+  drinks:'<svg viewBox="0 0 24 24" fill="none" stroke="#111114" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.5h12l-1.6 14.6a2 2 0 0 1-2 1.9H9.6a2 2 0 0 1-2-1.9L6 4.5z"/><path d="M6.6 10c1.8-1.1 3.6-1.1 5.4 0s3.6 1.1 5.4 0"/></svg>'
 };
 /* 2026.12.02-s: meals run orange → pale yellow (breakfast orange, lunch light yellow, dinner white-yellow;
    snacks and supplements sit between, the workout is the deepest orange). The icons are drawn in one dark
    warm ink so they read on every tile. --m-* in styles.css match. */
-const MEAL_COLOR = {breakfast:"#ff8a3d", lunch:"#ffc94d", dinner:"#ffe6a1", snacks:"#ffa95c", supplements:"#ffd89c", workout:"#f07424"};
+const MEAL_COLOR = {breakfast:"#ff8a3d", lunch:"#ffc94d", dinner:"#ffe6a1", snacks:"#ffa95c", supplements:"#ffd89c", workout:"#f07424", drinks:"#5aa2ff"}; /* drinks: the water bar's blue (2026.12.04-f) */
 const MEAL_INK = "#111114"; /* icons are black */
 /* 2026.12.02-t: the circle behind each meal icon is a soft see-through tint of its colour, so the black icon reads */
 const MEAL_TINT = Object.fromEntries(Object.entries(MEAL_COLOR).map(([k,h])=>[k, "rgba("+[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)).join(",")+",.22)"]));
 /* a supplement food's thumbnail keeps the theme colour, like every other food thumbnail */
 const SUPP_ICON = '<svg viewBox="0 0 24 24" fill="none" style="stroke:var(--acc)" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="9" width="17" height="7" rx="3.5" transform="rotate(-35 12 12.5)"/><line x1="10.2" y1="7.4" x2="13.8" y2="17.6"/></svg>';
 const FOOD_ICON = '<svg viewBox="0 0 24 24" fill="none" style="stroke:var(--acc)" stroke-width="2" stroke-linecap="round"><path d="M4 16.5h16"/><path d="M6.5 16.5a5.5 5.5 0 0 1 11 0"/><path d="M12 8.5v2"/><circle cx="12" cy="7" r="1.1" style="fill:var(--acc)" stroke="none"/></svg>';
-const MEAL_SEG = {breakfast:MEAL_COLOR.breakfast, lunch:MEAL_COLOR.lunch, dinner:MEAL_COLOR.dinner, snacks:MEAL_COLOR.snacks, supplements:MEAL_COLOR.supplements}; /* Nutrition Analysis: calories by meal (the workout is not a meal) */
+const MEAL_SEG = {breakfast:MEAL_COLOR.breakfast, lunch:MEAL_COLOR.lunch, dinner:MEAL_COLOR.dinner, snacks:MEAL_COLOR.snacks, supplements:MEAL_COLOR.supplements, drinks:MEAL_COLOR.drinks}; /* Nutrition Analysis: calories by meal (the workout is not a meal) */
 const STAR_ON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="#f2b200"><path d="M12 2.6l2.9 5.9 6.5 1-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-1z"/></svg>';
 const STAR_OFF = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#aeb9c4" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2.6l2.9 5.9 6.5 1-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-1z"/></svg>';
 const ICONS = {
@@ -248,7 +251,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.04-e";
+const APP_VERSION = "2026.12.04-f";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -295,8 +298,12 @@ function cleanPhotos(s){
 function normalizeData(s){
   const num = (o, k) => { if(o[k]===undefined || o[k]===null || o[k]==="") return; const v = +o[k]; o[k] = isFinite(v) ? v : 0; };
   /* 2026.12.02-ae: browsing a date used to save an empty day for it; drop days that hold nothing at all */
-  if(s.days && typeof s.days==="object"){ const empty = JSON.stringify(emptyDay());
-    Object.keys(s.days).forEach(k=>{ const d = s.days[k]; if(!d || JSON.stringify(d)===empty) delete s.days[k]; }); }
+  /* 2026.12.04-f: judged by what's in it, not by its exact shape, so a day saved before the Drinks
+     slot existed (no "drinks" key) still counts as empty */
+  if(s.days && typeof s.days==="object"){
+    const blank = d => !d || (Object.keys(d).every(k=>k==="meals" || k==="waterOz") && !(+d.waterOz>0) &&
+      Object.values(d.meals||{}).every(a=>Array.isArray(a) && !a.length));
+    Object.keys(s.days).forEach(k=>{ if(blank(s.days[k])) delete s.days[k]; }); }
   const FOOD_NUMS = ["cal","p","c","f","g","pr","ps","yld"];
   s.customFoods = (s.customFoods||[]).filter(f => f && typeof f.n==="string" && f.n.trim());
   /* 2026.12.02-ab: one food per name. Older data could hold two foods with the same name (say
@@ -824,7 +831,7 @@ function setLocked(ds, on){
   try{ localStorage.setItem(LOCK_KEY, JSON.stringify(a)); }catch(e){}
   _lkCache = a;
 }
-function emptyDay(){ return {meals:{breakfast:[],lunch:[],dinner:[],snacks:[],supplements:[]}, waterOz:0}; }
+function emptyDay(){ return {meals:{breakfast:[],lunch:[],dinner:[],snacks:[],supplements:[],drinks:[]}, waterOz:0}; }
 function day(){ const k = viewDate(); if(!S.days[k]) S.days[k] = emptyDay(); return S.days[k]; }
 /* 2026.09.22-h: day() auto-creates an empty record for any viewed date, so "has data"
    must be explicit — an untouched auto-created day is not a logged day. */
@@ -1103,6 +1110,10 @@ function snapEntry(f, qty, eq){
   const uc = foodUnitCost(f); if(uc>0) e.uc = uc;
   if(typeof isGrocery==="function") e.groc = !!isGrocery(f);
   if(eq && eq.u && eq.u!=="serv" && +eq.q>0) e.eq = {q:+eq.q, u:eq.u};
+  /* 2026.12.04-f: a drink keeps its type, caffeine (for this amount) and strength */
+  if(f.dt) e.dt = f.dt;
+  if(f.caf!=null && f.caf!=="" && isFinite(+f.caf)) e.caf = Math.round((+f.caf||0)*qty*10)/10;
+  if(+f.abv>0) e.abv = +f.abv;
   /* 2026.12.02-ab: a food made of foods keeps what went into it, at this amount */
   if(Array.isArray(f.ing) && f.ing.length && typeof comboEntryIng==="function") e.ing = comboEntryIng(f, qty);
   return e;
@@ -1115,7 +1126,8 @@ function foodIssues(f){
   if(!(cal>0) && p+c+fat>0) out.push("no calories"); /* 0 kcal with no macros is a real zero-calorie food (2026.12.01-q) */
   if(g>0 && p+c+fat > g*1.05) out.push("macros weigh more than the serving");
   if(g>0 && cal/g > 9.5) out.push("over 9 kcal per gram");
-  const exp = 4*p+4*c+9*fat;
+  const alc = typeof drinkAlc==="function" ? drinkAlc(Object.assign({}, f, {qty:1})) : null; /* 2026.12.04-f: alcohol is 7 kcal a gram, outside the macros */
+  const exp = 4*p+4*c+9*fat + (alc ? alc.g*7 : 0);
   if(cal>0 && exp>0 && Math.abs(cal-exp) > Math.max(30, 0.25*Math.max(cal, exp))) out.push("calories don't match the macros");
   if((f.wt==="raw" || f.wt==="cooked") && !(+f.yld>0)) out.push("raw/cooked without a cooking yield");
   return out;
@@ -1469,7 +1481,7 @@ function dayHasXW(ds){
       in", so that water counts without logging it twice. */
 const HY_TYPICAL_P = 100, HY_TYPICAL_NA = 3400, HY_URINE_OSM = 800, HY_SOLUTE_CAP = 946; /* mL ≈ 32 oz */
 const HY_ALC_ML = 140, HY_GLASS_ML = 237, HY_ML_OZ = 29.5735; /* US fl oz (NIST) */
-const HY_ALC_RE = /\b(beer|wine|ipa|lager|ale|stout|cider|vodka|whiskey|whisky|rum|tequila|gin|bourbon|scotch|cocktail|margarita|mimosa|sangria|seltzer hard|hard seltzer|white claw|truly|sake|soju|liqueur|champagne|prosecco)\b/i;
+const HY_ALC_RE = /\b(beer|wine|ipa|lager|ale|stout|porter|pilsner|cider|vodka|whiskey|whisky|rum|tequila|mezcal|gin|bourbon|scotch|brandy|cognac|cocktail|margarita|mimosa|sangria|seltzer hard|hard seltzer|white claw|truly|high noon|sake|soju|liqueur|champagne|prosecco|martini|mojito|long island|old fashioned|manhattan|negroni|daiquiri|cosmopolitan|pi[nñ]a colada|mai tai|paloma|spritz|moscow mule|bloody mary|hard lemonade|twisted tea|mike's hard)\b/i; /* 2026.12.04-f: cocktails by name too */
 const HY_DRINK_RE = /\b(water|milk|coffee|latte|espresso|americano|cappuccino|macchiato|cold brew|tea|matcha|juice|lemonade|smoothie|shake|soup|broth|gatorade|powerade|bodyarmor|electrolyte drink|sports drink|soda|cola|pop|sprite|seltzer|sparkling|kombucha|energy drink|red bull|monster|celsius|drink)\b/i;
 const HY_NOT_DRINK_RE = /\b(oil|honey|syrup|sauce|dressing|ketchup|salsa|vinegar|gravy|dip|marinara|creamer|cream cheese|butter|powder|mix)\b/i;
 const HY_FIZZ_RE = /\b(soda|cola|pop|sprite|seltzer|sparkling|club soda|tonic|kombucha|energy drink|red bull|monster|celsius|beer|coke|pepsi)\b/i;
@@ -1483,7 +1495,18 @@ const HY_MIX = [
   {re:/collagen/i, oz:8, what:"collagen"},
   {re:/xtend|bcaa|eaa|amino/i, oz:12, what:"aminos"}
 ];
-function hyIsAlc(e){ return HY_ALC_RE.test(String(e.n||"")); }
+/* 2026.12.04-f: a drink you saved as alcohol (or with an ABV) is alcohol; otherwise the name decides,
+   except foods cooked with it (beer-battered fish, vodka sauce, rum cake) and alcohol-free drinks
+   (ginger ale, root beer, non-alcoholic beer), which the old name check counted as drinks */
+const HY_ALC_NOT_RE = /non.?alcoholic|alcohol.?free|\bn\/a\b|\b0\.0\b|mocktail|zero.?proof|ginger ale|ginger beer|root beer|butterbeer|\b(cake|sauce|vinegar|batter(ed)?|glaze|marinade|braised|chicken|beef|pork|fish|salmon|shrimp|steak|ribs|wings|cheese|bread|pasta|stew|raisins?|truffles?|brats?|sausages?|mussels|risotto|ice cream|chocolates?|oats|oatmeal|chowder|pizza|donuts?|doughnuts?|mix)\b/i;
+function hyIsAlc(e){
+  if(!e || e.kind==="supp") return false;
+  if(+e.abv>0 || e.dt==="alcohol") return true;
+  if(e.dt) return false; /* you said what it is */
+  const n = String(e.n||"");
+  if(/apple cider/i.test(n) && !/hard/i.test(n)) return false;
+  return HY_ALC_RE.test(n) && !HY_ALC_NOT_RE.test(n);
+}
 /* mL of drinking fluid in one diary entry, or 0 */
 function hyEntryMl(e){
   const n = String(e.n||"");
@@ -1492,6 +1515,7 @@ function hyEntryMl(e){
   if(!(ml>=60)) return 0; /* a splash of creamer or a spoon of dressing isn't a drink */
   const dens = typeof liquidDensity==="function" ? liquidDensity(n) : null;
   if(dens && /Oil|Honey|Syrup/.test(dens.label)) return 0;
+  if(e.kind==="drink" || (e.dt && e.dt!=="alcohol")) return ml; /* 2026.12.04-f: a drink you saved counts by its volume */
   if(HY_NOT_DRINK_RE.test(n) && !/protein shake|smoothie/i.test(n)) return 0;
   return (dens || HY_DRINK_RE.test(n)) ? ml : 0;
 }
@@ -1516,9 +1540,8 @@ function hyDay(ds){
     if(hyFiberSupp(e)){ const q = Math.max(1, Math.round(+e.qty||1)); out.fiberN += q; out.fiberNames.push(e.n); }
     const mix = hyMixRule(e);
     if(mix) out.mixes.push({id:e.id, n:e.n, oz:Math.min(32, mix.oz*Math.max(1, Math.round(+e.qty||1))), what:mix.what, done:!!((d.mixed||{})[e.id])}); /* 2 scoops, 2 glasses */
-    if(hyIsAlc(e)) out.alcStd += Math.max(1, +e.qty||1);
   }));
-  out.alcStd += alcData(d).std;
+  out.alcStd = alcData(d).std; /* 2026.12.04-f: logged drinks by their real strength (js/drinks.js), plus any old tally */
   out.drinkOz = Math.round(out.drinkOz*10)/10;
   return out;
 }
@@ -1552,6 +1575,11 @@ function waterCalc(ds){
      10–12% for each °C of fever; one degree's worth is added, since Fuel doesn't know your temperature. */
   if(daySick(ds)) adds.push({k:"sick", ml:baseMl*0.12, label:"Sick day",
     why:"a fever raises fluid needs about 10–12% for each °C, so one degree’s worth is added. Broth, tea, juice and sports drinks all count"});
+  /* 2026.12.04-f: training. Sweat runs 0.5–2 L an hour (ACSM 2007); Fuel adds a conservative 0.5 L an
+     hour scaled to your size, at most 1.5 L, since your activity level already covers some of it */
+  const wo = typeof drinkWorkoutMl==="function" ? drinkWorkoutMl(ds) : null;
+  if(wo && wo.ml>=60) adds.push({k:"workout", ml:wo.ml, label:wo.mins+" min training",
+    why:"you sweat out about 0.5–2 L an hour of exercise, so half a litre an hour (scaled to your size) is added"+(wo.ml>=1499 ? " (capped at 1.5 L)" : "")});
   const addMl = adds.reduce((a,x)=>a+x.ml, 0);
   const tier = (ACT_TIERS.find(t=>t.key===prof.activityKey)||ACT_TIERS[2]).label;
   return {target:Math.max(4, Math.min(32, Math.round((baseMl+addMl)/240))), manual:false, tdee, perKcal, xw:hy.fiberN>0, tier,
@@ -2029,6 +2057,7 @@ function renderDiary(){
     const mh = dd.mixHist||[]; if(mh.length && mh[mh.length-1].at===h.length){ const x = mh.pop(); if(dd.mixed) delete dd.mixed[x.id]; } /* undoing a "mixed in water" tap brings its chip back */
     save(); renderDiary(); } };
   $("bottleMgr").onclick = openBottleSheet;
+  if(typeof paintDrinks==="function") paintDrinks(); /* 2026.12.04-f: caffeine, alcohol and your drinks (js/drinks.js) */
   const wn = $("waterNote");
   const wt = (!(S.goals.water>0) && !(wtOz>0)) ? "No water target yet — add your stats on Profile › About you and it sets itself automatically." : ""; /* 2026.10.21-e: water is always Auto now; the old text pointed at a removed manual control */
   wn.textContent = wt; wn.style.display = wt ? "" : "none"; /* explainer lives in the ⓘ sheet */
@@ -2190,13 +2219,19 @@ const ALC_INFO = {
   beer:     {kcal:150, std:1,   label:"Beers",     sub:"12 oz · 5% · ≈150 kcal"},
   cocktail: {kcal:200, std:1.5, label:"Cocktails", sub:"mixed · ≈1.5 drinks · ≈200 kcal"}
 };
+/* 2026.12.04-f: std also counts every alcoholic drink in the day's log, by its volume and strength
+   (js/drinks.js), so fatigue, recovery, Health context and correlations see drinks you log.
+   kcal stays the old tally's: logged drinks already carry their own calories. */
 function alcData(d){
+  d = d || {};
   let a = d.alc;
   if(typeof a === "number") a = {shot:0, beer:a, cocktail:0}; /* migrate old count */
   a = Object.assign({shot:0, beer:0, cocktail:0}, a||{});
-  const std = a.shot*1 + a.beer*1 + a.cocktail*1.5;
+  let logged = 0;
+  if(typeof drinkAlc==="function") MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{ const x = drinkAlc(e); if(x) logged += x.std; }));
+  const std = a.shot*1 + a.beer*1 + a.cocktail*1.5 + logged;
   const kcal = a.shot*97 + a.beer*150 + a.cocktail*200;
-  return {a, std, kcal};
+  return {a, std, kcal, logged};
 }
 /* ============ STREAKS (2026.10.06-c): days-since-last-use counters.
    Tap a circle -> calendar sheet to set the LAST DAY you vaped/drank; the count is full days
@@ -2735,15 +2770,24 @@ function bigMealKcal(){ const m = +(S.goals||{}).maintenance||0; return m>0 ? Ma
 /* Caffeine in the log: coffee, tea, energy drinks, pre-workout, caffeine pills. Uses the
    label's caffeine (mg) when there is one. */
 const CAF_RE = /coffee|espresso|latte|americano|cappuccino|macchiato|cold brew|energy drink|red bull|monster|celsius|pre.?workout|preworkout|caffeine|matcha|\btea\b|\bcola\b|\bcoke\b|pepsi|mountain dew|guarana|ghost energy|c4\b/i;
+/* 2026.12.04-f: every entry gets a number now: the label's, the one saved on the drink, or a typical
+   amount for its name and size (drinkCaf, js/drinks.js; est = typical) */
 function cafEntries(ds){
   const d = (S.days||{})[ds] || {}, out = [];
   MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{
+    if(typeof drinkCaf==="function"){ const c = drinkCaf(e); if(c && c.mg>0) out.push({n:String(e.n||""), t:+e.t||0, mg:c.mg, est:c.est, m}); return; }
     const n = String(e.n||"");
     if(!CAF_RE.test(n) || /decaf|caffeine.?free|herbal|chamomile|peppermint/i.test(n)) return;
     let mg = 0; (e.nutrs||[]).forEach(x=>{ if(/caffeine/i.test(x.n||"")){ const u = String(x.u||"").toLowerCase(); mg += u==="g" ? nAmt(x)*1000 : nAmt(x); } });
     out.push({n, t:+e.t||0, mg: mg>0 ? Math.round(mg) : null});
   }));
   return out;
+}
+/* too close to bed for its size: a coffee within 8.8 h, a big dose within 13.2 h (js/drinks.js) */
+function cafLate(c, ds){
+  if(!(c && c.t>0)) return false;
+  if(typeof dkBed!=="function") return new Date(c.t).getHours()>=15;
+  const h = dkCutH(+c.mg||100); return h>0 && c.t > dkBedMs(ds, dkBed(ds)) - h*3600e3;
 }
 const fmtHr = ms => { const d = new Date(ms); return fmtClock(d.getHours()*60+d.getMinutes()); };
 
@@ -2853,11 +2897,13 @@ function tiredLevel(ds){
     pts -= 5;
     why.push(recentCaf.n+" at "+fmtHr(recentCaf.t)+" is still working — caffeine lifts alertness for a few hours (McLellan et al. 2016).");
   }
-  const lateCaf = caf.filter(c=>new Date(c.t).getHours()>=15).pop();
-  if(live && lateCaf) ahead.push(lateCaf.n+" at "+fmtHr(lateCaf.t)+" can cut tonight's sleep — caffeine even 6 hours before bed cost over an hour (Drake et al. 2013) — and short sleep is the biggest driver of next-day tiredness.");
+  /* 2026.12.04-f: "late" is measured from your bedtime and the dose (Gardiner et al. 2023: a coffee
+     8.8 h before bed, a pre-workout 13.2 h; about 45 min of sleep lost), not a fixed 3 pm */
+  const lateCaf = caf.filter(c=>cafLate(c, ds)).pop();
+  if(live && lateCaf) ahead.push(lateCaf.n+" at "+fmtHr(lateCaf.t)+" can cut tonight's sleep — caffeine that close to bed costs about 45 minutes (Gardiner et al. 2023) — and short sleep is the biggest driver of next-day tiredness.");
   if(live && hr<12){
-    const yLate = cafEntries(addDays(ds,-1)).filter(c=>c.t>0 && new Date(c.t).getHours()>=16).pop();
-    if(yLate){ pts += 4; why.push(yLate.n+" at "+fmtHr(yLate.t)+" yesterday — late caffeine costs sleep (Drake et al. 2013), and that shows up this morning."); }
+    const yd0 = addDays(ds,-1), yLate = cafEntries(yd0).filter(c=>cafLate(c, yd0)).pop();
+    if(yLate){ pts += 4; why.push(yLate.n+" at "+fmtHr(yLate.t)+" yesterday — late caffeine costs sleep (Gardiner et al. 2023), and that shows up this morning."); }
   }
   /* yesterday's alcohol — and this morning's, which is really last night's.
      2026.09.25-d: two fixes. (1) Morning-after logging: drinks logged today
@@ -3558,7 +3604,7 @@ function renderAnalysis(){
   $("aSeg").innerHTML = full.map(m=>'<i style="flex:0 0 '+(mc[m]/scale*100).toFixed(2)+'%;background:'+MEAL_SEG[m]+'" title="'+MEAL_LABEL[m]+' '+Math.round(mc[m])+' kcal"></i>').join("")+
     (goal>0 && t.cal>goal ? '<span class="ana-goalmk" style="left:'+(goal/scale*100).toFixed(2)+'%"></span>' : '');
   $("aSeg").setAttribute("aria-label", full.length ? "Calories by meal: "+full.map(m=>MEAL_LABEL[m]+" "+Math.round(mc[m])+" kcal").join(", ") : "No calories logged");
-  const empty = MEALS.filter(m=>!(mc[m]>0.5) && m!=="supplements");
+  const empty = MEALS.filter(m=>!(mc[m]>0.5) && m!=="supplements" && m!=="drinks");
   $("aMealTable").innerHTML = full.map(m=>'<div class="ana-lrow"><span class="ana-dot" style="background:'+MEAL_SEG[m]+'"></span><span class="ana-ln">'+MEAL_LABEL[m]+'</span>'+
       '<span class="ana-lv"><b>'+Math.round(mc[m]).toLocaleString()+'</b> kcal</span><span class="ana-lp">'+(t.cal>0 ? Math.round(mc[m]/t.cal*100) : 0)+'%</span></div>').join("")+
     (full.length && empty.length ? '<div class="ana-empty">Nothing logged yet: '+empty.map(m=>MEAL_LABEL[m].toLowerCase()).join(", ")+'</div>' : '');

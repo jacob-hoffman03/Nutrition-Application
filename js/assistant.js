@@ -736,7 +736,7 @@ function aiFoodFacts(f, what){
 function aiOffer(f, meal, ds, qy){
   ds = ds || viewDate();
   const sv = aiServ(f, qy||null);
-  return {type:"log", items:[{f, serv:sv.serv}], meal:meal || (f.kind==="supp" ? "supplements" : aiGuessMeal(ds)), ds, photo:aiPhoto};
+  return {type:"log", items:[{f, serv:sv.serv}], meal:meal || (f.kind==="supp" ? "supplements" : f.kind==="drink" ? "drinks" : aiGuessMeal(ds)), ds, photo:aiPhoto};
 }
 function aiNoFood(q, meal, ds){
   aiPend = {type:"kcal", q, meal:meal || aiGuessMeal(ds), ds, soft:true};

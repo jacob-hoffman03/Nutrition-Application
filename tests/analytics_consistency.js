@@ -75,7 +75,7 @@ const GEN = `(function(){
   const raw = k => {
     const dd = JSON.parse(ev(`JSON.stringify(S.days[${JSON.stringify(k)}] || null)`)), out = {cal:0, p:0, c:0, f:0, meals:{}, sodium:0, fiber:0, vitD:0, mag:0, n:0};
     if(!dd) return out;
-    const MEAL_LIST = ["breakfast","lunch","dinner","snacks","supplements"];
+    const MEAL_LIST = ["breakfast","lunch","dinner","snacks","supplements","drinks"]; /* 2026.12.04-f: Drinks is a slot too */
     MEAL_LIST.forEach(m => ((dd.meals||{})[m]||[]).forEach(e => {
       out.cal += +e.cal||0; out.p += +e.p||0; out.c += +e.c||0; out.f += +e.f||0;
       out.meals[m] = (out.meals[m]||0) + (+e.cal||0); out.n++;

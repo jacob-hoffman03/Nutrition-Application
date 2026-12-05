@@ -196,7 +196,7 @@ function hlWoName(t){
    summary. Scans tag by tag (no DOM — a full XML parse of a 500 MB export would
    run the phone out of memory) and only slices out the attributes it needs. */
 function hlParser(){
-  const add = {}, avg = {}, hr = {}, sleep = {}, stand = {}, act = {}, wo = {}, woSeen = {}, srcs = {};
+  const add = {}, avg = {}, hr = {}, sleep = {}, bed = {}, stand = {}, act = {}, wo = {}, woSeen = {}, srcs = {};
   const events = [], wlist = [], mass = {}, fat = {}, me = {dob:"", sex:""}, aeW = {};
   let carry = "", exportDate = "", cur = null, recs = 0, any = false, height = null, curWo = null;
   function bump(map, key, sub, v){ const o = map[key] || (map[key] = {}); o[sub] = (o[sub]||0) + v; }
@@ -231,7 +231,15 @@ function hlParser(){
       const s = hlAttr(buf, "startDate", i, j), e = hlAttr(buf, "endDate", i, j);
       const mins = (hlMs(e)-hlMs(s))/60000;
       if(!(mins>0 && mins<1440)) return;
-      bump(sleep, e.slice(0,10), hlAttr(buf, "sourceName", i, j) || "?", mins); recs++; return;
+      const night = e.slice(0,10), src = hlAttr(buf, "sourceName", i, j) || "?";
+      bump(sleep, night, src, mins);
+      /* 2026.12.04-f: when you fell asleep, as clock hours on the night's scale (23.5 = 11:30 pm,
+         24.5 = 12:30 am), so the Drinks panel can time caffeine and alcohol from your own bedtime.
+         Only 6 pm to 6 am counts: an afternoon nap isn't a bedtime. */
+      const sd = s.slice(0,10), hh = +s.slice(11,13) + (+s.slice(14,16))/60;
+      const at = sd===night ? 24+hh : (sd<night && hlMs(e)-hlMs(s) < 864e5 ? hh : NaN);
+      if(at>=18 && at<=30){ const o = bed[night] || (bed[night] = {}); if(!(o[src]<=at)) o[src] = at; }
+      recs++; return;
     }
     if(type===HL_T_STAND){
       if(hlAttr(buf, "value", i, j)!=="HKCategoryValueAppleStandHourStood") return;
@@ -371,11 +379,12 @@ function hlParser(){
     for(const day in hr){ const o = hr[day], d = D(day); d.hrn = o.n; d.hra = o.s/o.n; d.hrl = o.lo; d.hrh = o.hi; }
     for(const k in avg) for(const day in avg[k]){ const o = avg[k][day]; D(day)[k] = o.s/o.n; }
     /* under 2 hours is a fragment the watch synced (0.3 h on a real export), not a night's sleep */
-    for(const day in sleep){ let b = 0; for(const s in sleep[day]) b = Math.max(b, sleep[day][s]); if(b>=120) D(day).slp = b/60; }
+    for(const day in sleep){ let b = 0, src = ""; for(const s in sleep[day]) if(sleep[day][s]>b){ b = sleep[day][s]; src = s; }
+      if(b>=120){ D(day).slp = b/60; if(bed[day] && bed[day][src]!=null) D(day).bed = bed[day][src]; } }
     for(const day in wo){ const d = D(day); d.wo = wo[day].n; d.wom = wo[day].m; }
     for(const day in mass){ const d = D(day); d.bm = mass[day].v; d.bmt = mass[day].t; }
     for(const day in fat) D(day).bf = fat[day].v;
-    const DP = {st:0, ae:0, be:0, mg:0, ex:0, sh:0, fl:0, di:2, hrn:0, hra:1, hrl:0, hrh:0, rhr:1, whr:1, hrv:1, vo2:1, hrr:1, rr:1, spo:1, afb:1, slp:2, wo:0, wom:0, bm:1, bf:1};
+    const DP = {st:0, ae:0, be:0, mg:0, ex:0, sh:0, fl:0, di:2, hrn:0, hra:1, hrl:0, hrh:0, rhr:1, whr:1, hrv:1, vo2:1, hrr:1, rr:1, spo:1, afb:1, slp:2, bed:2, wo:0, wom:0, bm:1, bf:1};
     for(const day in days){ const d = days[day]; for(const k in d) if(k!=="bmt") d[k] = r(d[k], DP[k]==null ? 1 : DP[k]); }
     const ks = Object.keys(days).sort();
     ks.slice(0, Math.max(0, ks.length-HL_KEEP)).forEach(k=>{ delete days[k]; });

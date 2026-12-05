@@ -9,8 +9,8 @@ function openSheet(meal){
   document.getElementById("sheetSearch").value = "";
   document.getElementById("sheetQuick").style.display = "none";
   document.getElementById("sheetQuickToggle").textContent = "+ Quick add calories";
-  sheetTab = "recent"; sheetSort = "time";
-  document.querySelectorAll("#sheetTabs .segtab").forEach(t=>t.classList.toggle("sel", t.dataset.t==="recent"));
+  sheetTab = sheetMeal==="drinks" ? "drinks" : "recent"; sheetSort = "time"; /* 2026.12.04-f: + on Drinks opens your drinks */
+  document.querySelectorAll("#sheetTabs .segtab").forEach(t=>t.classList.toggle("sel", t.dataset.t===sheetTab));
   document.getElementById("sheetSort").value = "time";
   showSearch(); renderSheetResults("");
   sheetBody().scrollTop = 0;
@@ -153,10 +153,11 @@ function paintSheetSmart(q){
   let h = "";
   /* 2026.11.30-g: whole meals built from foods you eat together (js/meals.js) replace
      the single-food "Fill the gap" rows; they're sized to what's left for this meal */
-  sheetMealIdeas = typeof mealIdeas==="function" && sheetMeal!=="supplements" ? mealIdeas(sheetMeal, viewDate(), 4) : [];
+  const noIdeas = sheetMeal==="supplements" || sheetMeal==="drinks"; /* 2026.12.04-f: Drinks gets your drinks, not meals */
+  sheetMealIdeas = typeof mealIdeas==="function" && !noIdeas ? mealIdeas(sheetMeal, viewDate(), 4) : [];
   /* 2026.12.01-b: the meal your goal plan puts here (js/meals.js dayPlan) leads the list —
      built from your saved foods and sized to your Bulk / Lean bulk / Maintain goal */
-  if(typeof dayPlan==="function" && sheetMeal!=="supplements"){
+  if(typeof dayPlan==="function" && !noIdeas){
     const dp = dayPlan(viewDate()), pm = dp.meals && dp.meals.find(m=>m.slot===sheetMeal);
     /* 2026.12.02-b: the plan's other options come next, so swiping right gives more meals to pick from */
     const same = (x, y)=>x.key.replace(/^plan\u0001/,"").split("\u0001").sort().join("\u0001")===y.key.replace(/^plan\u0001/,"").split("\u0001").sort().join("\u0001");
@@ -171,7 +172,8 @@ function paintSheetSmart(q){
     h += '<div class="flabel mealrowhead" style="margin:6px 0 6px"><span>'+(sickHd ? "Sick day · easy meals for " : "Meals for ")+esc((MEAL_LABEL[sheetMeal]||"").toLowerCase())+'</span>'+swipeCountHtml(sheetMealIdeas.length)+'</div><div class="mealrow">' + sheetMealIdeas.map((m,i)=>mealCardHtml(m, i)).join("") + '</div>';
   if(sheetMeal==="supplements" && typeof suppPlan==="function") h += suppPlanHtml(viewDate());
   /* the Supplements sheet's go-tos are supplements only (they used to list foods there) */
-  const gotos = gotoFoods(sheetMeal).filter(r=>sheetMeal!=="supplements" || (r.f && r.f.kind==="supp")).slice(0, 3);
+  const gotos = gotoFoods(sheetMeal).filter(r=>sheetMeal==="drinks" ? (r.f && typeof drinkType==="function" && !!drinkType(r.f) && !hyIsAlc(r.f)) /* never suggests alcohol */
+    : sheetMeal!=="supplements" || (r.f && r.f.kind==="supp")).slice(0, 3);
   if(gotos.length)
     h += '<div class="flabel" style="margin:'+(sheetMealIdeas.length ? 14 : 6)+'px 0 2px">Go-tos · '+esc(MEAL_LABEL[sheetMeal]||"")+'</div>' + gotos.map(r=>sheetRowHtml(r.f, r.reason)).join("");
   smart.innerHTML = h; smart.style.display = h ? "" : "none";
@@ -274,6 +276,7 @@ function renderSheetResults(q0){
   let list = sheetTab==="recent" ? recentFoods()
     : sheetTab==="favorites" ? S.favorites.map(n=>findFood(n)).filter(Boolean) /* by name: resolves custom + verified */
     : sheetTab==="supps" ? allFoods().filter(f=>f.kind==="supp") /* his whole stack, defaults + custom — never buried in All (2026.10.14-i) */
+    : sheetTab==="drinks" && typeof dkSheetFoods==="function" ? dkSheetFoods() /* 2026.12.04-f: by type, most-used first */
     : myFoods(); /* All: your saved foods first (newest first), then other foods you've logged */
   if(q && sheetTab==="recent") list = myFoods(); /* searching from Recent covers every food of yours, not just the last two weeks */
   if(q) list = list.filter(f => f.n.toLowerCase().includes(q) || (f.loc||"").toLowerCase().includes(q)); /* searching a place finds its foods too */
@@ -284,8 +287,12 @@ function renderSheetResults(q0){
   /* 2026.11.30-h: blank slate. Fuel's built-in list never surfaces here: search and All
      cover only your foods, saved or logged (built-ins still resolve old entries by name). */
   const verHtml = "";
-  box.innerHTML = verHtml + list.map(f=>sheetRowHtml(f, GOAL_SORTS[sheetSort] && f.kind!=="supp" ? esc(goalFoodReason(f, sheetSort)) : "")).join("") ||
-    '<div class="empty">No matches for &ldquo;'+esc(rawQ)+'&rdquo;.<br><button class="ghostbtn" id="emptyCreate" style="margin-top:10px">Create &ldquo;'+esc(rawQ)+'&rdquo; as new food</button></div>';
+  const rowOf = f=>sheetRowHtml(f, GOAL_SORTS[sheetSort] && f.kind!=="supp" ? esc(goalFoodReason(f, sheetSort)) : "");
+  const isDk = sheetTab==="drinks";
+  box.innerHTML = verHtml + (isDk && !q && sheetSort==="time" && typeof dkSheetHtml==="function" ? dkSheetHtml(list, rowOf) : list.map(rowOf).join("")) ||
+    (isDk && !q ? '<div class="empty">No drinks yet. Save your coffee, energy drinks, shakes, water bottles, beer and cocktails once, and they’re one tap from here and on Drinks.<br><button class="ghostbtn" id="emptyCreate" style="margin-top:10px">+ Create new drink</button></div>'
+    : '<div class="empty">No matches for &ldquo;'+esc(rawQ)+'&rdquo;.<br><button class="ghostbtn" id="emptyCreate" style="margin-top:10px">Create &ldquo;'+esc(rawQ)+'&rdquo; as new '+(isDk ? "drink" : "food")+'</button></div>');
+  const sc = document.getElementById("sheetCreate"); if(sc) sc.textContent = isDk ? "+ Create new drink" : "+ Create new food";
   const ec = document.getElementById("emptyCreate");
   if(ec) ec.onclick = ()=>openCustomFromSheet(rawQ);
   box.querySelectorAll(".aplus").forEach(b=>b.onclick=e=>{ e.stopPropagation(); const f=findFood(b.dataset.n); if(!f) return; if(sheetTab==="favorites") quickLog(f); else openDetail(f); }); /* favorites + = one-tap re-log with Undo; elsewhere + opens the serving-size panel */
@@ -298,9 +305,17 @@ function buildEntry(f, qty, eq){
   if(dayOffset===0) e.t = Date.now(); /* log-time stamp drives tired-model recency; backfills stay untimed */
   return e;
 }
+/* where a food logs by default: supplements to Supplements, drinks to Drinks (2026.12.04-f), else the
+   meal you opened; a food picked from the Drinks + (a banana) goes to Snacks */
+function mealFor(f){
+  if(f.kind==="supp") return "supplements";
+  if(f.kind==="drink") return "drinks";
+  if(sheetMeal==="drinks" && !(typeof drinkType==="function" && drinkType(f))) return "snacks";
+  return sheetMeal;
+}
 /* favorites one-tap re-log: remembered serving straight into the diary, Undo toast */
 function quickLog(f){
-  const meal = f.kind==="supp" ? "supplements" : sheetMeal;
+  const meal = mealFor(f);
   const d = day();
   const ls0 = S.lastServ && S.lastServ[f.n];
   const e = buildEntry(f, round2(lastServServings(f, ls0)), ls0 && ls0.u!=="serv" ? {q:ls0.q, u:ls0.u} : null);
@@ -345,7 +360,7 @@ document.getElementById("qAddBtn").onclick = ()=>{
   });
 };
 function addToTray(f, qty, meal, eq){
-  const m = meal || (f.kind==="supp" ? "supplements" : sheetMeal);
+  const m = meal || mealFor(f);
   const ex = tray.find(t=>t.n===f.n && t.meal===m);
   if(ex){ ex.qty = Math.round((ex.qty+qty)*10000)/10000; ex.eq = ex.eq && eq && ex.eq.u===eq.u ? {q:round2(ex.eq.q+eq.q), u:eq.u} : null; }
   else tray.push({n:f.n, qty, meal:m, eq:eq||null});
@@ -382,13 +397,16 @@ let customFromSheet = false;
 function openCustomFromSheet(presetName){
   closeSheet(); resetCustomForm(); customFromSheet = true;
   if(presetName) document.getElementById("cName").value = presetName;
+  cStartAsDrink();
   document.getElementById("csheet").classList.add("open");
 }
 document.getElementById("sheetCreate").onclick = ()=>openCustomFromSheet();
+/* 2026.12.04-f: from the Drinks tab, a new food starts as a drink */
+function cStartAsDrink(){ if(sheetTab==="drinks"){ const b = document.querySelector('#cKindChips [data-kind="drink"]'); if(b) b.click(); } }
 function showSearch(){
   document.getElementById("sheetSearchWrap").style.display = "";
   document.getElementById("sheetDetail").style.display = "none";
-  document.getElementById("sheetTitle").textContent = "Add food";
+  document.getElementById("sheetTitle").textContent = sheetMeal==="drinks" ? "Add drink" : "Add food";
   renderSheetResults(document.getElementById("sheetSearch").value);
   paintTray();
 }
@@ -448,7 +466,7 @@ function setDMode(m){
 }
 function openDetail(f){
   if(!f) return;
-  sheetFood = f; dMeal = f.kind==="supp" ? "supplements" : sheetMeal;
+  sheetFood = f; dMeal = mealFor(f);
   dGramPer = foodGrams(f); dUnit = "serv"; dQty = 1; dMode = "serv";
   var ls = (S.lastServ||{})[f.n];
   if(ls && ls.q>0 && ls.q<100000){
@@ -469,7 +487,11 @@ function openDetail(f){
   document.getElementById("dSub").textContent = Math.round(f.cal)+" kcal · "+f.s+gTxt+(f.wt && +f.yld>0 ? " · label is "+(f.wt==="raw" ? "raw" : "cooked")+" weight" : "");
   paintDThumb(f);
   const dm = document.getElementById("dMeals"); dm.innerHTML = "";
-  MEALS.forEach(m=>{
+  /* 2026.12.04-f: a drink picks from Drinks and the meals; a food from the five meal slots */
+  const dkish = f.kind==="drink" || (typeof drinkType==="function" && !!drinkType(f));
+  const slots = dkish ? ["drinks","breakfast","lunch","dinner","snacks"] : MEALS.filter(m=>m!=="drinks");
+  if(slots.indexOf(dMeal)<0) dMeal = slots[0]==="drinks" ? "drinks" : "snacks";
+  slots.forEach(m=>{
     const b = document.createElement("button");
     b.className = "micon"+(m===dMeal?" sel":"");
     b.innerHTML = '<i class="micoi" style="background:'+MEAL_TINT[m]+'">'+MEAL_ICON[m]+"</i><span>"+m[0].toUpperCase()+m.slice(1)+"</span>"; /* 2026.12.02-s: on its meal colour */
@@ -835,6 +857,7 @@ function cGrocFollow(){
   paintCGroc();
 }
 let cEditing = null; // name of the custom food being edited (null = creating a new one)
+let cDt = "", cDtTouched = false, cAbvTouched = false, cMlTyped = false; /* a drink's type, and which drink fields you've typed (2026.12.04-f) */
 let cForkOf = null; // built-in food being forked into a custom one on save (2026.10.14-i)
 function editCustomFood(name){
   const cust = S.customFoods.find(x=>x.n===name);
@@ -843,15 +866,10 @@ function editCustomFood(name){
   resetCustomForm();
   cForkOf = cust ? null : name; /* built-in: saving forks it into a custom food and hides the original */
   cEditing = cust ? name : null;
-  const isSupp = f.kind==="supp";
-  cKind = isSupp ? "supp" : "food";
+  const isSupp = f.kind==="supp", isDrink = f.kind==="drink";
+  cKind = isSupp ? "supp" : isDrink ? "drink" : "food";
   document.querySelectorAll("#cKindChips .chip").forEach(x=>x.classList.toggle("sel", x.dataset.kind===cKind));
-  document.getElementById("cSuppSec").style.display = isSupp ? "" : "none";
-  document.getElementById("cFoodServSec").style.display = isSupp ? "none" : "";
-  document.getElementById("cCookSec").style.display = isSupp ? "none" : "";
-  document.getElementById("cFoodNutrSec").style.display = isSupp ? "none" : "";
-  document.getElementById("cSuppNutrSec").style.display = isSupp ? "" : "none";
-  document.getElementById("cCal").placeholder = isSupp ? "0" : "Required";
+  cShowKind();
   if(isSupp){
     if(f.unit && SUPP_UNITS.includes(f.unit)) cUnit = f.unit;
     document.querySelectorAll("#cUnitChips .chip").forEach(x=>x.classList.toggle("sel", x.dataset.u===cUnit));
@@ -870,6 +888,13 @@ function editCustomFood(name){
   cWt = (f.wt==="raw" || f.wt==="cooked") ? f.wt : ""; cWtTouched = true;
   document.getElementById("cYld").value = +f.yld>0 ? Math.round(f.yld*1000)/10 : ""; cYldTouched = +f.yld>0;
   paintCWt();
+  if(isDrink){ /* 2026.12.04-f: its type, caffeine and strength as saved */
+    cLiq = true; cLiqTouched = true; cMlTyped = true;
+    cDt = DK_TYPE && DK_TYPE[f.dt] ? f.dt : ""; cDtTouched = !!cDt;
+    document.getElementById("cCaf").value = f.caf!=null && f.caf!=="" ? f.caf : "";
+    document.getElementById("cAbv").value = +f.abv>0 ? f.abv : ""; cAbvTouched = +f.abv>0;
+    paintCLiq(); paintCDrink();
+  }
   document.getElementById("cPrice").value = f.pr || "";
   document.getElementById("cPServ").value = f.ps || "";
   document.getElementById("cLoc").value = f.loc || "";
@@ -929,11 +954,9 @@ function resetCustomForm(){
   setCPhoto("");
   cKind = "food"; cUnit = "capsule"; cFoodUnit = "g";
   document.querySelectorAll("#cKindChips .chip").forEach(x=>x.classList.toggle("sel", x.dataset.kind==="food"));
-  document.getElementById("cSuppSec").style.display = "none";
-  document.getElementById("cFoodServSec").style.display = "";
-  document.getElementById("cCookSec").style.display = "";
-  document.getElementById("cFoodNutrSec").style.display = "";
-  document.getElementById("cSuppNutrSec").style.display = "none";
+  cShowKind();
+  cDt = ""; cDtTouched = false; cAbvTouched = false; cMlTyped = false;
+  document.getElementById("cCaf").value = ""; document.getElementById("cAbv").value = "";
   document.querySelectorAll("#cFoodUnitChips .chip").forEach(x=>x.classList.toggle("sel", x.dataset.u==="g"));
   document.querySelectorAll("#cUnitChips .chip").forEach(x=>x.classList.toggle("sel", x.dataset.u==="capsule"));
   document.getElementById("cNutrRows").innerHTML = ""; cNutrSeed = "";
@@ -993,7 +1016,7 @@ document.getElementById("cSave").onclick = ()=>{
   if(cKind==="combo"){ comboSave(); return; } /* 2026.12.02-aa: made of foods (js/combos.js) */
   const n = document.getElementById("cName").value.trim();
   if(!n){ alert("Give it a name."); return; }
-  const isSupp = cKind==="supp";
+  const isSupp = cKind==="supp", isDrink = cKind==="drink";
   const cal = parseFloat(document.getElementById("cCal").value)||0;
   /* 2026.12.01-o: 0 kcal is a real answer (black coffee, water, diet drinks). Only a blank box is refused. */
   if(!isSupp && document.getElementById("cCal").value.trim()===""){ alert("Enter the calories. Black coffee, water and diet drinks are 0 — type 0."); return; }
@@ -1004,7 +1027,7 @@ document.getElementById("cSave").onclick = ()=>{
   if(!cEditing && S.customFoods.some(x=>x.n===n)){ alert("You already have a food called \""+n+"\". Give this one a different name."); return; }
   /* grams per serving (2026.12.01-c): required for food, optional for supplements */
   /* liquid: the volume and density are typed, grams = volume x density (2026.12.01-d) */
-  const liq = !isSupp && cLiq;
+  const liq = !isSupp && (cLiq || isDrink); /* a drink is always measured by volume */
   let mlIn = 0, densIn = 0;
   if(liq){
     const v = parseFloat(document.getElementById("cMl").value) || 0;
@@ -1018,7 +1041,7 @@ document.getElementById("cSave").onclick = ()=>{
   if(gIn>0 && gIn>5000){ alert("Grams per serving looks too big ("+gIn+" g). Enter the weight of one serving in grams."); return; }
   /* raw or cooked: the yield is grams cooked from 100 g raw */
   let yld = 0;
-  if(!isSupp && cWt){
+  if(!isSupp && !isDrink && cWt){
     yld = (parseFloat(document.getElementById("cYld").value) || 0)/100;
     if(!(yld>=0.1 && yld<=6)){ alert("Enter how many grams cooked you get from 100 g raw (for example 75 for chicken, 300 for rice), or choose \"As sold\"."); return; }
   }
@@ -1040,6 +1063,17 @@ document.getElementById("cSave").onclick = ()=>{
     nutrs = FOOD_ALL_ROWS.filter(([id])=>!FOOD_MACRO_IDS.includes(id))
       .map(([id,n,u])=>({n, amt:pctAmt(n,id), u})).filter(x=>x.amt>0);
   }
+  /* 2026.12.04-f: a drink's type, caffeine (mg per serving) and, for alcohol, its strength */
+  let dt = "", caf = null, abv = 0;
+  if(isDrink){
+    dt = cDt || (typeof drinkType==="function" && drinkType({n})) || "soft";
+    const cafTxt = document.getElementById("cCaf").value.trim();
+    if(cafTxt!==""){ caf = parseFloat(cafTxt); if(!(caf>=0 && caf<=1500)){ alert("Caffeine is the milligrams in one serving, from the label (a cup of coffee is about 100). Leave it blank to use a typical amount."); document.getElementById("cCaf").focus(); return; } }
+    if(dt==="alcohol"){
+      abv = parseFloat(document.getElementById("cAbv").value);
+      if(!(abv>0 && abv<=80)){ alert("Enter the alcohol % (ABV) from the label: beer is about 5, wine 12, spirits 40."); document.getElementById("cAbv").focus(); return; }
+    }
+  }
   /* Serving-size plausibility: if the calories/macros can't physically fit the
      serving, the serving size is probably too small (Atwater: 4/4/9 kcal/g, fat max ~9). */
   const servG = gIn>0 ? gIn : servingGrams(sTxt), issues = [];
@@ -1051,9 +1085,14 @@ document.getElementById("cSave").onclick = ()=>{
     if(macroG > servG*1.05) issues.push(`Protein + carbs + fat add up to ${r1(macroG)} g, but the serving is only ${r1(servG)} g — the serving size has to be bigger (or the macros smaller).`);
     if(cal>0 && cal/servG > 9.5) issues.push(`${r1(cal)} kcal in a ${r1(servG)} g serving is ${(cal/servG).toFixed(1)} kcal/g — even pure fat is only 9 kcal/g. The serving size has to be bigger.`);
   }
-  const expKcal = 4*mp+4*mc+9*mf;
-  if(cal>0 && expKcal>0 && Math.abs(cal-expKcal) > Math.max(30, 0.25*Math.max(cal,expKcal)))
-    issues.push(`Your macros work out to about ${Math.round(expKcal)} kcal (4/4/9 math), but you entered ${r1(cal)} kcal — double-check for a typo.`);
+  /* alcohol carries 7 kcal a gram outside the macros (ethanol 0.789 g per mL) */
+  const alcG = isDrink && abv>0 ? mlIn*abv/100*0.789 : 0, alcK = alcG*7;
+  const expKcal = 4*mp+4*mc+9*mf + alcK;
+  if(alcK>0 && cal < alcK*0.85)
+    issues.push(`At ${r1(abv)}% a ${Math.round(mlIn)} mL serving has ${Math.round(alcG)} g of alcohol: about ${Math.round(alcK)} kcal from the alcohol alone (7 kcal a gram), but you entered ${r1(cal)} kcal.`);
+  else if(cal>0 && expKcal>0 && Math.abs(cal-expKcal) > Math.max(30, 0.25*Math.max(cal,expKcal)))
+    issues.push(`Your macros work out to about ${Math.round(expKcal)} kcal (4/4/9 math${alcK>0 ? " plus the alcohol" : ""}), but you entered ${r1(cal)} kcal — double-check for a typo.`);
+  if(caf>400) issues.push(`${r1(caf)} mg of caffeine in one serving is more than the 400 mg a day limit. Check the label.`);
   if(issues.length && !confirm(issues.join("\n\n")+"\n\nSave anyway?")) return;
   /* Price: whole-package price + servings per package → cost per serving. */
   const cPr = parseFloat(document.getElementById("cPrice").value)||0;
@@ -1062,11 +1101,12 @@ document.getElementById("cSave").onclick = ()=>{
   const cLocTxt = document.getElementById("cLoc").value.trim();
   const rec = {n, s:sTxt,
     cal, p, c, f, img:cPhotoData, pr:cPr, ps:cPs,
-    kind:isSupp?"supp":"food", unit:isSupp?cUnit:null, when:isSupp && cWhen ? cWhen : undefined, nutrs, xw:isSupp && document.getElementById("cXW").checked,
+    kind:isSupp?"supp":isDrink?"drink":"food", unit:isSupp?cUnit:null, when:isSupp && cWhen ? cWhen : undefined, nutrs, xw:isSupp && document.getElementById("cXW").checked,
     createdAt: Date.now()}; /* Recent tab shows fresh creations immediately (2026.09.24-x) */
   if(gIn>0) rec.g = Math.round(gIn*10)/10;
   if(liq){ rec.mlS = Math.round(mlIn*10)/10; rec.dens = densIn; }
-  if(!isSupp && cWt && yld>0){ rec.wt = cWt; rec.yld = Math.round(yld*1000)/1000; }
+  if(!isSupp && !isDrink && cWt && yld>0){ rec.wt = cWt; rec.yld = Math.round(yld*1000)/1000; }
+  if(isDrink){ rec.dt = dt; if(caf!=null) rec.caf = Math.round(caf*10)/10; if(abv>0) rec.abv = Math.round(abv*10)/10; }
   if(cLocTxt) rec.loc = cLocTxt; /* restaurant or store; absent = homemade (2026.10.13-a) */
   rec.groc = !!cGroc; /* grocery item or not (2026.11.30-j) */
   if(cEditing){
@@ -1172,6 +1212,11 @@ document.getElementById("cServ").addEventListener("input", e=>{ e.target.dataset
 function paintCGrams(){
   const gEl = document.getElementById("cGrams"), hint = document.getElementById("cGHint");
   gEl.placeholder = cKind==="supp" ? "Optional" : "Required";
+  if(cKind==="drink"){ /* 2026.12.04-f: "12 fl oz" or "1 can (16 fl oz)" fills the volume until you type one */
+    const mv0 = massVolume(document.getElementById("cServ").value);
+    if(mv0>0 && !cMlTyped) setCMl(mv0);
+    syncLiquidGrams(); paintCDrink(); return;
+  }
   const sTxt = document.getElementById("cServ").value, mg = massGrams(sTxt);
   /* a serving named by volume ("1 cup (240 mL)", "8 fl oz") starts a liquid, unless you chose weight */
   const mv = massVolume(sTxt), liquidName = !!liquidDensity(document.getElementById("cName").value);
@@ -1244,7 +1289,7 @@ document.querySelectorAll("#cMlUnitChips .chip").forEach(c=>c.onclick=()=>{
   document.getElementById("cMl").placeholder = cMlUnit==="floz" ? "e.g. 8" : "e.g. 240";
   paintCLiq();
 });
-document.getElementById("cMl").addEventListener("input", syncLiquidGrams);
+document.getElementById("cMl").addEventListener("input", ()=>{ cMlTyped = true; syncLiquidGrams(); paintCDrink(); });
 document.getElementById("cDens").addEventListener("input", ()=>{ cLiqTouched = true; cDensTouched = true; syncLiquidGrams(); paintCLiq(); });
 /* the density box says what's wrong with the number, as you type (grams need 0.5–2 g per mL) */
 function paintCDensHint(){
@@ -1284,18 +1329,66 @@ cQtyBox.querySelectorAll(".chip").forEach(c=>c.onclick=()=>{
   sv.value = c.dataset.q+" "+(unitTxt || (cKind==="supp" ? cUnit : cFoodUnit));
   paintCGrams();
 });
+/* which parts of the form each kind uses (2026.12.04-f: a drink is a food measured by volume, plus
+   its type, caffeine and strength) */
+function cShowKind(){
+  const k = cKind, food = k==="food", drink = k==="drink", supp = k==="supp";
+  document.getElementById("cSuppSec").style.display = supp ? "" : "none";
+  document.getElementById("cFoodServSec").style.display = food ? "" : "none";
+  document.getElementById("cCookSec").style.display = food ? "" : "none";
+  document.getElementById("cFoodNutrSec").style.display = food || drink ? "" : "none";
+  document.getElementById("cSuppNutrSec").style.display = supp ? "" : "none";
+  document.getElementById("cDrinkSec").style.display = drink ? "" : "none";
+  document.getElementById("cVolChips").style.display = drink ? "none" : "";
+  document.getElementById("cCal").placeholder = supp ? "0" : "Required";
+  if(!cEditing && !cForkOf) document.querySelector("#csheet h2").textContent = drink ? "Create Drink" : "Create Custom Food";
+}
+const C_ABV_PRESETS = [["Light beer",4.2],["Beer",5],["IPA",6.5],["Wine",12],["Liqueur",25],["Spirits",40]];
+function cMlNow(){ const v = parseFloat(document.getElementById("cMl").value)||0; return cMlUnit==="floz" ? v*29.5735 : v; }
+/* a drink starts as a 12 fl oz (355 mL) can, measured by volume */
+function cDrinkStart(){
+  cLiq = true; cLiqTouched = true;
+  if(!document.getElementById("cMl").value){ cMlUnit = waterMet() ? "ml" : "floz"; document.getElementById("cMl").placeholder = cMlUnit==="floz" ? "e.g. 12" : "e.g. 355"; }
+  const sv = document.getElementById("cServ");
+  if(!sv.dataset.dirty) sv.value = waterMet() ? "355 mL" : "12 fl oz";
+  const mv = massVolume(sv.value); if(mv>0 && !cMlTyped) setCMl(mv);
+  if(!document.getElementById("cDens").value) document.getElementById("cDens").value = (liquidDensity(document.getElementById("cName").value)||{d:1}).d;
+  paintCLiq(); paintCDrink();
+}
+function paintCDrink(){
+  const box = document.getElementById("cDtChips"); if(!box || cKind!=="drink" || typeof DK_TYPES==="undefined") return;
+  const name = document.getElementById("cName").value;
+  if(!cDtTouched) cDt = (name.trim() ? drinkType({n:name}) : "") || "";
+  box.innerHTML = DK_TYPES.map(t=>`<button type="button" class="chip${t.k===cDt ? " sel" : ""}" data-dt="${t.k}">${esc(t.l)}</button>`).join("");
+  box.querySelectorAll(".chip").forEach(b=>b.onclick = ()=>{ cDt = b.dataset.dt; cDtTouched = true; paintCDrink(); });
+  document.getElementById("cDtNote").textContent = !cDt ? "Pick one: Drinks groups them and knows what to check." : cDtTouched ? "" : "Picked from the name. Tap another to change it.";
+  const alc = cDt==="alcohol", abvEl = document.getElementById("cAbv");
+  document.getElementById("cAbvSec").style.display = alc ? "" : "none";
+  if(alc && !cAbvTouched){ const t = dkAbvFor(name); abvEl.value = t ? t.abv : ""; }
+  const av = parseFloat(abvEl.value), ml = cMlNow();
+  const ab = document.getElementById("cAbvChips");
+  ab.innerHTML = C_ABV_PRESETS.map(([l,v])=>`<button type="button" class="chip${Math.abs(av-v)<0.01 ? " sel" : ""}" data-abv="${v}">${l} ${v}%</button>`).join("");
+  ab.querySelectorAll(".chip").forEach(b=>b.onclick = ()=>{ abvEl.value = b.dataset.abv; cAbvTouched = true; paintCDrink(); });
+  const est = alc ? 0 : Math.round(drinkCafEst(name, ml, 1, cDt, "drink"));
+  const cafEl = document.getElementById("cCaf");
+  cafEl.placeholder = est>0 ? "≈ "+est : "Optional";
+  document.getElementById("cCafHint").textContent = alc ? "per serving · most alcohol has none" : est>0 ? "per serving, from the label · blank = about "+est+" mg, typical for this" : "per serving, from the label · blank = none";
+  const g = alc && av>0 && ml>0 ? ml*av/100*0.789 : 0;
+  document.getElementById("cDrinkNote").textContent = g>0 ? "= "+dkStdTxt(g/14)+" standard drink"+(dkStdTxt(g/14)==="1" ? "" : "s")+" per serving ("+Math.round(g)+" g of alcohol, "+Math.round(g*7)+" kcal from the alcohol alone)."
+    : cDt && !alc && ml>=60 ? "Counts "+waterFmt(Math.round(ml/HY_ML_OZ))+" toward your water." : "";
+}
+document.getElementById("cAbv").addEventListener("input", ()=>{ cAbvTouched = true; paintCDrink(); });
+document.getElementById("cName").addEventListener("input", ()=>{ if(cKind==="drink"){ paintCLiq(); paintCDrink(); } });
 document.querySelectorAll("#cKindChips .chip").forEach(c=>c.onclick=()=>{
+  const was = cKind;
   cKind = c.dataset.kind;
   document.querySelectorAll("#cKindChips .chip").forEach(x=>x.classList.toggle("sel", x===c));
-  document.getElementById("cSuppSec").style.display = cKind==="supp" ? "" : "none";
-  document.getElementById("cFoodServSec").style.display = cKind==="food" ? "" : "none";
-  document.getElementById("cCookSec").style.display = cKind==="food" ? "" : "none";
-  document.getElementById("cFoodNutrSec").style.display = cKind==="food" ? "" : "none";
-  document.getElementById("cSuppNutrSec").style.display = cKind==="supp" ? "" : "none";
-  document.getElementById("cCal").placeholder = cKind==="supp" ? "0" : "Required";
+  cShowKind();
   const sv = document.getElementById("cServ");
   if(cKind==="supp" && !sv.dataset.dirty) sv.value = "1 "+cUnit;
   else if(cKind==="food" && !sv.dataset.dirty) sv.value = "100 "+cFoodUnit;
+  if(cKind==="drink") cDrinkStart();
+  else if(was==="drink"){ cLiq = false; cLiqTouched = false; paintCLiq(); }
   if(cKind==="supp" && nutrRowsPristine()) seedNutrRows();
   if(cKind==="supp") paintCWhen();
   paintCGrams();
@@ -2613,7 +2706,7 @@ const wDisp = lb => wIsMet() ? Math.round(lb*KG_PER_LB*10)/10 : Math.round(lb*10
 const wToLb = v => wIsMet() ? v/KG_PER_LB : v;
 document.getElementById("wtGoalRow").addEventListener("keydown", e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); document.getElementById("wtGoalRow").click(); } });
 document.getElementById("wtGoalInfo").onclick = (e)=>{ e.stopPropagation(); openInfo("wtgoal"); };
-document.getElementById("waterInfo").onclick = ()=>openInfo("waterinfo");
+document.getElementById("waterInfo").onclick = ()=>typeof openDrinksInfo==="function" ? openDrinksInfo() : openInfo("waterinfo"); /* 2026.12.04-f: the Drinks sheet */
 var _si=document.getElementById("streakInfo"); if(_si) _si.onclick = ()=>openInfo("streakinfo");
 var _npi=document.getElementById("nicPhaseInfo"); if(_npi) _npi.onclick = ()=>openInfo("nicphase");
 var _api=document.getElementById("alcPhaseInfo"); if(_api) _api.onclick = ()=>openInfo("alcphase");
@@ -3629,6 +3722,7 @@ function infoContent(k){
   if(k==="calcheck") return {t:"How this checks your target", b:
     `<div class="irow">Needs <b>4+ weigh-ins spanning 2+ weeks</b> in the last 4 weeks. It splits that span into halves by date and compares the average weight of each half, which gives your real %/week against the target band (0.25–0.5%/week for lean gains, Iraki et al. 2019). A one-off reading more than 5% off its neighbours is left out.</div>
      <div class="irow">With <b>Adjust from my data</b> on (Calorie Goal), your goal follows your log and weigh-ins every day, so there's nothing to apply here. With it off, Fuel can nudge your surplus ±150 kcal when you're clearly off target, at most once every 3 weeks and only with your tap.</div>`};
+  if(k==="waterinfo" && typeof drinksInfo==="function") return drinksInfo(); /* 2026.12.04-f: Drinks, with today's numbers */
   if(k==="waterinfo") return {t:"Water target", b:
     `<div class="irow"><b>Auto</b> builds your target from maintenance + activity (<b>IOM 1.0–1.5 mL/kcal</b>) — that's the glasses count next to the title. Tap a bottle to log it.</div>
      <div class="irow"><b>Counts toward it:</b> your bottles plus drinks you log as food (milk, coffee, tea, juice, shakes, soup). Coffee hydrates like water at normal amounts (Killer 2014). Alcohol doesn't count.</div>

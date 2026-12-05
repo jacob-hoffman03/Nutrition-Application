@@ -40,7 +40,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ok(/Nothing logged yet: lunch, snacks/.test(doc.getElementById("aMealTable").textContent), "empty meals collapse to one line");
   ok(/Breakfast/.test(doc.getElementById("aSeg").getAttribute("aria-label")), "the bar has a text description");
   const cols = ev("Object.values(MEAL_SEG)");
-  ok(new Set(cols).size === 5 && !cols.includes("#ffab3d"), "five distinct meal colours (the old four oranges are gone)");
+  ok(new Set(cols).size === 6 && !cols.includes("#ffab3d") && cols.includes("#5aa2ff"), "six distinct colours: five meals plus Drinks in the water blue (the old four oranges are gone)");
   ok(doc.querySelectorAll("#aMacros .ana-mac").length === 3 && /Protein/.test(doc.getElementById("aMacros").textContent), "three macro rings");
   ok(doc.querySelectorAll("#aSplit .ana-srow").length === 2 && /Where today's calories came from/.test(doc.getElementById("aSplit").textContent), "today's calorie split against the goal split");
   const tops = [...doc.querySelectorAll("#aTop .ana-top b")].map(b => b.textContent).filter((x, i) => i % 2 === 0);

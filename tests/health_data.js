@@ -94,6 +94,7 @@ function parseText(text, chunk){
   ok(d.hrv === 50, "HRV read from a record with child elements");
   ok(d.spo === 97, "blood oxygen fraction 0.97 stored as 97%");
   ok(d.slp === 7, "sleep: Watch core+deep 7h beats iPhone 6.5h, in-bed time ignored, got " + d.slp);
+  ok(d.bed === 23, "bedtime (2026.12.04-f): the Watch's night started at 11 pm, kept from the source that won, got " + d.bed);
   ok(h.days["2026-11-15"].wo === 1 && h.days["2026-11-15"].wom === 45, "workout counted with minutes");
   ok(h.workouts.length && h.workouts[h.workouts.length - 1].t === "Traditional Strength Training", "workout type named for people");
   ok(h.events.length === 3, "three heart alerts kept, got " + h.events.length);
