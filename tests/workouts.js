@@ -123,6 +123,9 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   console.log("before and after: the Gain or lose tile glows");
   ev(`dayOffset = -1; renderDiary();`);
   ok($("wOutlook").classList.contains("fuel-short") && $("wOutlook").querySelector(".wf-badge"), "trained fasted yesterday: the tile glows red, with a dumbbell badge");
+  { const bd = $("wOutlook").querySelector(".wf-badge"), dr = $("wOutlook").querySelector(".dhead .dh-r");
+    ok(bd && bd.previousElementSibling && bd.previousElementSibling.id === "woAmt" && dr.querySelector(".dchev"), "the badge sits right after the reading, and the chevron stays (2026.12.05-d)");
+    ev(`renderDiary()`); ok($("wOutlook").querySelectorAll(".wf-badge").length === 1, "a repaint keeps one badge, never two"); }
   ok(/Around your workout/.test($("woBody").textContent) && $("woBody").querySelector(".wf-r.wf-low") && $("woBody").querySelector(".wf-r.wf-ok"), "inside: a before/after timeline, before short, after ✓");
   ok(/under-ate around your workout/.test($("wOutlook").querySelector(".dhead").getAttribute("aria-label")), "screen readers hear why it glows");
   /* a protein shake at 4:30 PM, 90 minutes before training (the id carries the time it was logged) */

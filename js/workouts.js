@@ -727,7 +727,9 @@ function woPaintFuel(ds){
   if(!al){ woFuelLast = ""; return; }
   box.classList.add("fuel-"+al.kind);
   const bd = document.createElement("span"); bd.className = "wf-badge"; bd.setAttribute("aria-hidden", "true"); bd.innerHTML = WF_BADGE;
-  box.appendChild(bd);
+  /* 2026.12.05-d: right after the reading ("Lost −0.37 lb ●"), centred in the row; it used to sit
+     pinned in the tile's corner, over the chevron */
+  const amt = hd && hd.querySelector(".wo-amt"); if(amt) amt.after(bd); else box.appendChild(bd);
   const html = woFuelHTML(ds, al);
   body.insertAdjacentHTML("afterbegin", html);
   /* replays its little entrance only when something changed, not on every diary repaint */

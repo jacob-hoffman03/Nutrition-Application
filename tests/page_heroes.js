@@ -74,6 +74,10 @@ const has = s => css.indexOf(s) >= 0;
   ok(has("#profPanels > .punit[data-pid=\"goals\"]:first-child{") && /#profPanels > \.punit\[data-pid="goals"\]:first-child\{[^}]*color-scheme:light/.test(css), "the plan panel keeps light colours in dark");
   ok(/:not\(:has\(#profReorderBtn\.on\)\) > \.pf-head\{[^}]*color-scheme:light/.test(css), "so does the header on it");
 
+  console.log("buttons fit what they hold (2026.12.05-d)");
+  ok(has(".dhead .dchev, .xrow .chev2{display:inline-flex; align-items:center; justify-content:center; width:1.1em; height:1.1em;"), "chevrons turn inside a square box");
+  ok(/@media \(max-width:350px\)\{[^@]*#mCaseGroups \.casegrid\{grid-template-columns:repeat\(3/.test(css), "small phones: three medals across");
+  ok(has(".dpair:not(:has(.dcard.open)) #wOutlook .wf-badge{width:16px; height:16px;") && !/\.wf-badge\{position:absolute/.test(css), "the badge isn't pinned to the tile's corner any more");
   ok(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""));
   console.log(`\n${pass} passed, ${fail} failed`);
   process.exit(fail ? 1 : 0);

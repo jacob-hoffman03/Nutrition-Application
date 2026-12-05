@@ -305,7 +305,8 @@ span.calday{cursor:default;}
 .pavatar img{width:100%; height:100%; object-fit:cover; display:block;}
 .pmeta{flex:1; min-width:0;}
 .pname{font-size:17px; font-weight:800; letter-spacing:-.2px;}
-.psub{font-size:12px; color:var(--muted); font-weight:600;}
+.psub{font-size:12px; color:var(--muted); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;} /* 2026.12.05-d: one line, so the strip keeps its height on small phones */
+.pname{white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
 .prow{display:flex; align-items:center; gap:14px;}
 .prow .pmeta{flex:1;}
 /* adherence wheel + progress photos (Settings profile) */
@@ -607,6 +608,9 @@ input[type=range]::-moz-range-thumb{width:22px; height:22px; border-radius:50%; 
 /* diary dropdown panels: collapsed rows, tap to expand */
 .dhead{cursor:pointer;-webkit-tap-highlight-color:transparent;}
 .dhead .dchev{transition:transform .18s ease;color:var(--muted);flex:none;}
+/* 2026.12.05-d: the chevron turns inside a square box, so it stays centred where it was and never
+   pokes past the row's edge when it points down */
+.dhead .dchev, .xrow .chev2{display:inline-flex; align-items:center; justify-content:center; width:1.1em; height:1.1em; line-height:1;}
 .dcard.open .dhead .dchev{transform:rotate(90deg);}
 .ddetail{display:none;}
 .dcard.open .ddetail{display:block;animation:ddIn .18s ease;}
@@ -1967,6 +1971,20 @@ details.wo-note{opacity:1; margin-top:10px;}
 .dpair:not(:has(.dcard.open)) .sicon.sm{width:26px; height:26px;}
 .dpair:not(:has(.dcard.open)) .sicon.sm svg{width:16px; height:16px;}
 .dpair:not(:has(.dcard.open)) .dh-r{flex:none;}
+/* 2026.12.05-d: the workout badge sits right after the reading ("Lost −0.37 lb ●"), in the row,
+   small enough to leave the title whole; the chevron stays */
+.dpair:not(:has(.dcard.open)) .dh-l .wo-amt{flex:none; white-space:nowrap;}
+.dpair:not(:has(.dcard.open)) #wOutlook .wf-badge{width:16px; height:16px; margin-left:-1px; box-shadow:0 0 0 1.5px var(--card), 0 0 8px rgba(var(--wfr),.5);}
+.dpair:not(:has(.dcard.open)) #wOutlook .wf-badge svg{width:10px; height:10px;}
+.dpair:not(:has(.dcard.open)) #wOutlook .dh-l:has(.wf-badge){gap:5px !important;}
+.dpair:not(:has(.dcard.open)) #wOutlook .dh-l b{flex:0 0 auto; max-width:60%;} /* the title keeps its room first */
+/* 2026.12.05-d: small phones (iPhone SE, 320 pt): the tile titles step down a size so they stay whole,
+   and the medal case drops to three across so a word like "adherence" fits its cell */
+@media (max-width:350px){
+  .dpair:not(:has(.dcard.open)) .dh-l b{font-size:13px;}
+  .dpair:not(:has(.dcard.open)) .dh-l{gap:5px !important;}
+  #mCaseGroups .casegrid{grid-template-columns:repeat(3, minmax(0,1fr));}
+}
 /* ============ WORKOUT PANEL (2026.12.02-i) ============
    Third diary panel, same look as the meal panels. Score text uses darker shades so it
    reads at 4.5:1 on white; bars and dots use the brighter ones. */
@@ -2076,12 +2094,10 @@ details.wo-note{opacity:1; margin-top:10px;}
   50%{box-shadow:var(--sh-1), 0 0 0 2px rgba(var(--wfr),.55), 0 0 20px 3px rgba(var(--wfr),.32);}
 }
 @keyframes wfText{0%,100%{text-shadow:0 0 0 rgba(var(--wfr),0);} 50%{text-shadow:0 0 10px rgba(var(--wfr),.75), 0 0 2px rgba(var(--wfr),.5);}}
-.wf-badge{position:absolute; top:9px; right:9px; width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:var(--wf); color:#fff; box-shadow:0 0 0 2px var(--card), 0 0 10px rgba(var(--wfr),.55); pointer-events:none; transition:opacity .2s ease;}
+.wf-badge{position:relative; flex:none; width:20px; height:20px; border-radius:50%; display:flex; align-items:center; justify-content:center; background:var(--wf); color:#fff; box-shadow:0 0 0 2px var(--card), 0 0 10px rgba(var(--wfr),.55); pointer-events:none; transition:opacity .2s ease;}
 .wf-badge svg{width:12px; height:12px;}
 #wOutlook.fuel-ok .wf-badge, #wOutlook.fuel-plan .wf-badge{box-shadow:0 0 0 2px var(--card);}
-#wOutlook.open .wf-badge{opacity:0;}
-#wOutlook[class*="fuel-"] .dh-l{padding-right:22px;}
-#wOutlook.open[class*="fuel-"] .dh-l{padding-right:0;}
+#wOutlook.open .wf-badge{display:none;}
 @media (prefers-reduced-motion: reduce){
   #wOutlook.fuel-due, #wOutlook.fuel-short{animation:none; box-shadow:var(--sh-1), 0 0 0 2px rgba(var(--wfr),.5), 0 0 14px 2px rgba(var(--wfr),.25);}
   #wOutlook.fuel-due #woVal, #wOutlook.fuel-short #woVal{animation:none; text-shadow:0 0 8px rgba(var(--wfr),.6);}
@@ -2838,7 +2854,7 @@ input[type=range]::-moz-range-thumb{border-color:var(--acc-ink);}
 .mcell .mc-art{width:54px; height:54px; display:block; position:relative; margin-bottom:6px;}
 .mcell b{font-size:11px; font-weight:600; line-height:1.25; color:var(--ink); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; max-width:100%; overflow-wrap:anywhere;}
 .mcell:not(.on) b{color:light-dark(#5d5d68, #b5b5b7);}
-.mcell small{font-size:11px; color:var(--muted); line-height:1.3; max-width:100%; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:break-word;}
+.mcell small{font-size:11px; color:var(--muted); line-height:1.3; max-width:100%; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:anywhere;} /* 2026.12.05-d: a long word wraps instead of being cut */
 .mcell .mx{position:absolute; top:-2px; right:-6px; background:var(--ink); color:light-dark(#fff, #1c1c1e); font-size:9.5px; font-weight:700; font-style:normal; line-height:1; border-radius:4px; padding:3px 4px;}
 /* the app's own ask sheet (2026.12.04-k): above every other sheet, the photo viewer and the toast */
 .sheet.ask{z-index:210;}
