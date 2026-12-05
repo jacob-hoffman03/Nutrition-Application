@@ -25,7 +25,9 @@
 <link rel="preload" href="fonts/poppins-latin-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=2026.12.04-i">
+<!-- 2026.12.04-j: Light / Dark / Auto, set before the page draws so a dark phone never flashes white -->
+<script src="js/theme.js?v=2026.12.04-j"></script>
+<link rel="stylesheet" href="styles.css?v=2026.12.04-j">
 </head>
 <body>
 <div id="app">
@@ -637,7 +639,9 @@
       <div class="pmeta" style="margin-bottom:2px"><input class="sname" id="sName" placeholder="Your name" autocomplete="off"></div>
       <div class="flabel" style="margin:14px 0 8px">App theme</div>
       <div class="themerow" id="themeRow"></div>
+      <div class="cfrow" style="margin-top:14px"><span>Appearance</span><span class="chips" id="pfLook" style="margin:0" role="radiogroup" aria-label="Appearance"><button class="chip" data-look="light" role="radio">Light</button><button class="chip" data-look="dark" role="radio">Dark</button><button class="chip" data-look="auto" role="radio">Auto</button></span></div>
     </div>
+    <div class="snote">Auto follows your iPhone's Light or Dark setting.</div>
     <div class="slabel">Units</div>
     <div class="card" style="margin-top:6px">
       <div class="cfrow"><span>Measurements</span><span class="chips" id="pfUnits" style="margin:0"><button class="chip" data-u="imp">Imperial</button><button class="chip" data-u="met">Metric</button></span></div>
@@ -1282,18 +1286,18 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.04-i"></script>
-<script src="js/app.js?v=2026.12.04-i"></script>
-<script src="js/gestures.js?v=2026.12.04-i"></script>
-<script src="js/autopilot.js?v=2026.12.04-i"></script>
-<script src="js/health.js?v=2026.12.04-i"></script>
-<script src="js/meals.js?v=2026.12.04-i"></script>
-<script src="js/combos.js?v=2026.12.04-i"></script>
-<script src="js/supps.js?v=2026.12.04-i"></script>
-<script src="js/workouts.js?v=2026.12.04-i"></script>
-<script src="js/drinks.js?v=2026.12.04-i"></script>
-<script src="js/assistant.js?v=2026.12.04-i"></script>
-<script src="js/talk.js?v=2026.12.04-i"></script>
-<script src="js/boot.js?v=2026.12.04-i"></script>
+<script src="js/core.js?v=2026.12.04-j"></script>
+<script src="js/app.js?v=2026.12.04-j"></script>
+<script src="js/gestures.js?v=2026.12.04-j"></script>
+<script src="js/autopilot.js?v=2026.12.04-j"></script>
+<script src="js/health.js?v=2026.12.04-j"></script>
+<script src="js/meals.js?v=2026.12.04-j"></script>
+<script src="js/combos.js?v=2026.12.04-j"></script>
+<script src="js/supps.js?v=2026.12.04-j"></script>
+<script src="js/workouts.js?v=2026.12.04-j"></script>
+<script src="js/drinks.js?v=2026.12.04-j"></script>
+<script src="js/assistant.js?v=2026.12.04-j"></script>
+<script src="js/talk.js?v=2026.12.04-j"></script>
+<script src="js/boot.js?v=2026.12.04-j"></script>
 </body>
 </html>

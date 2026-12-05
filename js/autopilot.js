@@ -178,8 +178,8 @@ function paintAutoZone(){
       '<svg width="100%" height="' + hh + '" viewBox="0 0 ' + hw + ' ' + hh + '" preserveAspectRatio="none" style="display:block;margin-top:2px" aria-label="Learned maintenance history">' +
       '<path d="' + line + '" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
       '<circle cx="' + px(hist.length - 1) + '" cy="' + py(lastH.v) + '" r="3" fill="var(--acc)"/>' +
-      '<text x="' + hp + '" y="' + (hh - 3) + '" font-size="9" fill="#9a9aa5">' + Math.round(hist[0].v).toLocaleString() + '</text>' +
-      '<text x="' + (hw - hp) + '" y="' + (hh - 3) + '" font-size="9" fill="#9a9aa5" text-anchor="end">' + Math.round(lastH.v).toLocaleString() + '</text></svg></div>';
+      '<text x="' + hp + '" y="' + (hh - 3) + '" font-size="9" fill="' + tc("#9a9aa5") + '">' + Math.round(hist[0].v).toLocaleString() + '</text>' +
+      '<text x="' + (hw - hp) + '" y="' + (hh - 3) + '" font-size="9" fill="' + tc("#9a9aa5") + '" text-anchor="end">' + Math.round(lastH.v).toLocaleString() + '</text></svg></div>';
   }
   /* 4. what changed, newest first: one slim row per entry (value, change, date), folded */
   var feed = a.feed.slice(0, 8);

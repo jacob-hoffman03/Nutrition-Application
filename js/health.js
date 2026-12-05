@@ -944,7 +944,7 @@ function hlHeartSVG(empty){
   return '<svg class="pfh-svg" viewBox="0 0 200 178" aria-hidden="true"><defs>'
     + '<linearGradient id="pfhG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ec4a76"/><stop offset="1" stop-color="#b01642"/></linearGradient></defs>'
     + (empty
-      ? '<path d="'+HL_HEART_PATH+'" fill="#fdecf0" stroke="#e0245e" stroke-width="3" stroke-dasharray="7 6"/>'
+      ? '<path d="'+HL_HEART_PATH+'" fill="'+tc("#fdecf0", "bg")+'" stroke="#e0245e" stroke-width="3" stroke-dasharray="7 6"/>'
       : '<path d="'+HL_HEART_PATH+'" fill="url(#pfhG)"/><ellipse cx="58" cy="44" rx="26" ry="15" fill="#fff" opacity=".16" transform="rotate(-28 58 44)"/>')
     + '</svg>';
 }

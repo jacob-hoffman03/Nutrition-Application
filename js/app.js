@@ -2020,7 +2020,7 @@ function paintWtAnalysis(){
   const met = wIsMet(), wu = wUnit(), ht = fmtHeight(bs.hIn, met);
   bv.textContent = bs.bmiR.toFixed(1);
   const pc = bs.cat ? BMI_PILL[bs.cat] : null;
-  if(pc){ pill.style.display = ""; pill.textContent = pc[0]; pill.style.color = pc[1]; pill.style.background = pc[2]; }
+  if(pc){ pill.style.display = ""; pill.textContent = pc[0]; pill.style.color = tc(pc[1]); pill.style.background = tc(pc[2], "bg"); }
   else pill.style.display = "none";
   /* the verdict: the category in plain words, against the scale that applies to you */
   const sexWord = bs.sex==="m" ? "boy" : "girl";
@@ -2319,8 +2319,8 @@ function wChartTip(svg, e){
   const bw = txt.length*6.3 + 18, bx = Math.min(Math.max(best.x - bw/2, 4), vb.width - bw - 4), by = Math.max(best.y - 36, 2);
   svg.insertAdjacentHTML("beforeend",
     `<g id="wTip" pointer-events="none"><line x1="${best.x.toFixed(1)}" y1="${t.PT}" x2="${best.x.toFixed(1)}" y2="${t.H - t.PB}" stroke="${THEME.acc}" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.7"/>`+
-    `<circle cx="${best.x.toFixed(1)}" cy="${best.y.toFixed(1)}" r="5.5" fill="#fff" stroke="${THEME.acc}" stroke-width="2.5"/>`+
-    `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="23" rx="7" fill="#1b1b1f"/>`+
+    `<circle cx="${best.x.toFixed(1)}" cy="${best.y.toFixed(1)}" r="5.5" fill="${tc("#fff", "bg")}" stroke="${THEME.acc}" stroke-width="2.5"/>`+
+    `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="23" rx="7" fill="${tc("#1b1b1f", "bg")}"/>`+
     `<text x="${(bx + bw/2).toFixed(1)}" y="${(by + 15.5).toFixed(1)}" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="700">${esc(txt)}</text></g>`);
 }
 function paintWeightChart(w){
@@ -2330,7 +2330,7 @@ function paintWeightChart(w){
   const T = p => new Date(p.d+"T12:00:00").getTime();
   const f1 = v => wDisp(v).toFixed(1);
   if(ws.length===0){
-    svg.innerHTML = `<text x="170" y="100" text-anchor="middle" fill="#9a9aa5" font-size="13">Log weight to see your trend</text>`;
+    svg.innerHTML = `<text x="170" y="100" text-anchor="middle" fill="${tc("#9a9aa5")}" font-size="13">Log weight to see your trend</text>`;
     svg.setAttribute("aria-label","Weight chart: no weigh-ins yet");
     if(tiles) tiles.style.display = "none";
     return;
@@ -2367,8 +2367,8 @@ function paintWeightChart(w){
   const yStep = [0.5,1,2,5,10,20,50,100].find(st => ySpan/st <= 5.5) || 100;
   for(let v = Math.ceil(dmn/yStep)*yStep; v <= dmx+1e-9; v += yStep){
     const y = Y(toLb(v));
-    s += `<line x1="${PL}" y1="${y.toFixed(1)}" x2="${W-PR+6}" y2="${y.toFixed(1)}" stroke="#eeeef3" stroke-width="1"/>`+
-         `<text x="${W-2}" y="${(y+3.5).toFixed(1)}" text-anchor="end" fill="#6b6b77" font-size="10">${yStep<1 ? v.toFixed(1) : String(Math.round(v))}</text>`;
+    s += `<line x1="${PL}" y1="${y.toFixed(1)}" x2="${W-PR+6}" y2="${y.toFixed(1)}" stroke="${tc("#eeeef3", "art")}" stroke-width="1"/>`+
+         `<text x="${W-2}" y="${(y+3.5).toFixed(1)}" text-anchor="end" fill="${tc("#6b6b77")}" font-size="10">${yStep<1 ? v.toFixed(1) : String(Math.round(v))}</text>`;
   }
   /* x labels: month starts for long spans, day ticks for short ones.
      Crowded labels are thinned first, then a pixel-distance pass guarantees no two
@@ -2394,12 +2394,12 @@ function paintWeightChart(w){
     if(prev && xa-prev.xa<38) kept[kept.length-1] = {l:x.l, xa};  /* too close: later wins */
     else kept.push({l:x.l, xa});
   });
-  kept.forEach(k=>{ s += `<text x="${k.xa.toFixed(1)}" y="${H-6}" text-anchor="middle" fill="#6b6b77" font-size="10">${k.l}</text>`; });
+  kept.forEach(k=>{ s += `<text x="${k.xa.toFixed(1)}" y="${H-6}" text-anchor="middle" fill="${tc("#6b6b77")}" font-size="10">${k.l}</text>`; });
   /* goal: one quiet dashed reference line — the trend is the headline */
   if(flag){
     const gy = Y(flag.v);
-    s += `<line x1="${PL}" y1="${gy.toFixed(1)}" x2="${W-PR+6}" y2="${gy.toFixed(1)}" stroke="#c9c9d4" stroke-width="1.5" stroke-dasharray="6,5"/>`+
-      `<text x="${PL+6}" y="${(gy-5).toFixed(1)}" fill="#6b6b77" font-size="10" font-weight="700">goal ${f1(flag.v)}${wu}</text>`;
+    s += `<line x1="${PL}" y1="${gy.toFixed(1)}" x2="${W-PR+6}" y2="${gy.toFixed(1)}" stroke="${tc("#c9c9d4", "art")}" stroke-width="1.5" stroke-dasharray="6,5"/>`+
+      `<text x="${PL+6}" y="${(gy-5).toFixed(1)}" fill="${tc("#6b6b77")}" font-size="10" font-weight="700">goal ${f1(flag.v)}${wu}</text>`;
   }
   /* Water-weight context (2026.10.18-c, Jay's ask): one small dot per weigh-in,
      styled by what he ate the day BEFORE it — solid = fed day (near goal,
@@ -2414,7 +2414,7 @@ function paintWeightChart(w){
       const fr = prev.foodLogged ? prev.cal/gt : -1;
       const cx = X(T(p)).toFixed(1), cy = Y(p.w).toFixed(1);
       if(fr>=0.85){ s += `<circle cx="${cx}" cy="${cy}" r="3.2" fill="${THEME.acc}"/>`; dotsDrawn = true; }
-      else if(fr>=0 && fr<=0.60){ s += `<circle cx="${cx}" cy="${cy}" r="3.2" fill="#fff" stroke="#a9a9ba" stroke-width="1.4"/>`; dotsDrawn = true; }
+      else if(fr>=0 && fr<=0.60){ s += `<circle cx="${cx}" cy="${cy}" r="3.2" fill="${tc("#fff", "bg")}" stroke="${tc("#a9a9ba", "art")}" stroke-width="1.4"/>`; dotsDrawn = true; }
       else { s += `<circle cx="${cx}" cy="${cy}" r="2.6" fill="${THEME.acc}" opacity="0.30"/>`; }
     });
   }
@@ -2438,9 +2438,9 @@ function paintWeightChart(w){
     s += `<path d="${straight}L${mxy[mxy.length-1][0].toFixed(1)},${H-PB}L${mxy[0][0].toFixed(1)},${H-PB}Z" fill="${THEME.acc}" opacity="0.08"/>`;
     s += `<path d="${straight}" fill="none" stroke="${THEME.acc}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
     const ept = mxy[mxy.length-1];
-    s += `<circle cx="${ept[0].toFixed(1)}" cy="${ept[1].toFixed(1)}" r="4.5" fill="${THEME.acc}" stroke="#fff" stroke-width="1.5"/>`;
+    s += `<circle cx="${ept[0].toFixed(1)}" cy="${ept[1].toFixed(1)}" r="4.5" fill="${THEME.acc}" stroke="${tc("#fff", "bg")}" stroke-width="1.5"/>`;
   } else if(mxy.length===1){
-    s += `<circle cx="${mxy[0][0].toFixed(1)}" cy="${mxy[0][1].toFixed(1)}" r="4.5" fill="${THEME.acc}" stroke="#fff" stroke-width="1.5"/>`+
+    s += `<circle cx="${mxy[0][0].toFixed(1)}" cy="${mxy[0][1].toFixed(1)}" r="4.5" fill="${THEME.acc}" stroke="${tc("#fff", "bg")}" stroke-width="1.5"/>`+
       `<text x="${mxy[0][0].toFixed(1)}" y="${(mxy[0][1]-12).toFixed(1)}" text-anchor="middle" fill="${THEME.acc}" font-size="11" font-weight="700">${f1(pts[0].w)}${wu}</text>`;
   }
   svg.innerHTML = s;
@@ -3758,9 +3758,9 @@ function infoContent(k){
   if(k==="bloat") return {t:"Bloat", b: bloatSectionHTML()};
   if(k==="badges") return {t:"Food badges", b:
     `<div class="irow">The three dots under every food name say what the food is good for — a colored dot means yes, gray means no.</div>
-     <div class="irow"><b style="color:#232329">●</b> <b>Bulk</b> — energy-dense food that helps you hit your surplus (under 35% of its calories from protein).</div>
-     <div class="irow"><b style="color:#6c6c76">●</b> <b>Lean</b> — protein-forward (30%+ of calories from protein, under 35% from fat).</div>
-     <div class="irow"><b style="color:#a9a9b3">●</b> <b>Fiber</b> — 3g+ fiber per serving, keeps digestion moving on a bulk.</div>`};
+     <div class="irow"><b style="color:${tc("#232329")}">●</b> <b>Bulk</b> — energy-dense food that helps you hit your surplus (under 35% of its calories from protein).</div>
+     <div class="irow"><b style="color:${tc("#6c6c76")}">●</b> <b>Lean</b> — protein-forward (30%+ of calories from protein, under 35% from fat).</div>
+     <div class="irow"><b style="color:${tc("#a9a9b3")}">●</b> <b>Fiber</b> — 3g+ fiber per serving, keeps digestion moving on a bulk.</div>`};
   if(k==="schedule") return {t:"Work schedule", b:
     `<div class="irow"><b>Settings › Work schedule</b> sets which weekdays are work days — tap a day to select it, flip the switch to mark it work or off. Meal times are learned <b>separately</b> for work days and days off, so your "usual lunch" follows the right schedule.</div>
      <div class="irow">Past meal times keep the schedule they were learned under. The Work day / Day off pill on the diary is a one-day override — it never changes the weekly schedule.</div>
@@ -3796,7 +3796,7 @@ function infoContent(k){
      <div class="irow"><b>Raises it today:</b> 8 oz per fiber-supplement dose or supplement flagged <b>"needs extra water"</b> (FDA psyllium label rule), about 5 oz per alcoholic drink (Eggleton 1942), and a high-protein or salty day (up to 32 oz) so your kidneys can clear the extra urea and salt. Creatine needs no extra water (ISSN 2017). Open the water card to see today's breakdown.</div>`};
   if(k==="streakinfo") return {t:"Streaks", b:
     `<div class="irow">Tap a circle to set the <b>last day</b> you vaped or drank — the count is full days since that date, figured from the real calendar.</div>
-     <div class="irow">The ring <b>fills toward 30 days clean</b> — its color blends smoothly through the phases as you build the streak: <b style="color:#c02c33">red</b> → <b style="color:#a5470f">orange</b> → <b style="color:#8a5d00">yellow</b> → <b style="color:#5a7d1a">yellow-green</b> → <b style="color:#0e7a4a">green</b> (nicotine) or <b style="color:#5a7d1a">yellow-green</b> → <b style="color:#0e7a4a">green</b> → <b style="color:#0a5c37">deep green</b> (alcohol).</div>
+     <div class="irow">The ring <b>fills toward 30 days clean</b> — its color blends smoothly through the phases as you build the streak: <b style="color:${tc("#c02c33")}">red</b> → <b style="color:${tc("#a5470f")}">orange</b> → <b style="color:${tc("#8a5d00")}">yellow</b> → <b style="color:${tc("#5a7d1a")}">yellow-green</b> → <b style="color:${tc("#0e7a4a")}">green</b> (nicotine) or <b style="color:${tc("#5a7d1a")}">yellow-green</b> → <b style="color:${tc("#0e7a4a")}">green</b> → <b style="color:${tc("#0a5c37")}">deep green</b> (alcohol).</div>
      <div class="irow">Slipped? Reset that streak below — the count just restarts.</div>
      <div class="slipline"><b>Nicotine</b><button class="slipbtn" data-slip="nicotine">Log a slip</button></div>
      <div class="slipline"><b>Alcohol</b><button class="slipbtn" data-slip="alcohol">Log a slip</button></div>`};
@@ -5100,7 +5100,17 @@ document.getElementById("goalsBack").onclick = ()=>{ commitGoalsInputs(); save()
 function paintUnitsPick(){
   const u = ((S.goals||{}).profile||{}).units==="met" ? "met" : "imp";
   document.querySelectorAll("#pfUnits .chip").forEach(c=>c.classList.toggle("sel", c.dataset.u===u));
+  paintLookPick();
 }
+/* Settings › Appearance (2026.12.04-j): Light, Dark, or Auto (the iPhone's own setting). js/theme.js
+   keeps the choice and flips <html class="dark">; colours baked into SVG by JS (tc()) need a redraw. */
+function paintLookPick(){
+  if(typeof fuelLook==="undefined") return;
+  const v = fuelLook.get();
+  document.querySelectorAll("#pfLook .chip").forEach(c=>{ const on = c.dataset.look===v; c.classList.toggle("sel", on); c.setAttribute("aria-checked", on); });
+}
+document.querySelectorAll("#pfLook .chip").forEach(c=>c.onclick=()=>{ if(typeof fuelLook!=="undefined"){ fuelLook.set(c.dataset.look); paintLookPick(); } });
+if(typeof fuelLook!=="undefined") fuelLook.onChange(()=>{ applyTheme(themeColor()); renderAll(); paintLookPick(); });
 function renderSettings(){
   const g = S.goals;
   renderProfileCard();

@@ -251,7 +251,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.04-i";
+const APP_VERSION = "2026.12.04-j";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -630,7 +630,8 @@ function applyTheme(hex){
   const ar = parseInt(hex.slice(1,3),16), ag = parseInt(hex.slice(3,5),16), ab = parseInt(hex.slice(5,7),16);
   rs.setProperty("--acc-rgb", ar+","+ag+","+ab);
   rs.setProperty("--acc-deep", shadeHex(hex,-0.16));
-  rs.setProperty("--acc-soft", shadeHex(hex,0.85));
+  const soft = shadeHex(hex,0.85);
+  rs.setProperty("--acc-soft", typeof fuelDarkColor==="function" ? "light-dark("+soft+", "+fuelDarkColor(soft, "bg")+")" : soft); /* 2026.12.04-j: a deep tint in dark mode */
   const m = document.querySelector('meta[name="theme-color"]');
   if(m) m.setAttribute("content", hex);
 }
@@ -640,7 +641,9 @@ function applyTheme(hex){
    bloat, sodium). Progress with no verdict uses your theme colour; the calorie and surplus
    arcs stay white and grey. Macros run black → light grey; meals orange → pale yellow (MEAL_COLOR, top of file).
    The same values live in styles.css as --good/--mid/--bad (keep them in step). */
-const CLR = {good:"#22b573", mid:"#f2b200", bad:"#e8484d", goodInk:"#0e7a4a", midInk:"#8a5d00", badInk:"#c02c33", none:"#d7d7de"};
+/* 2026.12.04-j: the ink (text) shades and the empty grey follow Light/Dark through tc() (js/theme.js) */
+const CLR = {good:"#22b573", mid:"#f2b200", bad:"#e8484d",
+  get goodInk(){ return tc("#0e7a4a"); }, get midInk(){ return tc("#8a5d00"); }, get badInk(){ return tc("#c02c33"); }, get none(){ return tc("#d7d7de", "art"); }};
 function mixHex(a, b, t){ return scLerpColor([a, b], t); }
 /* 0 = bad (red) · .5 = medium (yellow) · 1 = good (green), smooth in between; ink = the text shade */
 function statusColor(frac, ink){
@@ -2322,7 +2325,7 @@ function streakPhase(key, days, started){
   return "green";
 }
 const PHASE_COLOR = {red:"#e8484d", orange:"#ed7d27", yellow:"#f2b200", green:"#22b573"}; /* 2026.12.02-s: the shared scale (CLR is declared above) */
-const PHASE_INK = {red:"#c02c33", orange:"#a5470f", yellow:"#8a5d00", green:"#0e7a4a"};
+const PHASE_INK = {get red(){ return tc("#c02c33"); }, get orange(){ return tc("#a5470f"); }, get yellow(){ return tc("#8a5d00"); }, get green(){ return tc("#0e7a4a"); }};
 const PHASE_NAME = {
   nicotine:{red:"Peak withdrawal", orange:"Easing off", yellow:"Rewiring", green:"New normal"},
   alcohol:{red:"Clearing out", orange:"Recalibrating", yellow:"Repairing", green:"Thriving"}
@@ -2337,7 +2340,7 @@ const SC_R = 28, SC_CIRC = 2*Math.PI*SC_R;
 function scHexRGB(h){ h=h.replace("#",""); return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)]; }
 function scLerpColor(stops, t){
   t=Math.max(0,Math.min(1,t));
-  if(!stops.length) return "#d7d7de";
+  if(!stops.length) return CLR.none;
   if(stops.length===1) return stops[0];
   const x=t*(stops.length-1), i=Math.min(stops.length-2,Math.floor(x)), f=x-i;
   const a=scHexRGB(stops[i]), b=scHexRGB(stops[i+1]);
@@ -2355,7 +2358,7 @@ function scPaintRing(key, days, started){
     : [mixHex(CLR.mid, CLR.good, .55), CLR.good, CLR.goodInk];
   ring.style.strokeDasharray = SC_CIRC.toFixed(2);
   ring.style.strokeDashoffset = (SC_CIRC*(1-frac)).toFixed(2);
-  ring.style.stroke = started ? scLerpColor(stops, frac) : "#d7d7de";
+  ring.style.stroke = started ? scLerpColor(stops, frac) : CLR.none;
 }
 /* organ healing satellites (2026.10.09-f): milestone-weighted progress toward full healing.
    Lungs: 100% = 90 days (lung function substantially recovered, cilia restored). Liver: 100% = 90 days (social drinker). */
@@ -2398,7 +2401,7 @@ function ohPaint(key){
   if(ring){
     ring.style.strokeDasharray=OH_CIRC.toFixed(2);
     ring.style.strokeDashoffset=(OH_CIRC*(1-pct/100)).toFixed(2);
-    ring.style.stroke=x==null?"#d7d7de":scLerpColor(OH_STOPS,pct/100);
+    ring.style.stroke=x==null?CLR.none:scLerpColor(OH_STOPS,pct/100);
   }
   if(lbl) lbl.textContent=Math.round(pct)+"%";
 }
@@ -3565,7 +3568,7 @@ document.getElementById("nutrResetAll").onclick = ()=>{
    2. Macros: a progress ring per macro (grams vs target), then where today's calories
       came from (protein / carbs / fat) against the split your goal is built on, and fiber.
    3. Biggest contributors: the foods that brought the most calories today. */
-const MAC_COLOR = {c:"#232329", p:"#5c5c66", f:"#9797a1", fi:"#c4c4cc"}; /* 2026.12.02-s: black → light grey, like --carb/--pro/--fat/--fib */
+const MAC_COLOR = {get c(){ return tc("#232329"); }, get p(){ return tc("#5c5c66"); }, get f(){ return tc("#9797a1"); }, get fi(){ return tc("#c4c4cc"); }}; /* 2026.12.02-s: black → light grey, like --carb/--pro/--fat/--fib */
 function anaRing(v, tgt, color, label, past){
   const R = 22, C = 2*Math.PI*R, pct = tgt>0 ? v/tgt : 0, fr = Math.min(1, pct);
   return '<div class="ana-mac"><div class="ana-ring"><svg viewBox="0 0 56 56" aria-hidden="true"><circle cx="28" cy="28" r="'+R+'" fill="none" stroke="var(--fill-2)" stroke-width="6"/>'+
