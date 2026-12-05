@@ -120,6 +120,28 @@
     return c;
   }
 
+  /* ---- your theme colour on black (2026.12.05-a) ----
+     A theme colour picked against white (a dark cyan, a navy, a deep green) sinks into a black page.
+     As text, icons and lines it gets lighter in the same hue until it reads: relative luminance
+     0.26 is about 5:1 on a #1c1c1e card and 4:1 on a #2c2c2e fill. As a fill behind white text it
+     only lifts far enough to stand off the card (0.13, about 3:1), so the white text on it still
+     reads at 5:1 or better. A colour that already reads is left exactly as it is. */
+  function relLum(r, g, b){
+    const lin = x => { x /= 255; return x<=0.04045 ? x/12.92 : Math.pow((x+0.055)/1.055, 2.4); };
+    return 0.2126*lin(r) + 0.7152*lin(g) + 0.0722*lin(b);
+  }
+  function liftTo(c, Y){
+    const p = parse(c); if(!p) return c;
+    if(relLum(p.r, p.g, p.b) >= Y) return out(p.r, p.g, p.b, 1, true);
+    const hsl = rgb2hsl(p.r, p.g, p.b);
+    for(let l = hsl.l; l <= 0.97; l += 0.005){
+      const o = hsl2rgb(hsl.h, hsl.s, l);
+      if(relLum(o.r, o.g, o.b) >= Y) return out(o.r, o.g, o.b, 1, true);
+    }
+    return "#f2f2f7";
+  }
+  function fuelAccentDark(c){ return {ink: liftTo(c, 0.26), fill: liftTo(c, 0.13)}; }
+
   /* ---- the setting ---- */
   const mq = root.matchMedia ? root.matchMedia("(prefers-color-scheme: dark)") : null;
   function getLook(){ let v = null; try{ v = root.localStorage.getItem(KEY); }catch(e){} return LOOKS.indexOf(v)>=0 ? v : "light"; }
@@ -148,8 +170,10 @@
     if(mq.addEventListener) mq.addEventListener("change", on); else if(mq.addListener) mq.addListener(on);
   }
   root.fuelDarkColor = fuelDarkColor;
+  root.fuelAccentDark = fuelAccentDark;
   root.fuelLook = {get:getLook, set:setLook, isDark, apply, onChange:fn=>subs.push(fn), LOOKS};
   root.tc = tc;
   if(root.document) apply();
 })(typeof window!=="undefined" ? window : globalThis);
-if(typeof module!=="undefined" && module.exports) module.exports = { fuelDarkColor: globalThis.fuelDarkColor || (typeof window!=="undefined" && window.fuelDarkColor) };
+if(typeof module!=="undefined" && module.exports) module.exports = { fuelDarkColor: globalThis.fuelDarkColor || (typeof window!=="undefined" && window.fuelDarkColor),
+  fuelAccentDark: globalThis.fuelAccentDark || (typeof window!=="undefined" && window.fuelAccentDark) };

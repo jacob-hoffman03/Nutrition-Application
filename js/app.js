@@ -2360,8 +2360,8 @@ function wChartTip(svg, e){
   const txt = new Date(best.d+"T12:00:00").toLocaleDateString(undefined,{weekday:"short", month:"short", day:"numeric"}) + " · " + wDisp(best.w).toFixed(1) + " " + t.wu;
   const bw = txt.length*6.3 + 18, bx = Math.min(Math.max(best.x - bw/2, 4), vb.width - bw - 4), by = Math.max(best.y - 36, 2);
   svg.insertAdjacentHTML("beforeend",
-    `<g id="wTip" pointer-events="none"><line x1="${best.x.toFixed(1)}" y1="${t.PT}" x2="${best.x.toFixed(1)}" y2="${t.H - t.PB}" stroke="${THEME.acc}" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.7"/>`+
-    `<circle cx="${best.x.toFixed(1)}" cy="${best.y.toFixed(1)}" r="5.5" fill="${tc("#fff", "bg")}" stroke="${THEME.acc}" stroke-width="2.5"/>`+
+    `<g id="wTip" pointer-events="none"><line x1="${best.x.toFixed(1)}" y1="${t.PT}" x2="${best.x.toFixed(1)}" y2="${t.H - t.PB}" stroke="${THEME.ink}" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.7"/>`+
+    `<circle cx="${best.x.toFixed(1)}" cy="${best.y.toFixed(1)}" r="5.5" fill="${tc("#fff", "bg")}" stroke="${THEME.ink}" stroke-width="2.5"/>`+
     `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="23" rx="7" fill="${tc("#1b1b1f", "bg")}"/>`+
     `<text x="${(bx + bw/2).toFixed(1)}" y="${(by + 15.5).toFixed(1)}" text-anchor="middle" fill="#fff" font-size="11.5" font-weight="700">${esc(txt)}</text></g>`);
 }
@@ -2473,9 +2473,9 @@ function paintWeightChart(w){
       const prev = dayTotals(addDays(p.d,-1));
       const fr = prev.foodLogged ? prev.cal/gt : -1;
       const cx = X(T(p)).toFixed(1), cy = Y(p.w).toFixed(1);
-      if(fr>=0.85){ s += `<circle cx="${cx}" cy="${cy}" r="3.2" fill="${THEME.acc}"/>`; dotsDrawn = true; }
+      if(fr>=0.85){ s += `<circle cx="${cx}" cy="${cy}" r="3.2" fill="${THEME.ink}"/>`; dotsDrawn = true; }
       else if(fr>=0 && fr<=0.60){ s += `<circle cx="${cx}" cy="${cy}" r="3.2" fill="${tc("#fff", "bg")}" stroke="${tc("#a9a9ba", "art")}" stroke-width="1.4"/>`; dotsDrawn = true; }
-      else { s += `<circle cx="${cx}" cy="${cy}" r="2.6" fill="${THEME.acc}" opacity="0.30"/>`; }
+      else { s += `<circle cx="${cx}" cy="${cy}" r="2.6" fill="${THEME.ink}" opacity="0.30"/>`; }
     });
   }
   /* night weights (2026.10.18-e): faint slate dots, no line — context only,
@@ -2495,13 +2495,13 @@ function paintWeightChart(w){
      chart carries the "to go" status now.) */
   if(mxy.length>=2){
     const straight = "M"+mxy.map(q=>q[0].toFixed(1)+","+q[1].toFixed(1)).join("L");
-    s += `<path d="${straight}L${mxy[mxy.length-1][0].toFixed(1)},${H-PB}L${mxy[0][0].toFixed(1)},${H-PB}Z" fill="${THEME.acc}" opacity="0.08"/>`;
-    s += `<path d="${straight}" fill="none" stroke="${THEME.acc}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+    s += `<path d="${straight}L${mxy[mxy.length-1][0].toFixed(1)},${H-PB}L${mxy[0][0].toFixed(1)},${H-PB}Z" fill="${THEME.ink}" opacity="0.08"/>`;
+    s += `<path d="${straight}" fill="none" stroke="${THEME.ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
     const ept = mxy[mxy.length-1];
-    s += `<circle cx="${ept[0].toFixed(1)}" cy="${ept[1].toFixed(1)}" r="4.5" fill="${THEME.acc}" stroke="${tc("#fff", "bg")}" stroke-width="1.5"/>`;
+    s += `<circle cx="${ept[0].toFixed(1)}" cy="${ept[1].toFixed(1)}" r="4.5" fill="${THEME.ink}" stroke="${tc("#fff", "bg")}" stroke-width="1.5"/>`;
   } else if(mxy.length===1){
-    s += `<circle cx="${mxy[0][0].toFixed(1)}" cy="${mxy[0][1].toFixed(1)}" r="4.5" fill="${THEME.acc}" stroke="${tc("#fff", "bg")}" stroke-width="1.5"/>`+
-      `<text x="${mxy[0][0].toFixed(1)}" y="${(flag && Y(flag.v) < mxy[0][1] && mxy[0][1]-Y(flag.v) < 26 ? mxy[0][1]+18 : mxy[0][1]-12).toFixed(1)}" text-anchor="${mxy[0][0] > W-PR-40 ? "end" : "middle"}" fill="${THEME.acc}" font-size="11" font-weight="700">${f1(pts[0].w)} ${wu}</text>`;
+    s += `<circle cx="${mxy[0][0].toFixed(1)}" cy="${mxy[0][1].toFixed(1)}" r="4.5" fill="${THEME.ink}" stroke="${tc("#fff", "bg")}" stroke-width="1.5"/>`+
+      `<text x="${mxy[0][0].toFixed(1)}" y="${(flag && Y(flag.v) < mxy[0][1] && mxy[0][1]-Y(flag.v) < 26 ? mxy[0][1]+18 : mxy[0][1]-12).toFixed(1)}" text-anchor="${mxy[0][0] > W-PR-40 ? "end" : "middle"}" fill="${THEME.ink}" font-size="11" font-weight="700">${f1(pts[0].w)} ${wu}</text>`;
   }
   svg.innerHTML = s + goalLbl; /* the goal's label on top of everything */
   svg.setAttribute("role","img");
@@ -2692,7 +2692,7 @@ function paintWeekChart(days, tots, key){
     c.className = "bcol"+(isWorkDayAuto(r.k) ? " work" : "")+(isT ? " today" : "")+(r.future ? " future" : "")+
       (r.hit && !m.limit ? " hit" : "")+(r.over ? " over" : "")+(r.locked ? " locked" : "");
     c.innerHTML = barColHTML({val: r.has ? m.fmt(r.v) : "–", pct: r.v/max*100, goalPct: line>0 ? line/max*100 : 0,
-      style: isT && !(r.hit && !m.limit) && !r.over ? "background:linear-gradient(var(--acc),var(--acc-deep));" : "",
+      style: isT && !(r.hit && !m.limit) && !r.over ? "background:linear-gradient(var(--acc-ink),var(--acc-deep-ink));" : "",
       wd: dt.toLocaleDateString(undefined,{weekday:"short"}), dn: dt.getDate()});
     box.appendChild(c);
   });
@@ -3739,7 +3739,7 @@ function paintFormulaTable(fg){
   const fm = document.getElementById("formulaMeta"); if(fm) fm.textContent = "BMR " + fg.bmr.toLocaleString() + " kcal";
   tb.innerHTML = ACT_TIERS.map(t=>{
     const m = Math.round((fg.bmrRaw||fg.bmr)*t.pal), sel = t.key===fg.tier; /* same unrounded BMR commitGoals uses — table and goal always agree */
-    return '<button type="button" data-k="' + t.key + '" style="display:flex;justify-content:space-between;align-items:center;width:100%;padding:8px 10px;margin:0 0 6px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;text-align:left;' + (sel ? 'border-color:var(--acc,#6c6cf4);font-weight:700' : '') + '">' +
+    return '<button type="button" data-k="' + t.key + '" style="display:flex;justify-content:space-between;align-items:center;width:100%;padding:8px 10px;margin:0 0 6px;border:1px solid var(--line);border-radius:6px;background:transparent;color:inherit;text-align:left;' + (sel ? 'border-color:var(--acc-ink);font-weight:700' : '') + '">' +
       '<span>' + t.label + ' <span style="opacity:.6">× ' + t.pal + '</span></span>' +
       '<span>' + m.toLocaleString() + ' kcal' + (sel ? ' · yours' : '') + '</span></button>';
   }).join("");
@@ -4740,7 +4740,7 @@ function renderMedalCase(){
   const c=medalCase(), n=Object.keys(c).length;
   const bar=document.getElementById("mCaseBar");
   if(bar){
-    const tabs=[["all","All",n,MDEF.length,"var(--acc)"]].concat(RORDER.map(r=>{
+    const tabs=[["all","All",n,MDEF.length,"var(--acc-ink)"]].concat(RORDER.map(r=>{
       const ms=MDEF.filter(m=>m.rarity===r);
       return [r,(RARITY[r]&&RARITY[r].label)||r,ms.filter(m=>c[m.id]).length,ms.length,(RARITY[r]&&RARITY[r].bar)||"var(--ink)"]; }));
     bar.innerHTML=tabs.map(([k,l,got,tot,col])=>`<button type="button" class="rtab r-${k}${k===mCaseTab?" on":""}" data-rtab="${k}" aria-pressed="${k===mCaseTab}"><span>${k!=="all"?`<i class="rcoin r-${k}"></i>`:""}${esc(l)}</span><b>${got}<small>/${tot}</small></b><i class="sqbar"><u style="width:${tot?Math.max(3,Math.round(got/tot*100)):0}%;background:${col}"></u></i></button>`).join("");
@@ -5386,7 +5386,7 @@ function grocRowHTML(it){
 function grocPickRowHTML(f, mode){
   const ex = grocItems().find(i => i.n === f.n);
   const right = ex
-    ? `<span class="gsub" style="flex:none; font-weight:700; color:var(--acc)">On list · ${ex.qty || 1}</span>`
+    ? `<span class="gsub" style="flex:none; font-weight:700; color:var(--acc-ink)">On list · ${ex.qty || 1}</span>`
     : `<button class="gadd" data-gact="add" data-n="${esc(f.n)}" aria-label="Add">+</button>`;
   const why = GOAL_SORTS[mode] && f.kind!=="supp" ? " · " + goalFoodReason(f, mode) : "";
   return `<div class="grow">${grocThumb(f)}<div class="gmain"><div class="gname">${esc(f.n)}</div><div class="gsub">${esc(grocNutrLine(f) + why)}</div></div>${right}</div>`;

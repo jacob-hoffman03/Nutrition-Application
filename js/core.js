@@ -28,8 +28,8 @@ const MEAL_INK = "#111114"; /* icons are black */
 /* 2026.12.02-t: the circle behind each meal icon is a soft see-through tint of its colour, so the black icon reads */
 const MEAL_TINT = Object.fromEntries(Object.entries(MEAL_COLOR).map(([k,h])=>[k, "rgba("+[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)).join(",")+",.22)"]));
 /* a supplement food's thumbnail keeps the theme colour, like every other food thumbnail */
-const SUPP_ICON = '<svg viewBox="0 0 24 24" fill="none" style="stroke:var(--acc)" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="9" width="17" height="7" rx="3.5" transform="rotate(-35 12 12.5)"/><line x1="10.2" y1="7.4" x2="13.8" y2="17.6"/></svg>';
-const FOOD_ICON = '<svg viewBox="0 0 24 24" fill="none" style="stroke:var(--acc)" stroke-width="2" stroke-linecap="round"><path d="M4 16.5h16"/><path d="M6.5 16.5a5.5 5.5 0 0 1 11 0"/><path d="M12 8.5v2"/><circle cx="12" cy="7" r="1.1" style="fill:var(--acc)" stroke="none"/></svg>';
+const SUPP_ICON = '<svg viewBox="0 0 24 24" fill="none" style="stroke:var(--acc-ink)" stroke-width="2" stroke-linecap="round"><rect x="3.5" y="9" width="17" height="7" rx="3.5" transform="rotate(-35 12 12.5)"/><line x1="10.2" y1="7.4" x2="13.8" y2="17.6"/></svg>';
+const FOOD_ICON = '<svg viewBox="0 0 24 24" fill="none" style="stroke:var(--acc-ink)" stroke-width="2" stroke-linecap="round"><path d="M4 16.5h16"/><path d="M6.5 16.5a5.5 5.5 0 0 1 11 0"/><path d="M12 8.5v2"/><circle cx="12" cy="7" r="1.1" style="fill:var(--acc-ink)" stroke="none"/></svg>';
 const MEAL_SEG = {breakfast:MEAL_COLOR.breakfast, lunch:MEAL_COLOR.lunch, dinner:MEAL_COLOR.dinner, snacks:MEAL_COLOR.snacks, supplements:MEAL_COLOR.supplements, drinks:MEAL_COLOR.drinks}; /* Nutrition Analysis: calories by meal (the workout is not a meal) */
 const STAR_ON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="#f2b200"><path d="M12 2.6l2.9 5.9 6.5 1-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-1z"/></svg>';
 const STAR_OFF = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#aeb9c4" stroke-width="1.8" stroke-linejoin="round"><path d="M12 2.6l2.9 5.9 6.5 1-4.7 4.6 1.1 6.5L12 17.5l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-1z"/></svg>';
@@ -261,7 +261,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.04-k";
+const APP_VERSION = "2026.12.05-a";
 
 /* ============ ASK SHEET (2026.12.04-k) ============
    The app's own question and notice, as a bottom sheet, in place of the browser's confirm(),
@@ -675,9 +675,13 @@ if(!flagGet().foodFresh1){
 /* 2026.11.01-a: the one-time weigh-in history restore was removed — a fresh app
    no longer ships (or injects) any of the owner’s past data. */
 /* ============ APP THEME ============ */
-/* User-pickable accent color (Settings › Profile › App theme). CSS surfaces read
-   var(--acc)/var(--acc-deep)/var(--acc-soft); JS-baked SVG strings use THEME.acc. */
-const THEME = { acc:"#5b5bf0" };
+/* User-pickable accent color (Settings › Profile › App theme). CSS fills read var(--acc) /
+   var(--acc-deep), text, icons and lines var(--acc-ink) / var(--acc-deep-ink), washes
+   var(--acc-soft); JS-baked SVG strings use THEME.acc (fills) and THEME.ink (lines and dots).
+   2026.12.05-a: in dark mode the ink is your colour lightened until it reads on black and the
+   fill lifts just enough to stand off a card (fuelAccentDark in js/theme.js); in light both are
+   your colour exactly. Inside the accent cards (light color-scheme) light-dark() picks light. */
+const THEME = { acc:"#5b5bf0", ink:"#5b5bf0" };
 function shadeHex(hex, f){
   const n = parseInt(hex.slice(1), 16);
   let r = (n>>16)&255, g = (n>>8)&255, b = n&255;
@@ -690,13 +694,21 @@ function themeColor(){
   return /^#[0-9a-fA-F]{6}$/.test(t) ? t : "#5b5bf0";
 }
 function applyTheme(hex){
-  hex = /^#[0-9a-fA-F]{6}$/.test(hex) ? hex : "#5b5bf0";
+  hex = /^#[0-9a-fA-F]{6}$/.test(hex) ? hex.toLowerCase() : "#5b5bf0";
   THEME.acc = hex;
   const rs = document.documentElement.style;
-  rs.setProperty("--acc", hex);
-  const ar = parseInt(hex.slice(1,3),16), ag = parseInt(hex.slice(3,5),16), ab = parseInt(hex.slice(5,7),16);
-  rs.setProperty("--acc-rgb", ar+","+ag+","+ab);
-  rs.setProperty("--acc-deep", shadeHex(hex,-0.16));
+  const dk = typeof fuelAccentDark==="function" ? fuelAccentDark(hex) : {ink:hex, fill:hex};
+  const dark = typeof fuelLook!=="undefined" && fuelLook.isDark(); /* a switch re-runs this (app.js) */
+  THEME.ink = dark ? dk.ink : hex;
+  const LD = (a, b) => a===b ? a : "light-dark("+a+", "+b+")";
+  const rgb = h => parseInt(h.slice(1,3),16)+","+parseInt(h.slice(3,5),16)+","+parseInt(h.slice(5,7),16);
+  const deep = shadeHex(hex,-0.16);
+  rs.setProperty("--acc", LD(hex, dk.fill));
+  rs.setProperty("--acc-ink", LD(hex, dk.ink));
+  rs.setProperty("--acc-deep", LD(deep, dk.fill===hex ? deep : shadeHex(dk.fill,-0.16)));
+  rs.setProperty("--acc-deep-ink", LD(deep, dk.ink));
+  rs.setProperty("--acc-rgb", rgb(dark ? dk.fill : hex));
+  rs.setProperty("--acc-ink-rgb", rgb(dark ? dk.ink : hex));
   const soft = shadeHex(hex,0.85);
   rs.setProperty("--acc-soft", typeof fuelDarkColor==="function" ? "light-dark("+soft+", "+fuelDarkColor(soft, "bg")+")" : soft); /* 2026.12.04-j: a deep tint in dark mode */
   const m = document.querySelector('meta[name="theme-color"]');
@@ -1928,10 +1940,9 @@ function paintOutlook(){
   const set = (dir, head, val, html)=>{ box.dataset.dir = dir;
     box.dataset.tone = dir==="none" ? "" : dir===planDir ? "good" : (dir==="even" || planDir==="even") ? "mid" : "bad";
     ic.innerHTML = WO_ICON[dir] || WO_ICON.none; hd.textContent = head;
-    /* 2026.12.04-k: until the day is over the number is a projection, and the folded tile says so: after
-       one snack "Losing −0.70 lb" read like a result. The open tile's first row already says it. */
-    const proj = dir!=="none" && !o.done, pj = $("woProj");
-    if(pj){ pj.textContent = proj ? "if you stop eating now" : ""; pj.hidden = !proj; }
+    /* 2026.12.05-a: until the day is over the number is a projection. The open tile says so in its first
+       row ("If you stop eating now"); the folded tile stays one line, and a screen reader hears it there. */
+    const proj = dir!=="none" && !o.done;
     const hb = box.querySelector(".dhead"); if(hb){ hb.dataset.read = (head==="Gain or lose" ? "Gain or lose, "+val : head+" "+val)+(proj ? ", if you stop eating now" : ""); hb.setAttribute("aria-label", hb.dataset.read+", details"); }
     vl.textContent = val; body.innerHTML = html;
     /* 2026.12.04-i: the amount sits next to the title in small gray, so the folded tile reads "Steady +0.01 lb" */
@@ -2701,7 +2712,7 @@ function downscalePhoto(file, max, cb){
   img.onerror = ()=>{ URL.revokeObjectURL(url); fuelTell("Couldn't read that photo."); };
   img.src = url;
 }
-const CAM_SVG = '<svg viewBox="0 0 24 24" fill="none" style="stroke:var(--acc)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.2"/></svg>';
+const CAM_SVG = '<svg viewBox="0 0 24 24" fill="none" style="stroke:var(--acc-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.2"/></svg>';
 /* 2026.12.04-g: the My bottles sheet is gone: a bottle is a saved drink (Drinks › + › Create new drink, type Water) */
 
 /* ============ ADHERENCE + FATIGUE SCORES ============ */

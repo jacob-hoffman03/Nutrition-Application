@@ -59,8 +59,9 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ok(amt.getAttribute("aria-hidden") === "true", "screen readers hear the amount once, from the header's label");
   ok(!!$("woIcon").querySelector("svg") && box().dataset.dir === "lose", "the icon stays, pointing down");
   ok(/^Losing −0\.43 lb, if you stop eating now, details$/.test(box().querySelector(".dhead").getAttribute("aria-label")), "screen readers hear the read, the amount and that it's a projection: " + box().querySelector(".dhead").getAttribute("aria-label"));
-  /* 2026.12.04-k: the folded tile says the number is a projection while the day is still going */
-  ok(!$("woProj").hidden && $("woProj").textContent === "if you stop eating now" && $("woProj").parentElement === box().querySelector(".dhead"), "under the title: if you stop eating now");
+  /* 2026.12.05-a: the projection note lives in the drop-down; the folded tile stays one line */
+  ok(!$("woProj") && !/stop eating/i.test(box().querySelector(".dhead").textContent), "the folded tile has no projection note on it");
+  ok(/If you stop eating now/.test(box().querySelector(".wo-row.wo-main").textContent), "the drop-down's first row says it: " + box().querySelector(".wo-row.wo-main").textContent);
   ok(/1,000 eaten − 2,500 burned = −1,500 kcal/.test(box().textContent) && /eat 1,500 more to break even, 1,750 for your plan/.test(box().textContent), "spells out the math and the break-even");
   ok(/Plan · \+250 kcal\/day/.test(box().textContent) && /\+0\.5 lb\/wk/.test(box().textContent), "your plan's pace: +0.5 lb/week");
 
@@ -85,7 +86,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   console.log("a finished day, in kg");
   ev(`dayOffset = -1; renderDiary();`);
   ok(top() === "Gained" && /This day/.test(box().textContent) && val() === "+0.14 lb", "yesterday: gained +0.14 lb this day: " + top() + " " + val());
-  ok($("woProj").hidden && !/stop eating/.test(box().querySelector(".dhead").getAttribute("aria-label")), "a finished day is a result, so no projection caption");
+  ok(!/stop eating/.test(box().querySelector(".dhead").getAttribute("aria-label")) && !/stop eating/i.test(box().textContent), "a finished day is a result, so no projection wording");
   ev(`S.goals.profile.units = "met"; renderDiary();`);
   ok(ev(`wIsMet()`) && val() === "+0.06 kg", "metric profile shows kg (+0.14 lb = +0.06 kg): " + val());
   ev(`S.goals.profile.units = "imp";`);

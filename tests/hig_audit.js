@@ -49,7 +49,7 @@ ok(/\.madd, \.mcopy, \.logdel, \.wknav, \.wlink\{position:relative;\}/.test(css)
 
 console.log("feedback and motion");
 ok(/:where\(button:not\(:disabled\)\):active\{opacity:\.7;\}/.test(css), "every button dims while pressed (and its own :active look still wins)");
-ok(/:where\([^)]*button[^)]*\):focus-visible\{outline:2px solid var\(--acc\)/.test(css), "keyboard focus shows a ring");
+ok(/:where\([^)]*button[^)]*\):focus-visible\{outline:2px solid var\(--acc-ink\)/.test(css), "keyboard focus shows a ring (in the theme colour's readable shade, 2026.12.05-a)");
 ok(/@media \(prefers-reduced-motion: reduce\)\{\s*\*, \*::before, \*::after\{animation-duration:\.01ms !important;[^}]*transition-duration:\.01ms !important/.test(css), "Reduce Motion stops animations and transitions everywhere");
 ok(/:where\(button, a, label, summary, input, select, textarea, \[role=button\]\)\{touch-action:manipulation;\}/.test(css), "taps don't wait for a double-tap zoom (and drag handles keep their own touch-action)");
 

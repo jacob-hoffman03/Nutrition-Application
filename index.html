@@ -26,8 +26,8 @@
 <link rel="preload" href="fonts/poppins-latin-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-700.woff2" as="font" type="font/woff2" crossorigin>
 <!-- 2026.12.04-j: Light / Dark / Auto, set before the page draws so a dark phone never flashes white -->
-<script src="js/theme.js?v=2026.12.04-k"></script>
-<link rel="stylesheet" href="styles.css?v=2026.12.04-k">
+<script src="js/theme.js?v=2026.12.05-a"></script>
+<link rel="stylesheet" href="styles.css?v=2026.12.05-a">
 </head>
 <body>
 <div id="app">
@@ -151,7 +151,7 @@
     <div class="dpair" id="diaryPair">
     <!-- gain or lose, live from what you've eaten (2026.12.02-c); a drop-down like Energy today (2026.12.02-d) -->
     <div class="card dcard wout nosign" id="wOutlook">
-      <div class="whead dhead" data-d="outlook" role="button" tabindex="0" aria-label="Weight outlook details"><span class="dh-l" style="display:flex;align-items:center;gap:8px"><span class="sicon sm" id="woIcon"></span><b id="woHead">Gain or lose</b><small class="wo-amt" id="woAmt" aria-hidden="true"></small></span><span class="dh-r" style="display:flex;align-items:center;gap:8px"><span class="chev2 dchev">›</span></span><small class="wo-proj" id="woProj" aria-hidden="true" hidden></small></div>
+      <div class="whead dhead" data-d="outlook" role="button" tabindex="0" aria-label="Weight outlook details"><span class="dh-l" style="display:flex;align-items:center;gap:8px"><span class="sicon sm" id="woIcon"></span><b id="woHead">Gain or lose</b><small class="wo-amt" id="woAmt" aria-hidden="true"></small></span><span class="dh-r" style="display:flex;align-items:center;gap:8px"><span class="chev2 dchev">›</span></span></div>
       <div class="ddetail"><div class="pad wo-state" id="woVal" aria-live="polite"></div><div class="pad" id="woBody"></div></div>
     </div>
     <div class="card dcard" id="energyCard">
@@ -489,7 +489,7 @@
             <div style="display:flex; gap:16px; align-items:center;">
               <svg width="104" height="104" viewBox="0 0 120 120" style="flex:none">
                 <circle cx="60" cy="60" r="52" fill="none" stroke="#ececf1" stroke-width="11"/>
-                <circle id="muscleArc" cx="60" cy="60" r="52" fill="none" style="stroke:var(--acc)" stroke-width="11" stroke-linecap="round" transform="rotate(-90 60 60)" stroke-dasharray="0 327"/>
+                <circle id="muscleArc" cx="60" cy="60" r="52" fill="none" style="stroke:var(--acc-ink)" stroke-width="11" stroke-linecap="round" transform="rotate(-90 60 60)" stroke-dasharray="0 327"/>
                 <text id="muscleNum" x="60" y="58" text-anchor="middle" font-size="21" font-weight="800" fill="#1c1c1e">–</text>
                 <text x="60" y="79" text-anchor="middle" font-size="11" fill="#8a8a98">lb muscle</text>
               </svg>
@@ -562,7 +562,7 @@
         <div class="pgsec"><span>Consistency</span><em id="hmSum"></em></div>
         <div class="card">
           <div class="hmgrid" id="hmGrid"></div>
-          <div class="hmlegend"><span>Less</span><i style="background:var(--card2)"></i><i style="background:var(--acc);opacity:.3"></i><i style="background:var(--acc);opacity:.55"></i><i style="background:var(--acc);opacity:.85"></i><i style="background:var(--acc)"></i><span>More</span><span style="margin-left:auto">tap a day to open it</span></div>
+          <div class="hmlegend"><span>Less</span><i style="background:var(--card2)"></i><i style="background:var(--acc-ink);opacity:.3"></i><i style="background:var(--acc-ink);opacity:.55"></i><i style="background:var(--acc-ink);opacity:.85"></i><i style="background:var(--acc-ink)"></i><span>More</span><span style="margin-left:auto">tap a day to open it</span></div>
         </div>
       </div><!-- /punit data-pid="heatmap" -->
       <div class="punit" data-pid="photos">
@@ -1076,8 +1076,8 @@
       <div class="nkv"><span>Current target</span><b id="nDV"></b></div>
       <div class="label" style="margin-top:8px">My daily target</div>
       <div class="qtyrow" style="margin-top:4px">
-        <input id="nTarget" type="number" inputmode="decimal" placeholder="—" style="width:130px; text-align:center; font-size:28px; font-weight:800; border:none; border-bottom:2px solid var(--acc); background:none; color:var(--ink); padding:2px 0;">
-        <span class="du" id="nUnit" style="font-size:15px; color:var(--acc); font-weight:700;"></span>
+        <input id="nTarget" type="number" inputmode="decimal" placeholder="—" style="width:130px; text-align:center; font-size:28px; font-weight:800; border:none; border-bottom:2px solid var(--acc-ink); background:none; color:var(--ink); padding:2px 0;">
+        <span class="du" id="nUnit" style="font-size:15px; color:var(--acc-ink); font-weight:700;"></span>
       </div>
       <div class="rangenote" style="margin-top:8px">Set your own number — e.g. 4,000 IU of Vitamin D. Leave blank and save nothing changes.</div>
       <button class="bigbtn" id="nSave">Save target</button>
@@ -1300,18 +1300,18 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.04-k"></script>
-<script src="js/app.js?v=2026.12.04-k"></script>
-<script src="js/gestures.js?v=2026.12.04-k"></script>
-<script src="js/autopilot.js?v=2026.12.04-k"></script>
-<script src="js/health.js?v=2026.12.04-k"></script>
-<script src="js/meals.js?v=2026.12.04-k"></script>
-<script src="js/combos.js?v=2026.12.04-k"></script>
-<script src="js/supps.js?v=2026.12.04-k"></script>
-<script src="js/workouts.js?v=2026.12.04-k"></script>
-<script src="js/drinks.js?v=2026.12.04-k"></script>
-<script src="js/assistant.js?v=2026.12.04-k"></script>
-<script src="js/talk.js?v=2026.12.04-k"></script>
-<script src="js/boot.js?v=2026.12.04-k"></script>
+<script src="js/core.js?v=2026.12.05-a"></script>
+<script src="js/app.js?v=2026.12.05-a"></script>
+<script src="js/gestures.js?v=2026.12.05-a"></script>
+<script src="js/autopilot.js?v=2026.12.05-a"></script>
+<script src="js/health.js?v=2026.12.05-a"></script>
+<script src="js/meals.js?v=2026.12.05-a"></script>
+<script src="js/combos.js?v=2026.12.05-a"></script>
+<script src="js/supps.js?v=2026.12.05-a"></script>
+<script src="js/workouts.js?v=2026.12.05-a"></script>
+<script src="js/drinks.js?v=2026.12.05-a"></script>
+<script src="js/assistant.js?v=2026.12.05-a"></script>
+<script src="js/talk.js?v=2026.12.05-a"></script>
+<script src="js/boot.js?v=2026.12.05-a"></script>
 </body>
 </html>

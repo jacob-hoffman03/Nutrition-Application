@@ -109,7 +109,7 @@ function paintHeatmap(){
     var cal = dayTotals(ds).cal, goal = dayGoal(ds), pct = goal > 0 ? cal / goal : 0, op = "";
     if(cal > 0 && dayDone(ds)){ logged++; if(pct >= 0.85 && pct <= 1.15) inZone++; } /* today joins "in zone" once it's over (2026.12.01-g) */
     if(cal > 0){
-      op = ' style="background:var(--acc);opacity:' + (pct < 0.5 ? ".3" : pct < 0.85 ? ".55" : pct <= 1.15 ? ".85" : "1") + '"'; }
+      op = ' style="background:var(--acc-ink);opacity:' + (pct < 0.5 ? ".3" : pct < 0.85 ? ".55" : pct <= 1.15 ? ".85" : "1") + '"'; }
     html += '<button class="hmcell" data-hm="' + ds + '" aria-label="' + ds + '"' + op + '></button>';
   }
   grid.innerHTML = html;
@@ -176,8 +176,8 @@ function paintAutoZone(){
     html += '<div class="ap-trend">' +
       '<div class="ap-trend-h"><span>Maintenance trend</span><em>' + fmtD(hist[0].d) + ' → ' + fmtD(lastH.d) + '</em></div>' +
       '<svg width="100%" height="' + hh + '" viewBox="0 0 ' + hw + ' ' + hh + '" preserveAspectRatio="none" style="display:block;margin-top:2px" aria-label="Learned maintenance history">' +
-      '<path d="' + line + '" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
-      '<circle cx="' + px(hist.length - 1) + '" cy="' + py(lastH.v) + '" r="3" fill="var(--acc)"/>' +
+      '<path d="' + line + '" fill="none" stroke="var(--acc-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<circle cx="' + px(hist.length - 1) + '" cy="' + py(lastH.v) + '" r="3" fill="var(--acc-ink)"/>' +
       '<text x="' + hp + '" y="' + (hh - 3) + '" font-size="9" fill="' + tc("#9a9aa5") + '">' + Math.round(hist[0].v).toLocaleString() + '</text>' +
       '<text x="' + (hw - hp) + '" y="' + (hh - 3) + '" font-size="9" fill="' + tc("#9a9aa5") + '" text-anchor="end">' + Math.round(lastH.v).toLocaleString() + '</text></svg></div>';
   }
