@@ -54,10 +54,6 @@ button{font-family:inherit;}
 .wday.sel .wn{background:var(--acc); color:#fff;}
 .wday.sel .wd{color:var(--acc-ink);}
 .wday:disabled{opacity:.35;}
-.wday .wdot{width:5px; height:5px; border-radius:50%;}
-.wday .wdots{display:flex; gap:4px; align-items:center; justify-content:center;}
-.wday .wdot.log{background:rgba(var(--acc-rgb),.4);}
-.wday .wdot.now{background:#ff9f43;}
 /* 2026.10.08-f: locked-day X overlay on the week strip — two thin diagonal bars on the date number */
 .wday .wn{position:relative;}
 .lk-x{position:absolute; inset:0; pointer-events:none;}
@@ -789,8 +785,15 @@ body{ background:var(--bg); }
 .progcard .wday.sel .wn{ background:light-dark(#fff, #1c1c1e); color:var(--acc-ink); }
 .progcard .wday.sel .wd{ color:#fff; }
 .progcard .wday:disabled{ opacity:.45; }
-.progcard .wday .wdot.log{ background:light-dark(rgba(255,255,255,.55), rgba(28,28,30,0.55)); }
-.progcard .wday .wdot.now{ background:light-dark(#fff, #1c1c1e); }
+/* 2026.12.05-c: goal rings around the day numbers (dayRing in core.js) */
+.wday .wn .wring{position:absolute; inset:-1px; width:calc(100% + 2px); height:calc(100% + 2px); transform:rotate(-90deg); pointer-events:none; overflow:visible;}
+.wring circle{fill:none; stroke-width:2.4;}
+.wring .wr-trk{stroke:rgba(var(--acc-ink-rgb),.16);}
+.wring .wr-fill{stroke-linecap:round; transition:stroke-dasharray .4s ease;}
+.wring .wr-fut{stroke:rgba(var(--acc-ink-rgb),.3); stroke-width:1.6; stroke-dasharray:1.6 3.2;}
+.progcard .wring .wr-trk{stroke:light-dark(rgba(255,255,255,.2), rgba(255,255,255,.2));}
+.progcard .wring .wr-fut{stroke:light-dark(rgba(255,255,255,.45), rgba(255,255,255,.45));}
+.progcard .wday.sel .wring .wr-trk{stroke:light-dark(rgba(255,255,255,.35), rgba(255,255,255,.35));}
 .progcard .todaypill{ background:rgba(255,255,255,.16); color:#fff; }
 /* keep the hero ring fitting on narrow phones */
 .progcard .ring svg{ width:100%; height:100%; }
@@ -2568,7 +2571,6 @@ body{letter-spacing:-.005em;}
 /* --- plain progress, no verdict: the theme --- */
 .wfill, .road-pfill, .mprogbar i{background:linear-gradient(90deg,rgba(var(--acc-ink-rgb),.6),var(--acc-ink));}
 .bodycard .road-pfill{background:light-dark(#fff, #1c1c1e);}
-.wday .wdot.now{background:var(--acc);}
 input[type=range]{background:linear-gradient(90deg,rgba(var(--acc-ink-rgb),.45),var(--acc-ink));}
 input[type=range]::-webkit-slider-thumb{border-color:var(--acc-ink);}
 input[type=range]::-moz-range-thumb{border-color:var(--acc-ink);}
@@ -2948,7 +2950,7 @@ input[type=range]::-moz-range-thumb{border-color:var(--acc-ink);}
 :root{--vtop:calc(env(safe-area-inset-top, 24px) + 34px); --hero-r:22px; --hero-tuck:26px;
   --hero-sh:0 -200px 0 0 var(--acc), var(--sh-acc);}
 /* Diary: your name and medals ride on the intake panel */
-#view-diary > .progcard{margin:calc(-1 * var(--vtop)) -14px 0; padding:calc(var(--vtop) + 2px) 30px calc(12px + var(--hero-tuck)); border-radius:0 0 var(--hero-r) var(--hero-r); box-shadow:var(--hero-sh);}
+#view-diary > .progcard{margin:calc(-1 * var(--vtop)) -14px 0; padding:calc(var(--vtop) + 2px) 30px calc(30px + var(--hero-tuck)); border-radius:0 0 var(--hero-r) var(--hero-r); box-shadow:var(--hero-sh);}
 #view-diary > .progcard > .pstrip{position:relative; z-index:1; margin:0 -14px 2px; padding:0 0 12px;}
 .progcard .pname{color:#fff;}
 .progcard .psub{color:rgba(255,255,255,.8);}

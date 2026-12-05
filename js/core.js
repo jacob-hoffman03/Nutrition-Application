@@ -261,7 +261,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.05-b";
+const APP_VERSION = "2026.12.05-c";
 
 /* ============ ASK SHEET (2026.12.04-k) ============
    The app's own question and notice, as a bottom sheet, in place of the browser's confirm(),
@@ -494,6 +494,13 @@ else { if(!/^#[0-9a-fA-F]{6}$/.test(s.profile.theme)) s.profile.theme = DEFAULT_
      interrupted write can leave holes, and a single hole crashed boot-time
      totals/tired-model loops that read e.t / e.cal unguarded. */
   Object.values(s.days||{}).forEach(function(d){ if(!d||!d.meals) return; MEALS.forEach(function(m){ if(Array.isArray(d.meals[m])) d.meals[m] = d.meals[m].filter(function(e){ return !!e; }); }); });
+  /* 2026.12.05-c: drop days that are nothing but an empty record (left by just looking at a day
+     in older versions). Anything else on the day (a goal stamp, energy, a close, water) keeps it. */
+  Object.keys(s.days||{}).forEach(function(k){ const d = s.days[k];
+    if(!d || typeof d!=="object"){ delete s.days[k]; return; }
+    const bare = Object.keys(d).every(function(x){ return x==="meals" || (x==="waterOz" && !(+d.waterOz>0)); });
+    const noMeals = !d.meals || Object.keys(d.meals).every(function(m){ return !Array.isArray(d.meals[m]) || d.meals[m].length===0; });
+    if(bare && noMeals) delete s.days[k]; });
   normalizeData(s);
   return s; } } catch(e){ corruptBoot = (raw!==null && raw!==""); corruptRaw = raw||""; }
   if(raw && String(raw).trim() && String(raw).trim()!=="null" && !corruptBoot){ corruptBoot = true; corruptRaw = raw; } /* 2026.10.21-e (audit): valid JSON without goals is damage, not a fresh install — stash + snapshot-restore it like a parse failure */
@@ -1436,6 +1443,31 @@ function esc(s){ return String(s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;"
 const $ = id => document.getElementById(id);
 
 /* ============ WEEK STRIP ============ */
+/* 2026.12.05-c: a ring around each day's number. It fills with what you ate against that day's goal
+   (the goal the day was logged under) and takes the dial's verdict colour: green on track, yellow
+   close or a little over, red well off. Today stays white until it's on track. A day with nothing
+   logged has the empty track; a day still to come has a dotted one. */
+function dayRing(ks){
+  const R = 15.5, C = 2*Math.PI*R;
+  const wrap = inner => '<svg class="wring" viewBox="0 0 36 36" aria-hidden="true">'+inner+'</svg>';
+  if(ks > todayStr()) return {svg: wrap('<circle class="wr-fut" cx="18" cy="18" r="'+R+'"/>'), label:""};
+  const d = (S.days||{})[ks], eat = d && d.meals ? totals(ks).cal : 0;
+  const track = '<circle class="wr-trk" cx="18" cy="18" r="'+R+'"/>';
+  if(!(eat>0)) return {svg: wrap(track), label: ks===todayStr() ? "" : "nothing logged"};
+  const st = statusInfo(ks), goal = st.tCal>0 ? st.tCal : dayGoal(ks);
+  if(!(goal>0)) return {svg: wrap(track), label:""};
+  const frac = Math.max(0, Math.min(1, eat/goal));
+  const done = dayDone(ks), cls = st.cls;
+  let col;
+  if(cls==="ontrack") col = CLR.good;
+  else if(cls==="surplus" || cls==="cutover") col = CLR.mid;
+  else if(cls==="deficit") col = mixHex(CLR.bad, CLR.mid, Math.max(0, Math.min(1, (eat/(st.mCal||goal) - .6)/.35))); /* nearer maintenance, nearer yellow */
+  else if(cls==="cutlow" || cls==="cutpast") col = CLR.bad;
+  else col = "#fff";
+  if(!done && cls!=="ontrack" && cls!=="cutpast" && cls!=="cutover") col = "#fff"; /* today: still eating, no verdict yet */
+  const fill = '<circle class="wr-fill" cx="18" cy="18" r="'+R+'" stroke="'+col+'" stroke-dasharray="'+(frac*C).toFixed(2)+' '+C.toFixed(2)+'"/>';
+  return {svg: wrap(track+fill), label: Math.round(frac*100)+"% of goal"+(done ? ", "+st.title.toLowerCase() : "")};
+}
 let weekOff = 0; /* which week the strip shows: 0 = current, -1 = last week, ... */
 function renderWeek(){
   const strip = $("weekStrip"); if(!strip) return;
@@ -1451,15 +1483,12 @@ function renderWeek(){
     const b = document.createElement("button");
     b.className = "wday"+(ks===viewDate()?" sel":"")+(ks===todayStr()?" istoday":"");
     b.disabled = ks > todayStr();
-    const dd = S.days[ks];
-    const logged = dd && MEALS.some(m=>(dd.meals[m]||[]).length);
-    const dotCls = ks===todayStr() ? "now" : (logged ? "log" : "");
-    /* 2026.10.06: red alcohol dot removed — alcohol logging panels were replaced by the
-       Streaks panel, so the second dot no longer means anything. One status dot per day. */
-    const dotsHtml = '<span class="wdot '+dotCls+'"></span>';
+    /* 2026.12.05-c: no dot under the date any more: the ring says whether the day has data */
     /* 2026.10.08-f: locked days get the X overlay on the date number */
     const locked = isLocked(ks);
-    b.innerHTML = '<span class="wd">'+names[i]+'</span><span class="wn">'+d.getDate()+(locked?'<span class="lk-x" aria-hidden="true"></span>':'')+'</span><span class="wdots" style="'+(dotCls?"":"opacity:0")+'">'+dotsHtml+'</span>';
+    const rg = dayRing(ks);
+    b.innerHTML = '<span class="wd">'+names[i]+'</span><span class="wn">'+rg.svg+d.getDate()+(locked?'<span class="lk-x" aria-hidden="true"></span>':'')+'</span>';
+    b.setAttribute("aria-label", new Date(ks+"T12:00:00").toLocaleDateString(undefined,{weekday:"long", month:"long", day:"numeric"})+(rg.label ? ", "+rg.label : ""));
     b.onclick = ()=>lockTap(b, ks, ()=>{
       const t2 = new Date(); t2.setHours(12,0,0,0);
       const dd2 = new Date(ks+"T12:00:00"); dd2.setHours(12,0,0,0);
@@ -1489,8 +1518,8 @@ function lockTap(b, ks, onSingle){
 }
 
 /* ============ STATUS / ZONES ============ */
-function statusInfo(){
-  const k = viewDate(), t = totals(k), g = S.goals;
+function statusInfo(day){
+  const k = day || viewDate(), t = totals(k), g = S.goals; /* 2026.12.05-c: any day, for the week strip rings */
   /* 2026.12.02-ad: on a training day the zone is measured against today's burn (maintenance + the workout extra) */
   const dg = dayDial(k), xw = dg.xw; /* 2026.12.02-ae: the goals this day was logged under */
   const mCal = dg.m+xw, tCal = dg.t, eCal = t.cal, mWord = xw ? "today's burn" : "maintenance";
@@ -2591,7 +2620,7 @@ function openCopySheet(meal){
     const items = dd && dd.meals && dd.meals[meal];
     if(items && items.length) opts.push({k, items});
   }
-  const ml = MEAL_LABEL[meal].toLowerCase(), here = ((day().meals||{})[meal]||[]).length;
+  const ml = MEAL_LABEL[meal].toLowerCase(), here = (((S.days[viewDate()]||{}).meals||{})[meal]||[]).length; /* 2026.12.05-c: reading only, so opening the sheet never saves an empty day */
   const relDay = k => k===td ? "Today" : k===addDays(td, -1) ? "Yesterday" : "";
   body.innerHTML = opts.length ? opts.map(o=>{
     const kc = Math.round(o.items.reduce((a,e)=>a+(+e.cal||0),0)).toLocaleString(); /* 2026.12.04-d: NaN guard, as the meal header */
@@ -2626,7 +2655,7 @@ document.getElementById("copyScrim").onclick = closeCopySheet;
    One-sentence week highlight + calories/protein compliance + 5-week pace
    projection at today's intake. A day counts via the two numbers that matter. */
 function openCloseSheet(){
-  const k = viewDate(), d = day(), t = totals(k), g = S.goals;
+  const k = viewDate(), d = S.days[k] || emptyDay(), t = totals(k), g = S.goals; /* 2026.12.05-c: reading only (the Close button creates the day) */
   const dg = dayDial(k), mCal = dg.m, tCal = dg.t - dg.xw; /* 2026.12.02-ae: this day's goals */
   const pT = dayMacGoals(k).p||0;
   document.getElementById("closeTitle").textContent = d.closed ? "Day review" : "Close day";
