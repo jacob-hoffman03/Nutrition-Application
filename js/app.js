@@ -319,6 +319,7 @@ function mealFor(f){
 }
 /* favorites one-tap re-log: remembered serving straight into the diary, Undo toast */
 function quickLog(f){
+  if(!f) return null; /* 2026.12.05-e: a favourite whose food was deleted */
   const meal = mealFor(f);
   const d = day();
   const ls0 = S.lastServ && S.lastServ[f.n];
@@ -616,6 +617,7 @@ function paintDPresets(){
   });
 }
 function updateDetail(){
+  if(!sheetFood) return; /* 2026.12.05-e: no food open (the amount box fired with the sheet closed) */
   const f = sheetFood, serv = dServings(), qi = document.getElementById("dQty");
   if(typeof paintDIngs==="function") paintDIngs(f, serv); /* 2026.12.02-ab: a food made of foods shows its ingredients at this amount */
   if(document.activeElement!==qi) qi.value = Math.round(dQty*100)/100; /* ⅔ shows as 0.67, kept exact underneath */
@@ -2791,7 +2793,10 @@ function renderProgress(){
   const wu = wUnit();
   document.getElementById("weightInput").placeholder = "Weight ("+wu+")";
   const wd = document.getElementById("weightDate");
-  if(wd){ wd.max = todayStr(); if(!wd.value || wd.value>todayStr()) wd.value = todayStr(); }
+  /* 2026.12.05-e: the date box follows today unless you picked a date yourself today. It used to keep
+     the date of the last weigh-in, so with the app left open overnight the next morning's weigh-in
+     went to yesterday, and as yesterday's night weight (yesterday already had a morning one) */
+  if(wd){ wd.max = todayStr(); if(!wd.value || wd.value>todayStr() || wd.dataset.pickedOn!==todayStr()) wd.value = todayStr(); }
   /* hero circle: just the current weight, unit, and latest weigh-in date */
   /* 2026.12.03: a newest reading held as a one-off (About you › Data match) isn't shown as your weight */
   const gwv = goodWeights(), lastW = gwv.good.length ? gwv.good[gwv.good.length-1] : (w.length ? w[w.length-1] : null);
@@ -2873,7 +2878,7 @@ function wtSlotDefault(k){
   return (hasAM && !hasPM) ? "pm" : "am";
 }
 document.querySelectorAll("#wtSlotSeg .segbtn").forEach(b=> b.onclick = ()=>{ wtSlot = b.dataset.s; paintWtSlotSeg(); });
-document.getElementById("weightDate").addEventListener("change", ()=>{ wtSlot = wtSlotDefault(document.getElementById("weightDate").value || todayStr()); paintWtSlotSeg(); });
+document.getElementById("weightDate").addEventListener("change", ()=>{ document.getElementById("weightDate").dataset.pickedOn = todayStr(); wtSlot = wtSlotDefault(document.getElementById("weightDate").value || todayStr()); paintWtSlotSeg(); });
 document.getElementById("weightAdd").onclick = ()=>{
   const raw = parseFloat(document.getElementById("weightInput").value);
   const lo = wIsMet()?23:50, hi = wIsMet()?275:600;
@@ -2891,7 +2896,7 @@ document.getElementById("weightAdd").onclick = ()=>{
     syncWeightFromLog(v, k);
   }
   document.getElementById("weightInput").value = "";
-  document.getElementById("weightDate").value = todayStr();
+  document.getElementById("weightDate").value = todayStr(); delete document.getElementById("weightDate").dataset.pickedOn;
   /* 2026.12.04-k: a weigh-in can move the calorie goal, so the diary (ring, Autopilot) redraws with
      Progress; Autopilot kept the old target until you left and came back */
   save(); renderProgress(); renderDiary();

@@ -235,6 +235,11 @@ function saveTrimPhotos(){
     try{ localStorage.setItem(KEY, JSON.stringify(S)); hideSaveWarn(); break; }
     catch(e){
       if(!isQuotaErr(e)){ showSaveWarn("Couldn't save — storage error."); return false; }
+      /* 2026.12.05-e: the automatic snapshots go first. They're spare copies of data you still have (each
+         one as big as the whole diary), so they were the wrong thing to keep while your progress and meal
+         photos, which exist nowhere else, were deleted to make room. */
+      const snaps0 = listSnapshots(); /* newest first */
+      if(snaps0.length){ try{ localStorage.removeItem(snaps0[snaps0.length-1]); }catch(_){} snapsDropped++; continue; }
       if(photos.length){
         let oldest = 0;
         for(let i=1;i<photos.length;i++) if(photos[i].d < photos[oldest].d) oldest = i;
@@ -244,12 +249,7 @@ function saveTrimPhotos(){
       /* No progress photos left: meal-entry photos are next (oldest day first) —
          2026.10.09-h: these were unbounded and the trimmer never touched them. */
       if(dropOldestMealPhoto()){ mealDropped++; continue; }
-      /* No meal photos left either: snapshots are expendable backups sharing the same
-         ~5MB origin quota, so drop the oldest one and retry before giving up. */
-      const snaps = listSnapshots(); /* newest first */
-      if(!snaps.length){ showSaveWarn("Fuel is out of storage space — delete old food photos, then reopen Fuel."); return false; }
-      try{ localStorage.removeItem(snaps[snaps.length-1]); }catch(_){}
-      snapsDropped++;
+      showSaveWarn("Fuel is out of storage space — export a backup, then delete old food photos and reopen Fuel."); return false;
     }
   }
   if(dropped>0 || snapsDropped>0 || mealDropped>0){
@@ -261,7 +261,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.05-d";
+const APP_VERSION = "2026.12.05-e";
 
 /* ============ ASK SHEET (2026.12.04-k) ============
    The app's own question and notice, as a bottom sheet, in place of the browser's confirm(),
