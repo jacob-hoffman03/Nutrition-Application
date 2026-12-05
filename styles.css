@@ -2917,3 +2917,9 @@ input[type=range]::-moz-range-thumb{border-color:var(--acc);}
 .pg-duo{grid-template-columns:1fr;}
 .pg-duo .xrow{grid-template-columns:auto auto 1fr auto; grid-template-areas:"ic lb vl ch"; padding:11px 12px;}
 .pg-duo .xrow-val{justify-self:end;}
+/* BMI tucks up over the Weight card's bottom edge, inset on both sides, so the two read as one
+   unit (2026.12.04-b). The Weight card gets room at the bottom so the strip never covers the
+   Start / Current / Target boxes. */
+#progOverview [data-pid="body"] > .bodycard{padding-bottom:42px;}
+#progOverview [data-pid="body"] > .pg-details{position:relative; z-index:2; margin:-26px 14px 0 !important;}
+#progOverview [data-pid="body"] .pg-duo .xrow{box-shadow:0 6px 18px rgba(17,17,20,.14); border-radius:10px;}
