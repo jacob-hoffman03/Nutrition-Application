@@ -92,6 +92,24 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ok(d.querySelectorAll("#meals > .card.mealcard").length === 3, "still three panels");
   ok(d.querySelectorAll("#meals .msec").length === 6, "six sections: five meals and the workout");
 
+  console.log("water folds like the log sections (2026.12.04-e)");
+  const wc = $("waterCard"), wh = wc.querySelector(".dhead");
+  ok(wc.classList.contains("mealcard") && wh.classList.contains("mrow") && wc.querySelector(".mico.wico svg") && wc.querySelector(".mname .mlbl").textContent === "Water" && wc.querySelector(".mname .mfold"), "Water's header is a meal-style row: light blue circle with a drop, name, fold chevron");
+  ok(wh.querySelector(".mkcal#waterLabel") && /oz|mL/.test($("waterLabel").textContent), "the amount sits where the meals show kcal: " + $("waterLabel").textContent);
+  const wOpen = wc.classList.contains("open");
+  wh.querySelector(".mlbl").click();
+  ok(wc.classList.contains("open") === !wOpen && ev(`S.diaryPanels.water`) === (wOpen ? 0 : 1) && wh.getAttribute("aria-expanded") === String(!wOpen), "tapping the header folds or opens it, saved, and VoiceOver hears the state");
+  if(!wc.classList.contains("open")) wh.click();
+  ok(wc.classList.contains("open") && wc.querySelector(".ddetail #bottleRow"), "open, the bottles are there to tap");
+  wh.click();
+  ok(!wc.classList.contains("open") && ev(`S.diaryPanels.water`) === 0 && wh.getAttribute("aria-expanded") === "false", "folded, it's the header line alone");
+  $("waterInfo").click();
+  ok(!wc.classList.contains("open"), "the (i) opens its info without unfolding the card");
+  ev(`typeof closeInfo==="function" && closeInfo()`);
+  key($("waterInfo"), "Enter");
+  ok(!wc.classList.contains("open"), "Enter on the (i) doesn't toggle the card either");
+  ev(`typeof closeInfo==="function" && closeInfo()`);
+
   console.log("copy a meal from another day (2026.12.04-d: it has an Undo)");
   const Y = ev("addDays(todayStr(),-1)");
   ev(`S.days[${JSON.stringify(Y)}] = emptyDay();

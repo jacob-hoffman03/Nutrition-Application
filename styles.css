@@ -2944,3 +2944,17 @@ input[type=range]::-moz-range-thumb{border-color:var(--acc);}
    from the next header; the card's last header keeps its full bottom padding */
 .msec:not(:last-child) > .mbody > .logrow:last-child{border-bottom:1px solid var(--line);}
 .msec:last-child > .mrow:last-child, .msec.folded:last-child > .mrow{padding-bottom:9px;}
+/* 2026.12.04-e: Water reads like the log sections: a light blue circle (the water bar's #5aa2ff at
+   the same soft .22 tint as the meal circles) with a black drop, its name in a deeper blue, the fold
+   chevron after the name, the amount where the meals show kcal. Folded it's one line. */
+.wico{background:rgba(90,162,255,.22);}
+.mrow .mname.mname-water{color:#2f7be6;}
+.watercard > .mrow{gap:8px; padding-bottom:9px; -webkit-user-select:none; user-select:none;}
+.watercard.open > .mrow{padding-bottom:4px;}
+.watercard > .mrow:active .mlbl{opacity:.6;}
+.watercard .mname{display:flex; align-items:center; gap:4px; min-width:0;}
+.watercard .mlbl{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;}
+.watercard .mname .ginfo{margin-left:4px;}
+.watercard .mkcal{flex:none;}
+.watercard:not(.open) .mfold{transform:none;}
+.watercard .ddetail .pad{padding-bottom:12px;} /* the meal card's slim padding, plus room under the last line */

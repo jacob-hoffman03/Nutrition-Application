@@ -62,14 +62,15 @@
   var panels = function(){ return S.diaryPanels || (S.diaryPanels = {water:0, alcohol:0, vape:0, energy:0}); };
   window.syncDiaryPanels = function(){
     var P = panels();
-    document.querySelectorAll(".dhead").forEach(function(hd){ var c = hd.closest(".dcard"); if(c) c.classList.toggle("open", !!P[hd.dataset.d]); });
+    document.querySelectorAll(".dhead").forEach(function(hd){ var c = hd.closest(".dcard"); if(c){ c.classList.toggle("open", !!P[hd.dataset.d]); hd.setAttribute("aria-expanded", P[hd.dataset.d] ? "true" : "false"); } });
   };
   syncDiaryPanels();
   document.querySelectorAll(".dhead").forEach(function(hd){
     var key = hd.dataset.d, card = hd.closest(".dcard"); if(!card) return;
-    var toggle = function(){ var open = card.classList.toggle("open"); panels()[key] = open?1:0; save(); };
+    var toggle = function(){ var open = card.classList.toggle("open"); hd.setAttribute("aria-expanded", open ? "true" : "false"); panels()[key] = open?1:0; save(); };
     hd.addEventListener("click", toggle);
-    hd.addEventListener("keydown", function(e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); toggle(); } });
+    /* 2026.12.04-e: Enter on the (i) inside a header opens its info only; it no longer folds the panel too */
+    hd.addEventListener("keydown", function(e){ if(e.target!==hd && e.target.closest && e.target.closest("button")) return; if(e.key==="Enter"||e.key===" "){ e.preventDefault(); toggle(); } });
   });
   /* info buttons inside headers must not toggle the dropdown */
   ["waterInfo","streakInfo","nicPhaseInfo","alcPhaseInfo","energyInfo"].forEach(function(id){
