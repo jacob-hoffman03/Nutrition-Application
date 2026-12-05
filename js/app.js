@@ -2630,6 +2630,63 @@ function paintWeekChart(days, tots, key){
       : "";
   }
 }
+/* ============ WEEK GRADE (2026.12.04-i) ============
+   One letter for the week, next to the dates. Each metric with a goal scores its finished days,
+   half on how many days were on goal (the same rule and the same "3/4" the squares show) and
+   half on how close the days came (a miss at 77% of the carb goal is 0.77), so a metric that's
+   red every day can't hide behind near misses, and a near miss still beats a wide one. The
+   metric scores are weighted (calories and protein matter most) into 0–100 and read on the
+   common US school scale with plus and minus: A+ 97+, A 93, A- 90, B+ 87 … D- 60, F under 60. */
+const WK_GRADE_W = {cal:30, p:25, wtr:15, c:10, f:10, sod:10};
+const WK_GRADE_SCALE = [[97,"A+"],[93,"A"],[90,"A-"],[87,"B+"],[83,"B"],[80,"B-"],[77,"C+"],[73,"C"],[70,"C-"],[67,"D+"],[63,"D"],[60,"D-"]];
+function gradeLetter(score){
+  for(const [min, l] of WK_GRADE_SCALE) if(score>=min) return l;
+  return "F";
+}
+function wkDayCredit(m, r){
+  if(r.hit) return 1;
+  const v = r.v, g = r.g; if(!(g>0)) return 0;
+  const cl = x => Math.max(0, Math.min(1, x));
+  if(m.limit) return v>0 ? cl(g/v) : 1;
+  if(m.cut && dayDial(r.k).def>0) return v<g*0.75 ? cl(v/(g*0.75)) : cl(g*1.1/v);
+  return cl(v/g);
+}
+function weekGrade(days, tots){
+  const parts = [];
+  WK_ORDER.forEach(k=>{
+    const m = WK_METRICS[k], s = weekMetricStats(days, tots, k);
+    const rows = s.fin.filter(r=>r.g>0);
+    if(!s.goalSet || !rows.length) return;
+    const hits = rows.filter(r=>r.hit).length, close = rows.reduce((a,r)=>a+wkDayCredit(m, r), 0)/rows.length;
+    const pct = (hits/rows.length*0.5 + close*0.5)*100;
+    parts.push({k, lbl:m.lbl, w:WK_GRADE_W[k]||0, pct, hits, n:rows.length});
+  });
+  const wsum = parts.reduce((a,p)=>a+p.w, 0);
+  if(!wsum) return null;
+  const score = Math.round(parts.reduce((a,p)=>a+p.pct*p.w, 0)/wsum);
+  return {score, letter:gradeLetter(score), parts};
+}
+let wkGradeLast = null;
+function paintWeekGrade(days, tots){
+  const el = $("wkGrade"); if(!el) return;
+  const g = wkGradeLast = weekGrade(days, tots);
+  el.hidden = !g;
+  if(!g) return;
+  el.textContent = g.letter;
+  el.className = "wk-grade "+uiTone(g.score>=90 ? 100 : g.score>=80 ? 60 : 0);
+  el.setAttribute("aria-label", "Week grade "+g.letter+", "+g.score+" of 100. Details");
+}
+function weekGradeInfo(){
+  const g = wkGradeLast;
+  /* one compact list (like the outlook's rows), not a fold per metric */
+  const rows = g ? '<div class="wo-rows wg-rows">'+g.parts.map(p=>`<div class="wo-row"><span>${p.lbl}<small>${p.hits}/${p.n} day${p.n===1 ? "" : "s"} ${WK_METRICS[p.k].limit ? "under" : "on goal"} · counts ${p.w}%</small></span><b class="${uiTone(p.pct>=90 ? 100 : p.pct>=80 ? 60 : 0)}">${Math.round(p.pct)}</b></div>`).join("")+'</div>' : "";
+  return {t:"Week grade", b:
+    `<b>${g ? g.letter+" · "+g.score+" of 100" : "No grade yet"}.</b> The letter grades the week's finished days against your goals. Today joins once it's over.`
+    + rows
+    + `<div class="irow"><b>How it scores:</b> half is how many days were on goal (the same count as the squares), half is how close each day came, so a day at 77% of a goal scores 0.77 and a near miss beats a wide one. Calories count 30%, protein 25%, water 15%, carbs, fat and sodium 10% each. A metric without a goal or without logged days is left out and the rest share its weight.</div>`
+    + `<div class="irow"><b>Scale:</b> A+ 97–100 · A 93–96 · A- 90–92 · B+ 87–89 · B 83–86 · B- 80–82 · C+ 77–79 · C 73–76 · C- 70–72 · D+ 67–69 · D 63–66 · D- 60–62 · F under 60.</div>`
+    + `<div class="irow"><strong>Grade scale:</strong> the common US percent-to-letter scale with plus and minus steps (CollegeVine, Percentage to letter grade conversion; PrepScholar, How to convert your GPA, et al.). Schools set their own cutoffs; this is the most common one.</div>`};
+}
 function paintWeek(){
   if(!$("weekTiles")) return;
   const days = weekDays(weekOffset), tots = days.map(x=>dayTotals(x.k)), key = weekMetricKey();
@@ -2639,6 +2696,7 @@ function paintWeek(){
   $("pgWkNext").disabled = weekOffset===0;
   paintWeekTiles(days, tots, key);
   paintWeekChart(days, tots, key);
+  paintWeekGrade(days, tots);
 }
 function renderProgress(){
   renderPhotoStrip(); /* 2026.12.03: progress photos are a Progress panel now */
@@ -3039,6 +3097,7 @@ document.querySelectorAll("#wtSeg button").forEach(b=>{
   };
 });
 /* week backtrack navigator */
+document.getElementById("wkGrade").onclick = ()=> openInfo("weekgrade");
 document.getElementById("pgWkPrev").onclick = ()=>{ if(weekOffset<MAX_WEEKS_BACK){ weekOffset++; paintWeek(); } };
 document.getElementById("pgWkNext").onclick = ()=>{ if(weekOffset>0){ weekOffset--; paintWeek(); } };
 /* Weight detail: full-screen sheet opened by tapping the Progress weight circle. */
@@ -3622,6 +3681,7 @@ function syncWeightFromLog(newLb, dateStr){
 /* Goals section explainers shown behind the ⓘ buttons */
 function infoContent(k){
   if(k==="training") return typeof woInfoContent==="function" ? woInfoContent() : null; /* 2026.12.02-i: js/workouts.js */
+  if(k==="weekgrade") return weekGradeInfo();
   if(k==="aboutyou") return {t:"About you", b: /* 2026.12.03 */
     uiCap(`<b>Your stats are where your goal starts.</b> Sex, age, height, weight and activity give what you burn a day (BMR × activity). Add body fat and it uses your lean mass instead.`)
     + `<div class="irow"><b>Data match:</b> what you log and weigh is checked against that number. Over 3 weeks, what you ate minus how your weight moved shows what you really burn. When the two add up, your goal moves toward your data (Calorie Goal › How it's set › Adjust from my data).</div>

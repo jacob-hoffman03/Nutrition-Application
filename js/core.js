@@ -251,7 +251,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.04-h";
+const APP_VERSION = "2026.12.04-i";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -1853,13 +1853,15 @@ function paintOutlook(){
      is yellow, moving the wrong way is red */
   const planDir = o.plan>0 ? "gain" : o.plan<0 ? "lose" : "even";
   /* 2026.12.03-c: the title is the live read, next to its icon: "Gaining", "Losing" or "Steady" (a
-     finished day: "Gained", "Lost", "Held steady"); "Gain or lose" until there's something to read.
+     finished day: "Gained", "Lost", "Steady"); "Gain or lose" until there's something to read.
      The amount ("+0.14 lb") shows when the tile opens. */
   const set = (dir, head, val, html)=>{ box.dataset.dir = dir;
     box.dataset.tone = dir==="none" ? "" : dir===planDir ? "good" : (dir==="even" || planDir==="even") ? "mid" : "bad";
     ic.innerHTML = WO_ICON[dir] || WO_ICON.none; hd.textContent = head;
     const hb = box.querySelector(".dhead"); if(hb){ hb.dataset.read = head==="Gain or lose" ? "Gain or lose, "+val : head+" "+val; hb.setAttribute("aria-label", hb.dataset.read+", details"); }
-    vl.textContent = val; body.innerHTML = html; };
+    vl.textContent = val; body.innerHTML = html;
+    /* 2026.12.04-i: the amount sits next to the title in small gray, so the folded tile reads "Steady +0.01 lb" */
+    const am = $("woAmt"); if(am) am.textContent = dir==="none" ? "" : val; };
   if(o.need==="maint"){
     set("none", "Gain or lose", "Set up", '<div class="wo-sub">Set your maintenance calories on the Goals page and this shows what today’s food does to your weight.</div>');
     return;
@@ -1884,7 +1886,8 @@ function paintOutlook(){
       +(liveRows.length ? '<div class="wo-rows">'+liveRows.join("")+'</div>' : ''));
     return;
   }
-  const head = o.dir==="even" ? (o.done ? "Held steady" : "Steady")
+  /* 2026.12.04-i: a finished even day says "Steady" too: "Held steady" plus its amount overflows the half-width tile */
+  const head = o.dir==="even" ? "Steady"
     : o.done ? (o.dir==="gain" ? "Gained" : "Lost")
     : (o.dir==="gain" ? "Gaining" : "Losing");
   const when = o.done ? (isT ? "Today" : "This day") : "If you stop eating now";

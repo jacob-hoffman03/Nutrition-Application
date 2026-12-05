@@ -23,7 +23,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   const ev = x => w.eval(x), $ = id => d.getElementById(id);
   const box = () => $("wOutlook");
   /* 2026.12.03-c: the title is the live read next to its icon ("Gaining", "Losing", "Steady"; a finished
-     day "Gained", "Lost", "Held steady"); the amount ("+0.14 lb") sits in the open body */
+     day "Gained", "Lost", "Steady"); the amount ("+0.14 lb") sits in the open body and, small and gray, next to the title */
   const top = () => $("woHead").textContent;
   const val = () => $("woVal").textContent;
   ok(top() === "Gain or lose", "nothing to read yet: the title is Gain or lose");
@@ -45,6 +45,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   console.log("nothing logged yet");
   ev(`S.goals.maintenance = 2500; S.goals.surplus = 250; S.goals.mode = "lean"; S.days = {}; save(); renderDiary();`);
   ok(top() === "Gain or lose" && val() === "Nothing logged" && /burn about 2,500/.test(box().textContent) && /2,750 for your plan/.test(box().textContent), "an empty day keeps the Gain or lose title and says what holds you steady instead of 'losing'");
+  ok($("woAmt").textContent === "" && d.defaultView.getComputedStyle($("woAmt")).display === "none", "no amount next to Gain or lose");
 
   console.log("today, part way through");
   ev(`S.customFoods = [{n:"Meal", s:"1 plate", cal:500, p:40, c:50, f:15, nutrs:[], kind:"food"}];
@@ -52,6 +53,10 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
       const dd = day(); dd.meals.breakfast = [snapEntry(findFood("Meal"), 2)]; save(); renderDiary();`);
   ok(top() === "Losing" && /If you stop eating now/.test(box().textContent), "1,000 eaten of 2,500: the title says Losing, if you stop now");
   ok(val() === "−0.43 lb", "−1,500 kcal ≈ −0.43 lb: " + val());
+  /* 2026.12.04-i: the amount sits next to the title, small and gray */
+  const amt = $("woAmt");
+  ok(amt && amt.textContent === "−0.43 lb" && amt.previousElementSibling === $("woHead") && amt.classList.contains("wo-amt"), "the amount sits right after the title: " + (amt && amt.textContent));
+  ok(amt.getAttribute("aria-hidden") === "true", "screen readers hear the amount once, from the header's label");
   ok(!!$("woIcon").querySelector("svg") && box().dataset.dir === "lose", "the icon stays, pointing down");
   ok(/^Losing −0\.43 lb, details$/.test(box().querySelector(".dhead").getAttribute("aria-label")), "screen readers hear the read and the amount: " + box().querySelector(".dhead").getAttribute("aria-label"));
   ok(/1,000 eaten − 2,500 burned = −1,500 kcal/.test(box().textContent) && /eat 1,500 more to break even, 1,750 for your plan/.test(box().textContent), "spells out the math and the break-even");
@@ -63,6 +68,10 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ok(!/break even/.test(box().textContent), "no break-even line once you're over");
   ev(`day().meals.dinner = [snapEntry(findFood("Meal"), 3)]; save(); renderDiary();`);
   ok(top() === "Steady" && box().dataset.dir === "even", "2,500 eaten: Steady: " + top());
+  ok(/^[+−]0\.\d\d lb$/.test($("woAmt").textContent), "Steady shows its small amount too: " + $("woAmt").textContent);
+  box().querySelector(".dhead").click();
+  ok(box().classList.contains("open") && d.defaultView.getComputedStyle($("woAmt")).display === "none", "the open tile hides the small amount (the big number shows it)");
+  box().querySelector(".dhead").click();
 
   console.log("pace over the last 7 finished days");
   ev(`for(let i=1;i<=7;i++){ const dt=new Date(); dt.setDate(dt.getDate()-i); const k=dstr(dt); S.days[k]=emptyDay(); S.days[k].meals.lunch=[snapEntry(findFood("Meal"), 6)]; } save(); renderDiary();`);

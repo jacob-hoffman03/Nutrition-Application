@@ -3026,3 +3026,23 @@ input[type=range]::-moz-range-thumb{border-color:var(--acc);}
 @media (prefers-reduced-motion: reduce){
   *, *::before, *::after{animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; scroll-behavior:auto !important;}
 }
+
+/* 2026.12.04-i: the week's letter grade, right after the dates; tap for how it's scored */
+.pg-wkl{display:flex; align-items:center; gap:8px; min-width:0;}
+.pg-wkl .pg-wkttl{min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
+.wk-grade{flex:none; min-width:34px; height:26px; padding:0 8px; border:0; border-radius:13px; font:800 15px/26px var(--font-num, inherit); letter-spacing:-.01em; cursor:pointer;
+  background:var(--good-soft); color:var(--good-ink);}
+.wk-grade.mid{background:var(--mid-soft, #fff4d6); color:var(--mid-ink);}
+.wk-grade.lo{background:var(--bad-soft, #fde8e8); color:var(--bad-ink);}
+.wk-grade[hidden]{display:none;}
+/* 2026.12.04-i: the outlook's amount next to its title, small and gray; the open tile shows it big */
+#wOutlook .dh-l{min-width:0;}
+#wOutlook .dh-l b{min-width:0;}
+.wo-amt{flex:none; font-size:12px; font-weight:600; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap;}
+.wo-amt:empty, #wOutlook.open .wo-amt{display:none;}
+.wg-rows .wo-row{padding:8px 0 0; font-size:14px; color:var(--ink);}
+.wg-rows .wo-row b{font-size:15px;}
+.wg-rows .wo-row b.hi{color:var(--good-ink);} .wg-rows .wo-row b.mid{color:var(--mid-ink);} .wg-rows .wo-row b.lo{color:var(--bad-ink);}
+/* folded side by side: a little tighter so "Gaining +0.16 lb" fits a half-width tile at 375 pt */
+.dpair:not(:has(.dcard.open)) #wOutlook .dh-l{gap:6px !important;}
+.dpair:not(:has(.dcard.open)) .wo-amt{font-size:11px; margin-left:-2px;}

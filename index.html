@@ -25,7 +25,7 @@
 <link rel="preload" href="fonts/poppins-latin-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-700.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="styles.css?v=2026.12.04-h">
+<link rel="stylesheet" href="styles.css?v=2026.12.04-i">
 </head>
 <body>
 <div id="app">
@@ -149,7 +149,7 @@
     <div class="dpair" id="diaryPair">
     <!-- gain or lose, live from what you've eaten (2026.12.02-c); a drop-down like Energy today (2026.12.02-d) -->
     <div class="card dcard wout nosign" id="wOutlook">
-      <div class="whead dhead" data-d="outlook" role="button" tabindex="0" aria-label="Weight outlook details"><span class="dh-l" style="display:flex;align-items:center;gap:8px"><span class="sicon sm" id="woIcon"></span><b id="woHead">Gain or lose</b></span><span class="dh-r" style="display:flex;align-items:center;gap:8px"><span class="chev2 dchev">›</span></span></div>
+      <div class="whead dhead" data-d="outlook" role="button" tabindex="0" aria-label="Weight outlook details"><span class="dh-l" style="display:flex;align-items:center;gap:8px"><span class="sicon sm" id="woIcon"></span><b id="woHead">Gain or lose</b><small class="wo-amt" id="woAmt" aria-hidden="true"></small></span><span class="dh-r" style="display:flex;align-items:center;gap:8px"><span class="chev2 dchev">›</span></span></div>
       <div class="ddetail"><div class="pad wo-state" id="woVal" aria-live="polite"></div><div class="pad" id="woBody"></div></div>
     </div>
     <div class="card dcard" id="energyCard">
@@ -506,7 +506,7 @@
         <div class="pgsec"><span>This week</span></div>
         <div class="card weekcard">
           <div class="pg-wkhead">
-            <span class="pg-wkttl" id="anaRange">This week</span>
+            <span class="pg-wkl"><span class="pg-wkttl" id="anaRange">This week</span><button type="button" class="wk-grade" id="wkGrade" aria-label="Week grade" hidden></button></span>
             <span class="wk-nav"><button id="pgWkPrev" aria-label="Previous week">‹</button><button id="pgWkNext" aria-label="Next week">›</button></span>
           </div>
           <div class="wotiles pg-mtiles" id="weekTiles" role="group" aria-label="Pick a metric"></div>
@@ -1282,18 +1282,18 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.04-h"></script>
-<script src="js/app.js?v=2026.12.04-h"></script>
-<script src="js/gestures.js?v=2026.12.04-h"></script>
-<script src="js/autopilot.js?v=2026.12.04-h"></script>
-<script src="js/health.js?v=2026.12.04-h"></script>
-<script src="js/meals.js?v=2026.12.04-h"></script>
-<script src="js/combos.js?v=2026.12.04-h"></script>
-<script src="js/supps.js?v=2026.12.04-h"></script>
-<script src="js/workouts.js?v=2026.12.04-h"></script>
-<script src="js/drinks.js?v=2026.12.04-h"></script>
-<script src="js/assistant.js?v=2026.12.04-h"></script>
-<script src="js/talk.js?v=2026.12.04-h"></script>
-<script src="js/boot.js?v=2026.12.04-h"></script>
+<script src="js/core.js?v=2026.12.04-i"></script>
+<script src="js/app.js?v=2026.12.04-i"></script>
+<script src="js/gestures.js?v=2026.12.04-i"></script>
+<script src="js/autopilot.js?v=2026.12.04-i"></script>
+<script src="js/health.js?v=2026.12.04-i"></script>
+<script src="js/meals.js?v=2026.12.04-i"></script>
+<script src="js/combos.js?v=2026.12.04-i"></script>
+<script src="js/supps.js?v=2026.12.04-i"></script>
+<script src="js/workouts.js?v=2026.12.04-i"></script>
+<script src="js/drinks.js?v=2026.12.04-i"></script>
+<script src="js/assistant.js?v=2026.12.04-i"></script>
+<script src="js/talk.js?v=2026.12.04-i"></script>
+<script src="js/boot.js?v=2026.12.04-i"></script>
 </body>
 </html>
