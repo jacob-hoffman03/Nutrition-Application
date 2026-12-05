@@ -17,11 +17,15 @@ function openSheet(meal){
   sheet.classList.add("open");
 }
 function closeSheet(){ sheet.classList.remove("open"); }
-document.getElementById("sheetScrim").onclick = closeSheet;
-document.getElementById("sheetX").onclick = ()=>{
-  if(document.getElementById("sheetDetail").style.display!=="none"){ showSearch(); sheetBody().scrollTop = sheetReturnTop; }
-  else closeSheet();
-};
+/* × and the backdrop close the sheet from anywhere (2026.12.04-k: × on a food used to step back to
+   the search). Foods waiting in the tray are never logged without a tap: a toast offers to. */
+function dismissSheet(){
+  const ds = viewDate(), left = tray.map(t=>({f:findFood(t.n), qty:t.qty, meal:t.meal, eq:t.eq})).filter(t=>t.f);
+  tray = []; closeSheet();
+  if(left.length) showToast((left.length===1 ? "1 food" : left.length+" foods")+" not logged", "Log", ()=>logSheetItems(left, ds));
+}
+document.getElementById("sheetScrim").onclick = dismissSheet;
+document.getElementById("sheetX").onclick = dismissSheet;
 document.getElementById("backToSearch").onclick = ()=>{ showSearch(); sheetBody().scrollTop = sheetReturnTop; };
 function openZoneSheet(){ renderZoneSheet(); document.getElementById("zoneSheet").classList.add("open"); }
 /* 2026.12.02-q: the zone is an SVG arc now (no .click()), so tap and Enter/Space are wired directly */
@@ -359,6 +363,27 @@ document.getElementById("qAddBtn").onclick = ()=>{
     if(i>=0){ arr.splice(i,1); unrecordMealTime(meal, mtObsQ); save(); renderDiary(); }
   });
 };
+/* 2026.12.04-k: the add sheet logs in one step: entries (each with its measure) into the day, one
+   meal-time observation per meal, and an Undo (unlogItems in meals.js takes it all back) */
+function logSheetItems(items, ds){
+  ds = ds || viewDate();
+  if(!S.days[ds]) S.days[ds] = emptyDay();
+  const d = S.days[ds]; if(!d.meals) d.meals = emptyDay().meals;
+  const rec = {kind:"log", ds, ids:[], mt:[]}, used = {};
+  let kc = 0;
+  items.forEach(t=>{
+    const e = snapEntry(t.f, t.qty, t.eq);
+    if(ds===todayStr()) e.t = Date.now(); /* backfills stay untimed */
+    (d.meals[t.meal] || (d.meals[t.meal] = [])).push(e);
+    rec.ids.push({m:t.meal, id:e.id}); used[t.meal] = 1; kc += +e.cal||0;
+  });
+  /* backfilling a past day must not stamp "now" as your usual eat time (2026.09.23-l) */
+  if(ds===todayStr()) Object.keys(used).forEach(m=>{ const o = recordMealTime(m); if(o) rec.mt.push({m, o}); });
+  save(); renderDiary(); haptic();
+  showToast("Logged "+(items.length===1 ? items[0].f.n : items.length+" foods")+" · "+Math.round(kc).toLocaleString()+" kcal", "Undo", ()=>unlogItems(rec));
+  return rec;
+}
+function trayItems(){ return tray.map(t=>({f:findFood(t.n), qty:t.qty, meal:t.meal, eq:t.eq})).filter(t=>t.f); }
 function addToTray(f, qty, meal, eq){
   const m = meal || mealFor(f);
   const ex = tray.find(t=>t.n===f.n && t.meal===m);
@@ -372,22 +397,14 @@ function paintTray(){
   document.getElementById("trayCount").textContent = count;
   document.getElementById("trayKcal").textContent = kcal.toLocaleString()+" kcal";
   document.getElementById("trayAdd").disabled = !count;
+  document.getElementById("trayAdd").textContent = "Add "+count+(count===1 ? " food" : " foods");
   const inDetail = document.getElementById("sheetDetail").style.display!=="none";
   bar.style.display = (count && !inDetail) ? "" : "none";
 }
 document.getElementById("trayAdd").onclick = ()=>{
-  const d = day();
-  const seenMeals = {};
-  tray.forEach(t=>{
-    const f = findFood(t.n); if(!f) return;
-    const e = buildEntry(f, t.qty, t.eq);
-    if(!d.meals[t.meal]) d.meals[t.meal] = [];
-    d.meals[t.meal].push(e);
-    seenMeals[t.meal] = 1; /* one timing observation per meal per logging action (2026.09.23-j) */
-  });
-  /* 2026.09.23-l: backfilling a past day must not stamp "now" as his usual eat time */
-  if(dayOffset===0) Object.keys(seenMeals).forEach(m=>recordMealTime(m));
-  save(); closeSheet(); renderDiary();
+  const items = trayItems(); if(!items.length) return;
+  tray = []; closeSheet();
+  logSheetItems(items); /* one timing observation per meal per logging action (2026.09.23-j) */
 };
 document.querySelectorAll("#sheetTabs .segtab").forEach(t=>t.onclick=()=>{ sheetTab=t.dataset.t;
   document.querySelectorAll("#sheetTabs .segtab").forEach(x=>x.classList.toggle("sel", x===t));
@@ -498,7 +515,7 @@ function openDetail(f){
     const b = document.createElement("button");
     b.className = "micon"+(m===dMeal?" sel":"");
     b.innerHTML = '<i class="micoi" style="background:'+MEAL_TINT[m]+'">'+MEAL_ICON[m]+"</i><span>"+m[0].toUpperCase()+m.slice(1)+"</span>"; /* 2026.12.02-s: on its meal colour */
-    b.onclick = ()=>{ dMeal = m; dm.querySelectorAll(".micon").forEach(x=>x.classList.toggle("sel", x===b)); };
+    b.onclick = ()=>{ dMeal = m; dm.querySelectorAll(".micon").forEach(x=>x.classList.toggle("sel", x===b)); paintConfirm(); };
     dm.appendChild(b);
   });
   paintDUnits(); paintDPresets(); paintDModes(); updateDetail();
@@ -618,7 +635,7 @@ function updateDetail(){
   const mp = f.p*serv, mc = f.c*serv, mf = f.f*serv;
   if(mp+mc+mf>0){ dmEl.style.display = ""; dmEl.textContent = "P "+r1(mp)+"g · C "+r1(mc)+"g · F "+r1(mf)+"g"; }
   else dmEl.style.display = "none";
-  document.getElementById("confirmAdd").textContent = "Confirm · "+Math.round(f.cal*serv).toLocaleString()+" kcal";
+  paintConfirm();
   const uc = foodUnitCost(f), dcEl = document.getElementById("dCost");
   if(uc>0){ dcEl.style.display=""; dcEl.textContent = fmtCost(uc*serv)+" · "+fmtCost(uc)+" each"; }
   else dcEl.style.display = "none";
@@ -628,19 +645,44 @@ document.getElementById("dQty").addEventListener("input", e=>{
   if(v>0 && v<100000){ dQty = v; updateDetail(); }
 });
 document.getElementById("sheetSearch").addEventListener("input", e=>renderSheetResults(e.target.value));
-document.getElementById("confirmAdd").onclick = ()=>{
-  if(!sheetFood) return; /* guard: detail opened without a food (2026.09.21-k) */
+/* the food on screen at the amount and meal picked */
+function detailPick(){
   /* weight entries keep 4 decimals of servings: 150 g cooked must log the 212 kcal the screen showed, not 211 */
   const dS = dMode==="serv" && dUnit!=="serv" ? Math.round(dServings()*10000)/10000 : round2(dServings());
-  addToTray(sheetFood, dS, dMeal, dMode==="serv" && dUnit!=="serv" ? {q:dQty, u:dUnit} : null);
-  /* remember last serving + up to 3 recent (qty,unit) presets per food */
+  return {f:sheetFood, qty:dS, meal:dMeal, eq:dMode==="serv" && dUnit!=="serv" ? {q:dQty, u:dUnit} : null};
+}
+/* remember last serving + up to 3 recent (qty,unit) presets per food */
+function rememberServing(){
   const ls = (S.lastServ = S.lastServ||{});
   const rec = ls[sheetFood.n] || (ls[sheetFood.n] = {});
   rec.q = dMode==="serv" ? dQty : round2(dServings()); rec.u = dMode==="serv" ? dUnit : "serv";
   rec.presets = [{q:rec.q, u:rec.u}] /* 2026.10.21-e (audit): presets must store servings like rec.q does — in kcal/protein modes dQty is a nutrient target, and saving it raw made a "500 servings" preset */
     .concat((rec.presets||[]).filter(p=>!(round2(p.q)===round2(rec.q) && p.u===rec.u)))
     .slice(0, 3);
-  save(); haptic();
+}
+/* 2026.12.04-k: the button says what one tap does: "Add to Lunch · 158 kcal", or with foods waiting
+   in the tray, "Add 3 foods · 640 kcal" */
+function paintConfirm(){
+  const b = document.getElementById("confirmAdd"); if(!b || !sheetFood) return;
+  const kc = Math.round(sheetFood.cal*dServings()), n = tray.length;
+  const tk = Math.round(tray.reduce((a,t)=>{ const f=findFood(t.n); return a+(f?f.cal*t.qty:0); },0));
+  b.textContent = n ? "Add "+(n+1)+" foods · "+(tk+kc).toLocaleString()+" kcal" : "Add to "+(MEAL_LABEL[dMeal]||"diary")+" · "+kc.toLocaleString()+" kcal";
+}
+/* Add logs the food right away, with Undo (2026.12.04-k: it used to drop it in a tray that needed a
+   second tap). Foods already in the tray go in with it. */
+document.getElementById("confirmAdd").onclick = ()=>{
+  if(!sheetFood) return; /* guard: detail opened without a food (2026.09.21-k) */
+  const items = trayItems().concat([detailPick()]);
+  rememberServing();
+  tray = []; closeSheet();
+  logSheetItems(items);
+};
+/* "+ Add another food" builds a meal from several: this one waits in the tray, back to the search */
+document.getElementById("dAnother").onclick = ()=>{
+  if(!sheetFood) return;
+  const t = detailPick();
+  addToTray(t.f, t.qty, t.meal, t.eq);
+  rememberServing(); save(); haptic();
   showSearch(); sheetBody().scrollTop = sheetReturnTop;
 };
 
@@ -659,8 +701,8 @@ function recentFoods(){
 }
 /* 2026.12.04-h: a name goes on the deleted list once, however often it is deleted again */
 function markFoodDeleted(n){ const g = S.deletedFoods || (S.deletedFoods = []); if(g.indexOf(n)<0) g.push(n); }
-function delDefaultFood(name){
-  if(!confirm(`Remove "${name}" from the app? Your past log entries keep their data. You can restore built-in foods from the Foods tab.`)) return;
+async function delDefaultFood(name){
+  if(!(await fuelAsk({title:`Remove ${name}?`, msg:"Your past log entries keep their data. You can restore built-in foods from the Foods tab.", ok:"Remove", danger:true}))) return;
   /* bake the photo into past entries first, same as custom deletes */
   const doomed = FOODS.find(f=>f.n===name);
   if(doomed && doomed.img){
@@ -673,9 +715,9 @@ function delDefaultFood(name){
   const fi = (S.favorites||[]).indexOf(name); if(fi>=0) S.favorites.splice(fi,1);
   save(); renderFoods();
 }
-function delCustomFood(name){
+async function delCustomFood(name){
   const usedIn = (S.customFoods||[]).filter(c=>Array.isArray(c.ing) && c.ing.some(it=>it.n===name)).map(c=>c.n);
-  if(!confirm(`Delete "${name}"? Your past log entries keep their data.`+(usedIn.length ? ` ${usedIn.join(", ")} keep${usedIn.length===1 ? "s" : ""} its numbers as an ingredient.` : ""))) return;
+  if(!(await fuelAsk({title:`Delete ${name}?`, msg:"Your past log entries keep their data."+(usedIn.length ? ` ${usedIn.join(", ")} keep${usedIn.length===1 ? "s" : ""} its numbers as an ingredient.` : ""), ok:"Delete", danger:true}))) return;
   /* bake the photo into past entries first — they resolve the library by name,
      which is about to disappear */
   const doomed = (S.customFoods||[]).find(f=>f.n===name);
@@ -996,7 +1038,7 @@ document.getElementById("cPhotoFile").onchange = e=>{
     URL.revokeObjectURL(url);
     setCPhoto(cv.toDataURL("image/jpeg", 0.8));
   };
-  img.onerror = ()=>{ URL.revokeObjectURL(url); alert("Couldn't read that photo."); };
+  img.onerror = ()=>{ URL.revokeObjectURL(url); fuelTell("Couldn't read that photo."); };
   img.src = url;
 };
 /* %DV -> amount conversion for the label form (2026.10.14-i) */
@@ -1019,19 +1061,19 @@ function renameFoodRefs(oldN, newN){
   if(S.lastServ && S.lastServ[oldN]){ S.lastServ[newN] = S.lastServ[oldN]; delete S.lastServ[oldN]; }
   if(S.grocFlags && typeof S.grocFlags[oldN]==="boolean"){ S.grocFlags[newN] = S.grocFlags[oldN]; delete S.grocFlags[oldN]; }
 }
-document.getElementById("cSave").onclick = ()=>{
+document.getElementById("cSave").onclick = async ()=>{
   if(cKind==="combo"){ comboSave(); return; } /* 2026.12.02-aa: made of foods (js/combos.js) */
   const n = document.getElementById("cName").value.trim();
-  if(!n){ alert("Give it a name."); return; }
+  if(!n){ fuelTell("Give it a name."); return; }
   const isSupp = cKind==="supp", isDrink = cKind==="drink";
   const cal = parseFloat(document.getElementById("cCal").value)||0;
   /* 2026.12.01-o: 0 kcal is a real answer (black coffee, water, diet drinks). Only a blank box is refused. */
-  if(!isSupp && document.getElementById("cCal").value.trim()===""){ alert("Enter the calories. Black coffee, water and diet drinks are 0 — type 0."); return; }
+  if(!isSupp && document.getElementById("cCal").value.trim()===""){ fuelTell("Enter the calories. Black coffee, water and diet drinks are 0 — type 0."); return; }
   const num = id => parseFloat(document.getElementById(id).value) || 0;
   const sTxt = document.getElementById("cServ").value.trim() || (isSupp ? "1 "+cUnit : "");
   /* a food needs a real serving size: an amount, then a unit ("1 cup", "1/2 cup", "100 g", "1 serving") */
-  if(!isSupp && !parseServQty(sTxt)){ alert("Enter the serving size with an amount, like 1 serving, 1/2 cup or 100 g."); return; }
-  if(!cEditing && S.customFoods.some(x=>x.n===n)){ alert("You already have a food called \""+n+"\". Give this one a different name."); return; }
+  if(!isSupp && !parseServQty(sTxt)){ fuelTell("Enter the serving size with an amount, like 1 serving, 1/2 cup or 100 g."); return; }
+  if(!cEditing && S.customFoods.some(x=>x.n===n)){ fuelTell("You already have a food called \""+n+"\". Give this one a different name."); return; }
   /* grams per serving (2026.12.01-c): required for food, optional for supplements */
   /* liquid: the volume and density are typed, grams = volume x density (2026.12.01-d) */
   const liq = !isSupp && (cLiq || isDrink); /* a drink is always measured by volume */
@@ -1040,17 +1082,17 @@ document.getElementById("cSave").onclick = ()=>{
     const v = parseFloat(document.getElementById("cMl").value) || 0;
     mlIn = cMlUnit==="floz" ? v*29.5735 : v;
     densIn = parseFloat(document.getElementById("cDens").value) || 1;
-    if(!(mlIn>0)){ alert("Enter the volume per serving from the label, for example 240 mL or 8 fl oz."); document.getElementById("cMl").focus(); return; }
-    if(!(densIn>=0.5 && densIn<=2)){ paintCDensHint(); alert("Density should be between 0.5 and 2 grams per mL (water is 1.00). Olive oil is 0.91 — pick it from the chips."); document.getElementById("cDens").focus(); return; }
+    if(!(mlIn>0)){ fuelTell("Enter the volume per serving from the label, for example 240 mL or 8 fl oz.").then(()=>document.getElementById("cMl").focus()); return; }
+    if(!(densIn>=0.5 && densIn<=2)){ paintCDensHint(); fuelTell("Density should be between 0.5 and 2 grams per mL (water is 1.00). Olive oil is 0.91 — pick it from the chips.").then(()=>document.getElementById("cDens").focus()); return; }
   }
   const gIn = liq ? Math.round(mlIn*densIn*10)/10 : (parseFloat(document.getElementById("cGrams").value) || 0);
-  if(!isSupp && !(gIn>0)){ alert("Enter grams per serving: the weight of one serving in grams, from the label (for example 40 for \"1/2 cup (40 g)\")."); document.getElementById("cGrams").focus(); return; }
-  if(gIn>0 && gIn>5000){ alert("Grams per serving looks too big ("+gIn+" g). Enter the weight of one serving in grams."); return; }
+  if(!isSupp && !(gIn>0)){ fuelTell("Enter grams per serving: the weight of one serving in grams, from the label (for example 40 for \"1/2 cup (40 g)\").").then(()=>document.getElementById("cGrams").focus()); return; }
+  if(gIn>0 && gIn>5000){ fuelTell("Grams per serving looks too big ("+gIn+" g). Enter the weight of one serving in grams."); return; }
   /* raw or cooked: the yield is grams cooked from 100 g raw */
   let yld = 0;
   if(!isSupp && !isDrink && cWt){
     yld = (parseFloat(document.getElementById("cYld").value) || 0)/100;
-    if(!(yld>=0.1 && yld<=6)){ alert("Enter how many grams cooked you get from 100 g raw (for example 75 for chicken, 300 for rice), or choose \"As sold\"."); return; }
+    if(!(yld>=0.1 && yld<=6)){ fuelTell("Enter how many grams cooked you get from 100 g raw (for example 75 for chicken, 300 for rice), or choose \"As sold\"."); return; }
   }
   let p, c, f, nutrs;
   if(isSupp){
@@ -1061,7 +1103,7 @@ document.getElementById("cSave").onclick = ()=>{
     for(const x of nutrs){
       const dv = NUTR_DV[canonNutr(x.n)], u = String(x.u).toLowerCase();
       if(dv && u==="g" && x.amt>=1 && dv.unit!=="g"){
-        if(!confirm(`Heads up: ${x.amt} g of ${x.n} is way over the daily value (${dv.dv} ${dv.unit}) — the unit is probably meant to be mg, not g.\n\nOK = save as ${x.amt} g anyway · Cancel = go back and fix it`)) return;
+        if(!(await fuelAsk({title:"Check the unit", msg:`${x.amt} g of ${x.n} is far over the daily value (${dv.dv} ${dv.unit}). The unit is probably meant to be mg, not g.`, ok:`Save as ${x.amt} g`, cancel:"Go back and fix it"}))) return;
       }
     }
   } else {
@@ -1075,10 +1117,10 @@ document.getElementById("cSave").onclick = ()=>{
   if(isDrink){
     dt = cDt || (typeof drinkType==="function" && drinkType({n})) || "soft";
     const cafTxt = document.getElementById("cCaf").value.trim();
-    if(cafTxt!==""){ caf = parseFloat(cafTxt); if(!(caf>=0 && caf<=1500)){ alert("Caffeine is the milligrams in one serving, from the label (a cup of coffee is about 100). Leave it blank to use a typical amount."); document.getElementById("cCaf").focus(); return; } }
+    if(cafTxt!==""){ caf = parseFloat(cafTxt); if(!(caf>=0 && caf<=1500)){ fuelTell("Caffeine is the milligrams in one serving, from the label (a cup of coffee is about 100). Leave it blank to use a typical amount.").then(()=>document.getElementById("cCaf").focus()); return; } }
     if(dt==="alcohol"){
       abv = parseFloat(document.getElementById("cAbv").value);
-      if(!(abv>0 && abv<=80)){ alert("Enter the alcohol % (ABV) from the label: beer is about 5, wine 12, spirits 40."); document.getElementById("cAbv").focus(); return; }
+      if(!(abv>0 && abv<=80)){ fuelTell("Enter the alcohol % (ABV) from the label: beer is about 5, wine 12, spirits 40.").then(()=>document.getElementById("cAbv").focus()); return; }
     }
   }
   /* Serving-size plausibility: if the calories/macros can't physically fit the
@@ -1100,7 +1142,7 @@ document.getElementById("cSave").onclick = ()=>{
   else if(cal>0 && expKcal>0 && Math.abs(cal-expKcal) > Math.max(30, 0.25*Math.max(cal,expKcal)))
     issues.push(`Your macros work out to about ${Math.round(expKcal)} kcal (4/4/9 math${alcK>0 ? " plus the alcohol" : ""}), but you entered ${r1(cal)} kcal — double-check for a typo.`);
   if(caf>400) issues.push(`${r1(caf)} mg of caffeine in one serving is more than the 400 mg a day limit. Check the label.`);
-  if(issues.length && !confirm(issues.join("\n\n")+"\n\nSave anyway?")) return;
+  if(issues.length && !(await fuelAsk({title:"Double-check this food", msg:issues.join("\n\n"), ok:"Save anyway", cancel:"Go back"}))) return;
   /* Price: whole-package price + servings per package → cost per serving. */
   const cPr = parseFloat(document.getElementById("cPrice").value)||0;
   let cPs = parseFloat(document.getElementById("cPServ").value)||0;
@@ -1117,7 +1159,7 @@ document.getElementById("cSave").onclick = ()=>{
   if(cLocTxt) rec.loc = cLocTxt; /* restaurant or store; absent = homemade (2026.10.13-a) */
   rec.groc = !!cGroc; /* grocery item or not (2026.11.30-j) */
   if(cEditing){
-    if(rec.n!==cEditing && S.customFoods.some(x=>x.n===rec.n)){ alert("You already have a food called \""+rec.n+"\"."); return; }
+    if(rec.n!==cEditing && S.customFoods.some(x=>x.n===rec.n)){ fuelTell("You already have a food called \""+rec.n+"\"."); return; }
     const ix = S.customFoods.findIndex(x=>x.n===cEditing);
     if(ix>=0){ rec.createdAt = S.customFoods[ix].createdAt || rec.createdAt; S.customFoods[ix] = rec; }
     if(rec.n!==cEditing) renameFoodRefs(cEditing, rec.n);
@@ -2330,14 +2372,21 @@ function paintWeightChart(w){
   const T = p => new Date(p.d+"T12:00:00").getTime();
   const f1 = v => wDisp(v).toFixed(1);
   if(ws.length===0){
+    svg.setAttribute("width", "100%"); svg.setAttribute("viewBox", "0 0 340 200");
     svg.innerHTML = `<text x="170" y="100" text-anchor="middle" fill="${tc("#9a9aa5")}" font-size="13">Log weight to see your trend</text>`;
     svg.setAttribute("aria-label","Weight chart: no weigh-ins yet");
-    if(tiles) tiles.style.display = "none";
+    if(tiles) tiles.style.display = pmSorted().length ? "" : "none"; /* night weigh-ins still have stats */
+    /* 2026.12.04-k: the legend and pace line go too (after Erase data they kept the old ones) */
+    const lg0 = document.getElementById("wGoalLegend"), tp0 = document.getElementById("wTrendPace");
+    if(lg0){ lg0.innerHTML = ""; lg0.style.display = "none"; }
+    if(tp0){ tp0.innerHTML = ""; tp0.style.display = "none"; }
     return;
   }
+  if(tiles) tiles.style.display = ""; /* 2026.12.04-k: it was hidden for good once the weigh-ins ran out */
   const pmAll = pmSorted();
   const tEnd = Math.max(T(ws[ws.length-1]), pmAll.length ? T(pmAll[pmAll.length-1]) : 0);
-  const tStart = wRange>0 ? tEnd-wRange*86400000 : T(ws[0])-2*86400000;
+  /* All: from your first weigh-in, and never under two weeks (one weigh-in used to make a 3-day chart) */
+  const tStart = wRange>0 ? tEnd-wRange*86400000 : Math.min(T(ws[0])-2*86400000, tEnd-14*86400000);
   const pts = ws.filter(p=>T(p)>=tStart);
   const pmPts = pmAll.filter(p=>T(p)>=tStart && T(p)<=tEnd);
   /* flag: his set goal, else the auto milestone predicted from his data */
@@ -2349,23 +2398,29 @@ function paintWeightChart(w){
   if(flag){ mn = Math.min(mn,flag.v); mx = Math.max(mx,flag.v); }
   if(mx-mn<0.5){ mn-=0.5; mx+=0.5; }
   const pad = (mx-mn)*0.18; mn-=pad; mx+=pad;
+  /* 2026.12.04-k: the scale runs gridline to gridline, so the lowest and highest labels always
+     bracket every dot (a lone 164.4 used to sit under a scale that started at 165) */
+  const toD = lb => wIsMet() ? lb/2.20462 : lb, toLb = v => wIsMet() ? v*2.20462 : v;
+  const yStep = [0.5,1,2,5,10,20,50,100].find(st => (toD(mx)-toD(mn))/st <= 4.5) || 100;
+  const dmn = Math.floor(toD(mn)/yStep+1e-9)*yStep, dmx = Math.ceil(toD(mx)/yStep-1e-9)*yStep;
+  mn = toLb(dmn); mx = toLb(dmx);
   const H=200, PL=10, PR=44, PT=20, PB=24;
   /* All range: a wide time-linear canvas that scrolls horizontally (like Motion's
      savings graph) instead of squishing months into 340px */
   const allMode = wRange===0;
   /* 2026.11.25-e: draw at the real on-screen width so dots and text are never squashed */
   const cw = (document.getElementById("wChartScroll")||{}).clientWidth || 0, baseW = cw>=200 ? cw : 340;
-  const W = allMode ? Math.max(baseW+220, Math.round((tEnd-tStart)/86400000*4)+PL+PR) : baseW;
+  const W = allMode ? Math.max(baseW, Math.round((tEnd-tStart)/86400000*4)+PL+PR) : baseW; /* scrolls only when it needs to */
   const X = t => PL + (t-tStart)/Math.max(1,(tEnd-tStart))*(W-PL-PR);
   const Y = v => PT + (1-(v-mn)/Math.max(0.001,(mx-mn)))*(H-PT-PB);
   const dFmtS = t => new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric"});
+  /* the range in words carries the year when it spans one ("Dec 4, 2025 to Dec 4, 2026", not "Dec 4 to Dec 4") */
+  const yrs = new Date(tStart).getFullYear()!==new Date(tEnd).getFullYear();
+  const dFmtR = t => new Date(t).toLocaleDateString(undefined, yrs ? {month:"short",day:"numeric",year:"numeric"} : {month:"short",day:"numeric"});
   let s = "";
   /* y gridlines + right-side labels */
   /* 2026.11.25-e: round axis values (160 / 165 / 170…) in your units, not 156.8 / 163.8 */
-  const toD = lb => wIsMet() ? lb/2.20462 : lb, toLb = v => wIsMet() ? v*2.20462 : v;
-  const dmn = toD(mn), dmx = toD(mx), ySpan = dmx-dmn;
-  const yStep = [0.5,1,2,5,10,20,50,100].find(st => ySpan/st <= 5.5) || 100;
-  for(let v = Math.ceil(dmn/yStep)*yStep; v <= dmx+1e-9; v += yStep){
+  for(let v = dmn; v <= dmx+1e-9; v += yStep){
     const y = Y(toLb(v));
     s += `<line x1="${PL}" y1="${y.toFixed(1)}" x2="${W-PR+6}" y2="${y.toFixed(1)}" stroke="${tc("#eeeef3", "art")}" stroke-width="1"/>`+
          `<text x="${W-2}" y="${(y+3.5).toFixed(1)}" text-anchor="end" fill="${tc("#6b6b77")}" font-size="10">${yStep<1 ? v.toFixed(1) : String(Math.round(v))}</text>`;
@@ -2395,11 +2450,16 @@ function paintWeightChart(w){
     else kept.push({l:x.l, xa});
   });
   kept.forEach(k=>{ s += `<text x="${k.xa.toFixed(1)}" y="${H-6}" text-anchor="middle" fill="${tc("#6b6b77")}" font-size="10">${k.l}</text>`; });
-  /* goal: one quiet dashed reference line — the trend is the headline */
+  /* goal: one quiet dashed reference line — the trend is the headline. 2026.12.04-k: its label sits
+     at the newest end, where the chart opens (on the scrolling All chart it was off-screen at the
+     far left), on the side of the line away from your latest dot, on a halo so it reads over the line. */
+  let goalLbl = "";
   if(flag){
-    const gy = Y(flag.v);
-    s += `<line x1="${PL}" y1="${gy.toFixed(1)}" x2="${W-PR+6}" y2="${gy.toFixed(1)}" stroke="${tc("#c9c9d4", "art")}" stroke-width="1.5" stroke-dasharray="6,5"/>`+
-      `<text x="${PL+6}" y="${(gy-5).toFixed(1)}" fill="${tc("#6b6b77")}" font-size="10" font-weight="700">goal ${f1(flag.v)}${wu}</text>`;
+    const gy = Y(flag.v), last = pts[pts.length-1], ly = last ? Y(last.w) : gy+99;
+    const above = gy-PT >= 14 && !(ly < gy && gy-ly < 18);
+    const ty = above ? gy-5 : Math.min(gy+13, H-PB-3);
+    s += `<line x1="${PL}" y1="${gy.toFixed(1)}" x2="${W-PR+6}" y2="${gy.toFixed(1)}" stroke="${tc("#c9c9d4", "art")}" stroke-width="1.5" stroke-dasharray="6,5"/>`;
+    goalLbl = `<text x="${(W-PR-6).toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="end" fill="${tc("#6b6b77")}" font-size="10" font-weight="700" stroke="${tc("#fff", "bg")}" stroke-width="3" stroke-linejoin="round" paint-order="stroke">${flag.auto ? "Milestone" : "Goal"} ${f1(flag.v)} ${wu}</text>`;
   }
   /* Water-weight context (2026.10.18-c, Jay's ask): one small dot per weigh-in,
      styled by what he ate the day BEFORE it — solid = fed day (near goal,
@@ -2441,9 +2501,9 @@ function paintWeightChart(w){
     s += `<circle cx="${ept[0].toFixed(1)}" cy="${ept[1].toFixed(1)}" r="4.5" fill="${THEME.acc}" stroke="${tc("#fff", "bg")}" stroke-width="1.5"/>`;
   } else if(mxy.length===1){
     s += `<circle cx="${mxy[0][0].toFixed(1)}" cy="${mxy[0][1].toFixed(1)}" r="4.5" fill="${THEME.acc}" stroke="${tc("#fff", "bg")}" stroke-width="1.5"/>`+
-      `<text x="${mxy[0][0].toFixed(1)}" y="${(mxy[0][1]-12).toFixed(1)}" text-anchor="middle" fill="${THEME.acc}" font-size="11" font-weight="700">${f1(pts[0].w)}${wu}</text>`;
+      `<text x="${mxy[0][0].toFixed(1)}" y="${(flag && Y(flag.v) < mxy[0][1] && mxy[0][1]-Y(flag.v) < 26 ? mxy[0][1]+18 : mxy[0][1]-12).toFixed(1)}" text-anchor="${mxy[0][0] > W-PR-40 ? "end" : "middle"}" fill="${THEME.acc}" font-size="11" font-weight="700">${f1(pts[0].w)} ${wu}</text>`;
   }
-  svg.innerHTML = s;
+  svg.innerHTML = s + goalLbl; /* the goal's label on top of everything */
   svg.setAttribute("role","img");
   /* All mode renders on the wide canvas; other ranges keep the fluid 340 layout */
   if(allMode){ svg.setAttribute("width", W); svg.setAttribute("viewBox", `0 0 ${W} ${H}`); }
@@ -2463,7 +2523,7 @@ function paintWeightChart(w){
     if(parts.length){ wlg.innerHTML = parts.join(""); wlg.style.display = ""; }
     else wlg.style.display = "none";
   }
-  svg.setAttribute("aria-label",`Weight chart: ${pts.length} weigh-ins, ${dFmtS(tStart)} to ${dFmtS(tEnd)}`+(flag?`, ${flag.auto?"auto milestone":"goal"} ${f1(flag.v)} ${wu}`:""));
+  svg.setAttribute("aria-label",`Weight chart: ${pts.length} weigh-in${pts.length===1 ? "" : "s"}, ${dFmtR(tStart)} to ${dFmtR(tEnd)}`+(flag?`, ${flag.auto?"auto milestone":"goal"} ${f1(flag.v)} ${wu}`:""));
   /* pace line under the chart: range rate + change. Records (high/low/avg)
      live in the Stats view — the chart stays a clean daily glance. The goal
      projection is hidden when the trend is flat or moving away from the goal. */
@@ -2485,17 +2545,34 @@ function paintWtStats(){
   const ws = goodWeights().good, wu = wUnit(); /* 2026.12.03: a one-off reading is never the highest or lowest */
   const f1 = v => wDisp(v).toFixed(1);
   const sgn = v => (v>0?"+":v<0?"\u2212":"")+f1(Math.abs(v));
-  if(ws.length===0){ box.innerHTML = ""; return; }
-  const vals = ws.map(p=>p.w);
-  const avg = vals.reduce((a,b)=>a+b,0)/vals.length;
-  const tr = weightTrend();
-  box.innerHTML =
-    `<div class="wstat"><span>Highest</span><b>${f1(Math.max(...vals))} ${wu}</b></div>`+
-    `<div class="wstat"><span>Lowest</span><b>${f1(Math.min(...vals))} ${wu}</b></div>`+
-    `<div class="wstat"><span>Average</span><b>${f1(avg)} ${wu}</b></div>`+
-    `<div class="wstat"><span>Weigh-ins</span><b>${ws.length}</b></div>`+
-    `<div class="wstat"><span>Weekly rate</span><b>${tr&&tr.rateWk!=null?sgn(tr.rateWk)+" "+wu+"/wk":"\u2014"}</b></div>`+
-    `<div class="wstat"><span>Total change</span><b>${tr?sgn(tr.change)+" "+wu:"\u2014"}</b></div>`;
+  /* 2026.12.04-k: night weigh-ins get their own group (Stats used to leave them out while History
+     listed them). They stay out of the morning numbers: the trend is morning-only by design. */
+  const st = wtSetStats(), pm = st.pm;
+  if(ws.length===0 && !pm.length){ box.innerHTML = ""; return; }
+  const tile = (k, v) => `<div class="wstat"><span>${k}</span><b>${v}</b></div>`;
+  let h = "";
+  if(ws.length){
+    const vals = ws.map(p=>p.w);
+    const avg = vals.reduce((a,b)=>a+b,0)/vals.length;
+    const tr = weightTrend();
+    if(pm.length) h += `<div class="wstat-h">Morning</div>`;
+    h += tile("Highest", f1(Math.max(...vals))+" "+wu)+
+      tile("Lowest", f1(Math.min(...vals))+" "+wu)+
+      tile("Average", f1(avg)+" "+wu)+
+      tile("Weigh-ins", ws.length)+
+      tile("Weekly rate", tr&&tr.rateWk!=null?sgn(tr.rateWk)+" "+wu+"/wk":"\u2014")+
+      tile("Total change", tr?sgn(tr.change)+" "+wu:"\u2014");
+  }
+  if(pm.length){
+    const pv = pm.map(p=>p.w);
+    h += `<div class="wstat-h">Night</div>`+
+      tile("Night weigh-ins", pm.length)+
+      tile("Average", f1(pv.reduce((a,b)=>a+b,0)/pv.length)+" "+wu)+
+      tile("Day adds", st.medDelta!=null ? sgn(st.medDelta)+" "+wu : "\u2014")+
+      tile("Overnight", st.medFloat!=null ? sgn(st.medFloat)+" "+wu : "\u2014")+
+      `<div class="wstat-note">Day adds: night minus that morning. Overnight: the next morning minus the night. Both are your usual (median) over the last 14 pairs; a pair needs both weigh-ins.</div>`;
+  }
+  box.innerHTML = h;
 }
 /* Hero status line: one plain-language sentence about where the trend is headed.
    A projection (weeks to goal) is shown only when the trend is actually moving
@@ -2700,6 +2777,7 @@ function paintWeek(){
 }
 function renderProgress(){
   renderPhotoStrip(); /* 2026.12.03: progress photos are a Progress panel now */
+  if(typeof paintAutoZone==="function") paintAutoZone(); /* 2026.12.04-k: the Autopilot card lives on Progress, so Progress paints it too */
   if(typeof paintHeatmap==="function") paintHeatmap(); /* defined in a later script block — same guard as paintAutoZone in renderDiary */
   document.getElementById("stStreak").textContent = streak();
   /* the "/ 7d" ministats are the last 7 finished days, the same window the weekly review uses */
@@ -2747,15 +2825,15 @@ function renderProgress(){
     if(pmMap[d]!=null) cells += `<span style="display:flex;align-items:center;gap:2px"><span style="color:var(--muted);font-size:12.5px">night</span><b>${wDisp(pmMap[d])} ${wu}</b><button class="wdel wpdel" data-d="${d}" aria-label="Delete night weigh-in">×</button></span>`;
     return `<div class="wrow"><span>${lbl}</span><span style="display:flex;align-items:center;gap:12px">${cells}</span></div>`;
   }).join("");
-  wh.querySelectorAll(".wdel:not(.wpdel)").forEach(b=> b.onclick = ()=>{
+  wh.querySelectorAll(".wdel:not(.wpdel)").forEach(b=> b.onclick = async ()=>{
     const dstr = new Date(b.dataset.d+"T12:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric"});
-    if(!confirm("Delete the "+dstr+" weigh-in?")) return;
+    if(!(await fuelAsk({title:"Delete the "+dstr+" weigh-in?", ok:"Delete", danger:true}))) return;
     deleteWeighIn(b.dataset.d); /* no weigh-ins left: the synced weight blanks so no ghost number is used (2026.09.24-x) */
-    save(); renderProgress();
+    save(); renderProgress(); renderDiary(); /* the goal may have moved with it (2026.12.04-k) */
   });
-  wh.querySelectorAll(".wpdel").forEach(b=> b.onclick = ()=>{
+  wh.querySelectorAll(".wpdel").forEach(b=> b.onclick = async ()=>{
     const dstr = new Date(b.dataset.d+"T12:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric"});
-    if(!confirm("Delete the "+dstr+" night weigh-in?")) return;
+    if(!(await fuelAsk({title:"Delete the "+dstr+" night weigh-in?", ok:"Delete", danger:true}))) return;
     S.pmWeights = (S.pmWeights||[]).filter(p=>p.d!==b.dataset.d);
     save(); renderProgress();
   });
@@ -2799,9 +2877,9 @@ document.getElementById("weightDate").addEventListener("change", ()=>{ wtSlot = 
 document.getElementById("weightAdd").onclick = ()=>{
   const raw = parseFloat(document.getElementById("weightInput").value);
   const lo = wIsMet()?23:50, hi = wIsMet()?275:600;
-  if(!raw || raw<lo || raw>hi){ alert(wIsMet() ? "Enter a valid weight in kg." : "Enter a valid weight."); return; }
+  if(!raw || raw<lo || raw>hi){ fuelTell(wIsMet() ? "Enter a valid weight in kg." : "Enter a valid weight."); return; }
   let k = document.getElementById("weightDate").value || todayStr();
-  if(k>todayStr()){ alert("That date is in the future — pick today or an earlier date."); return; }
+  if(k>todayStr()){ fuelTell("That date is in the future — pick today or an earlier date."); return; }
   if(k<"2000-01-01") k = todayStr();
   const v = wIsMet() ? Math.round(wToLb(raw)*100)/100 : Math.round(raw*10)/10; /* kg input keeps 2 decimals of lb (2026.12.01-h) */
   if(wtSlot==="pm"){
@@ -2814,7 +2892,9 @@ document.getElementById("weightAdd").onclick = ()=>{
   }
   document.getElementById("weightInput").value = "";
   document.getElementById("weightDate").value = todayStr();
-  save(); renderProgress();
+  /* 2026.12.04-k: a weigh-in can move the calorie goal, so the diary (ring, Autopilot) redraws with
+     Progress; Autopilot kept the old target until you left and came back */
+  save(); renderProgress(); renderDiary();
 };
 document.querySelectorAll("#wRange button").forEach(b=>{
   b.onclick = ()=>{ wRange = parseInt(b.dataset.r,10);
@@ -3054,6 +3134,21 @@ function paintTrajectory(){
   const rAdhVal = $("roadAdhVal"), rSummary = $("roadSummary"); /* 2026.10.21-e (audit): roadLine element was removed when the ring replaced the bar — dead handle dropped */
   const rPill = $("roadPill");
 
+  /* 2026.12.04-k: no weight (a new phone, or right after Erase data) clears every number. These used to
+     be painted only when there was a weight, so Erase left the old start, current and target on screen,
+     in the old units. */
+  if(rStartVal && !(cur > 0)){
+    rStartVal.textContent = "—"; rStartDate.textContent = "Baseline";
+    rCurVal.textContent = "—"; rNetVal.textContent = "—";
+    rGoalVal.textContent = g > 0 ? wDisp(g).toFixed(1) + " " + wu : "—";
+    rGoalEta.textContent = g > 0 ? "Target set" : "Target Date";
+    if(rRateVal) rRateVal.textContent = "—";
+    if(rToGoVal) rToGoVal.textContent = "—";
+    if(rAdhVal) rAdhVal.textContent = "—";
+    const wtRing0 = document.getElementById("wtRingFill"); if(wtRing0) wtRing0.style.strokeDashoffset = "289";
+    if(rPill) rPill.textContent = gs.plan && gs.plan.label ? gs.plan.label : "";
+    if(rSummary) rSummary.textContent = "Log a weigh-in to see your start, pace and target.";
+  }
   if(rStartVal && cur > 0){
     /* 2026.11.30-i: the start is where you set the goal, dated the day you set it
        (it used to show that weight next to the date of your first-ever weigh-in) */
@@ -3146,7 +3241,7 @@ function setWeightGoal(lb){
 document.getElementById("wtGoalEditSave").onclick = ()=>{
   const wu = wUnit(), lo = wIsMet()?23:50, hi = wIsMet()?275:600;
   const n = parseFloat(document.getElementById("wtGoalEditInput").value);
-  if(!(n>lo && n<hi)){ alert("Enter a weight between "+lo+" and "+hi+" "+wu+"."); return; }
+  if(!(n>lo && n<hi)){ fuelTell("Enter a weight between "+lo+" and "+hi+" "+wu+"."); return; }
   setWeightGoal(wToLb(n));
   renderProgress(); closeWtGoalEdit();
 };
@@ -4383,12 +4478,17 @@ defMedal({id:"first-photo", name:"Say Cheese", goal:"first food photo", cat:"fir
   desc:"Log a food with a photo.", test:()=>{ for(const k in (S.days||{})) if(mPhotoCount(k)>0) return true; return false; }});
 defMedal({id:"comeback-1", name:"Comeback Kid", goal:"return after 5+ days", cat:"streak", icon:"flame", rarity:"rare", kind:"life",
   desc:"Log food after 5 or more days away.",
-  test:()=>{ const t=todayStr(); if(!mDayHasLog(t)) return false; let gap=0, ds=addDays(t,-1); while(!mDayHasLog(ds)&&gap<400){ gap++; ds=addDays(ds,-1); } return gap>=5; }});
+  /* 2026.12.04-k: a comeback needs a day you logged before the break. A new phone's first log used
+     to count as a return after 400 empty days. */
+  test:()=>{ const t=todayStr(); if(!mDayHasLog(t)) return false;
+    const prev=Object.keys(S.days||{}).filter(k=>k<t&&mDayHasLog(k)).sort().pop(); if(!prev) return false;
+    return Math.round((new Date(t+"T12:00:00")-new Date(prev+"T12:00:00"))/864e5)-1>=5; }});
 defMedal({id:"tdee-1", name:"Metabolism Mapped", goal:"unlock adaptive TDEE", cat:"goal", icon:"chart", rarity:"epic", kind:"life",
   desc:"Unlock the adaptive TDEE panel: 7+ complete days with weigh-ins spanning 7+ days.",
   test:()=>{ try{ return adaptiveCalc().ok; }catch(e){ return false; } }}); /* 2026.09.25-d: gate on the real adaptiveCalc gates (7+ complete days, 7-day trend span) — the old test counted any 7 logged days and a 6-day span, awarding before the panel could unlock */
-defMedal({id:"profile-1", name:"All Set", goal:"complete profile", cat:"first", icon:"star", rarity:"common", kind:"life",
-  desc:"Set your name and profile photo.", test:()=>!!(S.profile&&S.profile.name&&S.profile.img)});
+defMedal({id:"profile-1", name:"All Set", goal:"complete About you", cat:"first", icon:"star", rarity:"common", kind:"life",
+  /* 2026.12.04-k: the profile that sets your goal (it used to need a name and a photo, which no setup step asks for) */
+  desc:"Fill in About you: sex, age, height, weight and activity.", test:()=>profileReady()});
 defMedal({id:"adherence-1", name:"Locked In", goal:"80% adherence", cat:"streak", icon:"heart", rarity:"epic", kind:"life",
   desc:"Reach 80% adherence over the last 14 days.",
   test:()=>{ try{ return (adherenceStats().pct||0)>=80; }catch(e){ return false; } },
@@ -4459,12 +4559,14 @@ function checkMedals(){
   featured.forEach(md=>{ if(!medalEarnedToday(md.id)&&safeTest(md)){ awardMedal(md.id); fresh.push(md); } });
   MDEF.forEach(md=>{ if(md.kind!=="life"||medalEarned(md.id)) return; if(safeTest(md)){ awardMedal(md.id); fresh.push(md); } });
   let crowned=false;
-  if(featured.length===3&&featured.every(md=>medalEarnedToday(md.id))&&!medalEarnedToday("crown")){
-    awardMedal("crown"); crowned=true;
-    setTimeout(crownMerge, fresh.length*2300+600);
-  }
-  fresh.forEach((md,i)=>setTimeout(()=>medalFanfare(md), i*2300));
-  if(fresh.length||crowned) refreshMedalRows();
+  if(featured.length===3&&featured.every(md=>medalEarnedToday(md.id))&&!medalEarnedToday("crown")){ awardMedal("crown"); crowned=true; }
+  if(!fresh.length&&!crowned) return;
+  /* 2026.12.04-k: everything earned at once shares one toast. For the crown, today's three fly from
+     the diary row into it, so measure them before the row redraws. */
+  const list=crowned?[MDEF.find(m=>m.id==="crown")].concat(fresh):fresh;
+  const from=crowned?crownFrom():null;
+  refreshMedalRows();
+  if(from) crownFly(from, ()=>medalToast(list)); else medalToast(list);
 }
 function refreshMedalRows(){
   const pm=document.getElementById("pMedals"); if(pm){ pm.innerHTML=medalRowHTML(todayStr()); wireMedals(pm); }
@@ -4477,40 +4579,63 @@ function paintMedalSub(){
   const got=dailyMedals(todayStr()).filter(m=>medalEarnedToday(m.id)).length;
   el.textContent = medalEarnedToday("crown") ? "Daily Crown today" : "Today's medals · "+got+" of 3";
 }
-/* earning one: a card pops up over the page with the medal, its name and rarity. It doesn't block
-   taps and goes after 1.9 s; screen readers hear it through a live region. */
-function medalFanfare(md){
-  const wrap=document.getElementById("totemWrap");
-  const mel=document.getElementById("totemMedal"), nm=document.getElementById("totemName");
-  const R=RARITY[md.rarity]||RARITY.common;
-  wrap.classList.remove("show"); void wrap.offsetWidth;
-  wrap.dataset.r=md.rarity;
-  mel.className="totemmedal r-"+md.rarity;
-  mel.innerHTML=`<span class="tm-coin">${medalArt(md,true)}<i class="tm-shine"></i></span>`;
-  nm.innerHTML=`<small>${md.id==="crown"?"All three today":"Medal earned"}</small><b>${esc(md.name)}</b><span><i class="mrar r-${md.rarity}">${R.label}</i>${md.goal&&md.kind!=="special"?" "+esc(md.goal):""}</span>`;
-  const live=document.getElementById("medalLive"); if(live) live.textContent=(md.id==="crown"?"Daily Crown earned: all three of today's medals.":"Medal earned: "+md.name+", "+R.label+".");
-  wrap.classList.add("show");
-  setTimeout(()=>{ wrap.classList.remove("show"); refreshMedalRows(); },1900);
+/* Earning medals (2026.12.04-k): a small toast at the top, never a card over the page. It covers
+   only itself, so a tap anywhere else lands where you meant it; × or 6 seconds puts it away, and a
+   screen reader hears it (role=status). Medals earned together share one toast, and one earned
+   while it shows joins it. The crown leads when there is one, else the rarest medal. */
+let mtList=[], mtTimer=0, mtGone=0;
+function medalToast(list){
+  list=(list||[]).filter(Boolean); if(!list.length) return;
+  const box=document.getElementById("medalToast"), live=document.getElementById("medalLive"), x=document.getElementById("mtX");
+  if(!box||!live) return;
+  const showing=box.classList.contains("show");
+  mtList=showing?list.concat(mtList.filter(m=>list.indexOf(m)<0)):list.slice();
+  const head=mtList.find(m=>m.id==="crown")||mtList.slice().sort((a,b)=>RORDER.indexOf(b.rarity)-RORDER.indexOf(a.rarity))[0];
+  const R=RARITY[head.rarity]||RARITY.common, rest=mtList.filter(m=>m!==head);
+  const names=a=>a.length<=1?a.join(""):a.slice(0,-1).join(", ")+" and "+a[a.length-1];
+  const kick=head.id==="crown"?"All three today":mtList.length>1?mtList.length+" medals earned":"Medal earned";
+  const sub=rest.length?"and "+esc(names(rest.map(m=>m.name)))
+    :`<i class="mrar r-${head.rarity}">${R.label}</i>${head.goal&&head.kind!=="special"?" "+esc(head.goal):""}`;
+  const say=head.id==="crown"?"Daily Crown earned: all three of today's medals"+(rest.length?". Also earned: "+names(rest.map(m=>m.name)):"")
+    :mtList.length>1?"Medals earned: "+names(mtList.map(m=>m.name)):"Medal earned: "+head.name+", "+R.label;
+  box.dataset.r=head.rarity;
+  live.innerHTML=`<span class="mt-coin r-${head.rarity}" aria-hidden="true"><span class="tm-coin">${medalArt(head,true)}<i class="tm-shine"></i></span></span>`+
+    `<span class="mt-txt" aria-hidden="true"><small>${kick}</small><b>${esc(head.name)}</b><span>${sub}</span></span><span class="sr-only">${esc(say)}.</span>`;
+  clearTimeout(mtGone); x.hidden=false;
+  if(!showing){ box.classList.remove("show"); void box.offsetWidth; box.classList.add("show"); }
+  clearTimeout(mtTimer); mtTimer=setTimeout(medalToastHide, 6000);
 }
-/* all 3 daily medals earned: they fly to the center and combine into the crown */
-function crownMerge(){
-  const row=document.getElementById("pMedals");
-  const crown=MDEF.find(m=>m.id==="crown");
-  const showBig=()=>{ medalFanfare(crown); refreshMedalRows(); };
-  const kids=row?[...row.children]:[];
-  if(!kids.length){ showBig(); return; }
-  const clones=kids.map(b=>{
-    const rc=b.getBoundingClientRect(), c=document.createElement("div");
-    c.className="mergemedal"; c.innerHTML=b.innerHTML;
-    c.style.left=rc.left+"px"; c.style.top=rc.top+"px"; c.style.width=rc.width+"px"; c.style.height=rc.height+"px";
-    document.body.appendChild(c); return c;
+function medalToastHide(){
+  const box=document.getElementById("medalToast"); if(!box||!box.classList.contains("show")) return;
+  clearTimeout(mtTimer); box.classList.remove("show"); mtList=[];
+  /* empty it once it has slid away, so nothing invisible stays reachable */
+  mtGone=setTimeout(()=>{ if(box.classList.contains("show")) return; document.getElementById("medalLive").innerHTML=""; document.getElementById("mtX").hidden=true; }, 350);
+}
+document.getElementById("mtX").onclick=medalToastHide;
+/* a finger or pointer resting on it keeps it up */
+document.getElementById("medalToast").addEventListener("pointerenter",()=>clearTimeout(mtTimer));
+document.getElementById("medalToast").addEventListener("pointerleave",()=>{ if(document.getElementById("medalToast").classList.contains("show")){ clearTimeout(mtTimer); mtTimer=setTimeout(medalToastHide, 3000); } });
+/* all three of today's medals: they fly from the diary row up into the toast's coin */
+function crownFrom(){
+  const row=document.getElementById("pMedals"); if(!row) return null;
+  if(typeof matchMedia==="function"&&matchMedia("(prefers-reduced-motion: reduce)").matches) return null;
+  const kids=[...row.children].map(b=>({html:b.innerHTML, r:b.getBoundingClientRect()})).filter(k=>k.r.width>0&&k.r.bottom>0&&k.r.top<innerHeight);
+  return kids.length?kids:null;
+}
+function crownFly(from, done){
+  const row=document.getElementById("pMedals"), box=document.getElementById("medalToast");
+  const top=parseFloat(getComputedStyle(box).top)||8, tx=innerWidth/2, ty=top+30;
+  const clones=from.map(k=>{
+    const c=document.createElement("div");
+    c.className="mergemedal"; c.innerHTML=k.html;
+    c.style.left=k.r.left+"px"; c.style.top=k.r.top+"px"; c.style.width=k.r.width+"px"; c.style.height=k.r.height+"px";
+    document.body.appendChild(c); return {c, r:k.r};
   });
-  row.style.visibility="hidden";
-  const cx=innerWidth/2, cy=innerHeight/2;
+  if(row) row.style.visibility="hidden";
   requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    clones.forEach(c=>{ const h=c.offsetWidth/2; c.style.transform=`translate(${cx-c.offsetLeft-h}px,${cy-c.offsetTop-h}px) scale(2.4)`; c.style.opacity="0"; });
+    clones.forEach(({c, r})=>{ c.style.transform=`translate(${tx-r.left-r.width/2}px,${ty-r.top-r.height/2}px) scale(1.05)`; c.style.opacity="0"; });
   }));
-  setTimeout(()=>{ clones.forEach(c=>c.remove()); row.style.visibility=""; showBig(); },950);
+  setTimeout(()=>{ clones.forEach(({c})=>c.remove()); if(row) row.style.visibility=""; done(); }, 850);
 }
 /* the diary's row under your name: today's three, each filling its ring as you go */
 function medalRowHTML(ds){
@@ -4714,10 +4839,10 @@ document.getElementById("pPhotoFile").onchange = e=>{
       if(!S.profile) S.profile = {};
       S.profile.img = cv.toDataURL("image/jpeg", 0.85);
       save(); renderProfileCard(); renderProfileStrip(); if(curView==="profile") renderProfile();
-    }catch(err){ alert("Couldn't use that photo."); }
+    }catch(err){ fuelTell("Couldn't use that photo."); }
     URL.revokeObjectURL(url);
   };
-  img.onerror = ()=>{ URL.revokeObjectURL(url); alert("Couldn't read that photo."); };
+  img.onerror = ()=>{ URL.revokeObjectURL(url); fuelTell("Couldn't read that photo."); };
   img.src = url;
 };
 /* ============ WATER TARGET (settings UI) ============ */
@@ -4869,11 +4994,11 @@ function deleteWeighIn(d){
   if(rest.length) syncWeightFromLog(rest[rest.length-1].w, rest[rest.length-1].d);
   else { S.goals.profile.weightLb = 0; S.goals.profHash = profHash(); commitGoals("weight-cleared"); } /* 2026.11.25-c: no weigh-ins left, the synced weight blanks and so does the goal */
 }
-document.getElementById("bodyMatch").addEventListener("click", e=>{
+document.getElementById("bodyMatch").addEventListener("click", async e=>{
   const b = e.target.closest("[data-bm]"); if(!b) return;
   const d = b.getAttribute("data-d");
   if(b.getAttribute("data-bm")==="okw") confirmWeighIn(d);
-  else { if(!confirm("Delete the "+shortDate(d)+" weigh-in?")) return; deleteWeighIn(d); }
+  else { if(!(await fuelAsk({title:"Delete the "+shortDate(d)+" weigh-in?", ok:"Delete", danger:true}))) return; deleteWeighIn(d); }
   save(); renderBody(); renderDiary();
 });
 function paintGoalHow(){
@@ -5064,7 +5189,7 @@ document.getElementById("cXWRow").onclick = ()=>{ const c=document.getElementByI
 document.getElementById("cXWRow").onkeydown = e=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); e.currentTarget.click(); } };
 document.querySelectorAll("#goalMode .chip").forEach(c=>c.onclick=()=>{
   commitGoalsInputs();
-  if(!(S.goals.maintenance>0)){ alert(profileReady() ? "Tap Calculate & Save first." : "Add your " + profileMissingText() + " on Profile › About you first — the rate builds on your maintenance."); return; }
+  if(!(S.goals.maintenance>0)){ fuelTell(profileReady() ? "Tap Calculate & Save first." : "Add your " + profileMissingText() + " on Profile › About you first — the rate builds on your maintenance."); return; }
   const r = parseFloat(c.dataset.r);
   S.goals.gainRate = r;
   S.goals.surplusMode = "rate";
@@ -5481,9 +5606,10 @@ document.getElementById("exportBtn").onclick = ()=>{
 };
 document.getElementById("importBtn").onclick = ()=>document.getElementById("importFile").click();
 document.getElementById("muscleInfo").onclick = openMuscleInfo;
-document.getElementById("muscleGoalBtn").onclick = ()=>{
+document.getElementById("muscleGoalBtn").onclick = async ()=>{
   const cur = S.goals.muscleGoal||0, wu = wUnit();
-  const v = prompt("Muscle goal ("+wu+")", cur>0 ? wDisp(cur) : "");
+  const v = await fuelAsk({title:"Muscle goal", msg:"How much muscle you'd like to gain, in "+wu+".", ok:"Save",
+    input:{value:cur>0 ? wDisp(cur) : "", type:"number", inputmode:"decimal", label:"Muscle goal in "+wu}});
   if(v===null) return;
   const n = Math.round(wToLb(parseFloat(v))*10)/10;
   if(n>0 && n<=50){ S.goals.muscleGoal = n; save(); paintMuscle(); }
@@ -5493,17 +5619,17 @@ document.getElementById("importFile").onchange = e=>{
   e.target.value = "";
   if(!file) return;
   const rd = new FileReader();
-  rd.onload = ()=>{
+  rd.onload = async ()=>{
     try{
       const obj = JSON.parse(rd.result);
       if(!obj || typeof obj!=="object" || !obj.goals || typeof obj.goals!=="object") throw new Error("bad");
-      if(!confirm("Replace everything in the app with this backup? This can't be undone.")) return;
+      if(!(await fuelAsk({title:"Replace everything with this backup?", msg:"Everything in the app now is replaced by the backup. This can't be undone.", ok:"Replace", danger:true}))) return;
       const side = (obj.__side && typeof obj.__side==="object") ? obj.__side : null;
       delete obj.__side;
       /* 2026.12.02-z: the diary goes in first. If it doesn't fit, nothing changes (the side data used to be
          written first, so a failed restore left this phone's diary mixed with the backup's quit, health and
          helper data, and still said "Backup restored"). */
-      if(!adoptState(obj)){ alert("There isn't enough storage on this phone to restore that backup. Nothing was changed."); return; }
+      if(!adoptState(obj)){ fuelTell("There isn't enough storage on this phone to restore that backup. Nothing was changed."); return; }
       if(side){
         /* replace, don't combine: this phone's side data that the backup doesn't have goes too.
            Only Fuel's own keys are accepted from the file. */
@@ -5518,27 +5644,36 @@ document.getElementById("importFile").onchange = e=>{
       if(!S.goals.profHash){ const p0=S.goals.profile||{}; S.goals.profHash=[p0.weightLb,p0.heightIn,p0.age,p0.sex,p0.bodyFat,p0.activityKey].join("|"); }
       if(!S.days) S.days = {};
       save(); dayOffset = 0; renderAll(); showView("diary");
-      alert("Backup restored.");
-    }catch(err){ alert("That file doesn't look like a Fuel backup."); }
+      fuelTell("Backup restored.");
+    }catch(err){ fuelTell("That file doesn't look like a Fuel backup."); }
   };
-  rd.onerror = ()=>alert("Couldn't read that file.");
+  rd.onerror = ()=>fuelTell("Couldn't read that file.");
   rd.readAsText(file);
 };
-document.getElementById("wipeBtn").onclick = ()=>{
+document.getElementById("wipeBtn").onclick = async ()=>{
   /* Erase means erase: every fuel.* key goes, and with no bundled backup in the
      app a reload simply starts blank (2026.11.01-a). */
-  if(confirm("Erase ALL logged data? This cannot be undone.")){
-    /* 2026.10.09-h: snapshots, flags, lock-days and quit data go too. The marker is
-       kept for older builds that still read it; this build restores nothing. */
-    try{
-      const gone = [];
-      for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k && k.indexOf("fuel.")===0) gone.push(k); }
-      gone.forEach(k=>{ try{ localStorage.removeItem(k); }catch(_){} });
-      ["fuel_ncat_collapsed","fuel_goals_secs"].forEach(k=>{ try{ localStorage.removeItem(k); }catch(_){} });
-      localStorage.setItem("fuel.erased","1");
-    }catch(e){}
-    S=load(); resetSideCaches(); dayOffset=0; renderAll(); showView("diary");
-  }
+  if(!(await fuelAsk({title:"Erase all data?", msg:"Every food, meal, weigh-in, goal and setting on this phone is deleted, with its automatic snapshots. Export a backup first if you might want it back. This can't be undone.", ok:"Erase everything", danger:true}))) return;
+  /* 2026.10.09-h: snapshots, flags, lock-days and quit data go too. The marker is
+     kept for older builds that still read it; this build restores nothing.
+     2026.12.04-k: every key of the app's goes (fuel.* and fuel_*), and so does what the page holds in
+     memory: open sheets, the back history, the look, the week and chart positions. Progress used to
+     keep the old start, current and target weight, in the old units. */
+  try{
+    const gone = [];
+    for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k && (k.indexOf("fuel.")===0 || k.indexOf("fuel_")===0)) gone.push(k); }
+    gone.forEach(k=>{ try{ localStorage.removeItem(k); }catch(_){} });
+    localStorage.setItem("fuel.erased","1");
+  }catch(e){}
+  S=load(); resetSideCaches();
+  document.querySelectorAll(".sheet.open, .lightbox.open").forEach(x=>x.classList.remove("open"));
+  if(typeof medalToastHide==="function") medalToastHide();
+  if(window.fuelLook) fuelLook.apply(); /* the look was one of the keys: back to Light, before anything is drawn */
+  dayOffset = 0; weekOffset = 0; wRange = 90; tray = [];
+  document.querySelectorAll("#wRange button").forEach(x=>x.classList.toggle("on", x.dataset.r==="90"));
+  renderAll(); showView("diary");
+  if(window.__navHist) window.__navHist.length = 0;
+  showToast("All data erased");
 };
 
 /* ============ NAV ============ */
@@ -5714,9 +5849,10 @@ function applyProfLayout(){
    tap panel body = Quit Tracker. */
 function pfStreakHTML(key){
   var isNic = key==="nicotine";
-  var label = isNic ? "days nicotine-free" : "days alcohol-free";
+  var label = isNic ? "Nicotine-free" : "Alcohol-free";
   var organ = isNic ? "Lungs" : "Liver";
-  var days = streakDays(key), started = ohStartMs(key)!=null;
+  var days = quitDays(key), started = ohStartMs(key)!=null; /* the tracker's count (2026.12.04-k) */
+  var unit = days===1 ? "day" : "days";
   var ph = started ? streakPhase(key, days, started) : "none";
   var ringCol = ph==="none" ? "rgba(255,255,255,.45)" : PHASE_COLOR[ph];
   var stageName = ph==="none" ? "Not started" : PHASE_NAME[key][ph];
@@ -5728,11 +5864,11 @@ function pfStreakHTML(key){
   }
   var SC = 2*Math.PI*15.5, soff = SC*(1-pct/100);
   var num = started ? days : "\u2013";
-  return '<div class="pf-streak" data-key="'+key+'" role="button" tabindex="0" aria-label="'+label+', '+num+' days, '+stageName+'">'
+  return '<div class="pf-streak" data-key="'+key+'" role="button" tabindex="0" aria-label="'+(started ? days+" "+unit+" "+label.toLowerCase() : label+", not started")+', '+stageName+'">'
     + '<span class="pf-dbl" data-act="cal" role="button" tabindex="0" aria-label="Set last day">'
     + '<svg class="pf-bigring" viewBox="0 0 64 64"><circle cx="32" cy="32" r="28" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="5"/>'
     + '<circle cx="32" cy="32" r="28" fill="none" stroke="'+ringCol+'" stroke-width="5" stroke-linecap="round" stroke-dasharray="'+BC.toFixed(1)+'" stroke-dashoffset="'+boff.toFixed(1)+'" transform="rotate(-90 32 32)"/></svg>'
-    + '<span class="pf-bignum"><b>'+num+'</b><span>days</span></span>'
+    + '<span class="pf-bignum"><b>'+num+'</b><span>'+(started ? unit : "days")+'</span></span>'
     + '<span class="pf-sat" data-act="heal" role="button" tabindex="0" aria-label="'+organ+' healing info"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15.5" fill="none" stroke="rgba(255,255,255,.30)" stroke-width="4"/>'
     + '<circle cx="18" cy="18" r="15.5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray="'+SC.toFixed(1)+'" stroke-dashoffset="'+soff.toFixed(1)+'" transform="rotate(-90 18 18)"/></svg>'
     + '<span class="pf-satpct">'+Math.round(pct)+'%</span></span></span>'

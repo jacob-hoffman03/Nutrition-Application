@@ -1100,15 +1100,35 @@ function aiGoalSay(p, n, isQ){
 
 /* ---------- suggestions ---------- */
 /* whole meals put together from your own foods (js/meals.js), sized to what's left */
+/* "help me hit my protein" (2026.12.04-k): your own foods with real protein in them, most per serving
+   first (per calorie when calories are tight). Water, coffee, capsules and anything else without
+   protein are never offered; this used to fall through to your most-logged items, which could be
+   water and a vitamin D capsule. */
+function aiProteinPicks(ds, slot){
+  const t = totals(ds), g = S.goals, pg = +g.protein || 0, left = pg>0 ? Math.max(0, pg - t.p) : 0;
+  const goal = typeof planGoal==="function" ? planGoal(ds) : goalTotal(), kLeft = goal>0 ? goal - t.cal : 0;
+  const tight = goal>0 && kLeft<600; /* little or no room left: rank by protein per calorie */
+  const sc = f => tight ? (+f.p)*4/(+f.cal) : +f.p;
+  const list = myFoods().filter(f=>f && f.kind!=="supp" && (+f.p||0)>=5 && +f.cal>0 && !(typeof hyIsAlc==="function" && hyIsAlc(f)))
+    .sort((a,b)=>sc(b)-sc(a) || (+b.p)-(+a.p)).slice(0, 3);
+  if(!list.length) return aiNeed("none of your foods has much protein yet",
+    "Add one you eat, like Greek yogurt, eggs, chicken or a protein shake, and I'll suggest it.");
+  const when = ds===todayStr() ? "today" : aiDayLbl(ds);
+  const lead = !(pg>0) ? "Your foods with the most protein"+(tight ? " for the calories" : "")+":"
+    : left<=0 ? "You've hit your protein "+when+" ("+aiN(t.p)+" of "+aiN(pg)+" g). If you want more anyway, your best sources:"
+    : "You have <b>"+aiN(left)+" g</b> of protein left"+(goal>0 ? (kLeft>0 ? " and "+aiN(kLeft)+" kcal" : ", and you're at your calories") : "")+". From your foods, the most protein"+(tight ? " for the calories" : " per serving")+":";
+  return {t:lead, cards:[{type:"foods", list, meal:slot, prot:true}], mood:"happy"};
+}
 function aiSuggest(p){
   const ds = viewDate(), meal = aiMealOf(p) || aiGuessMeal(ds), t = totals(ds);
   const sick = typeof daySick==="function" && daySick(ds), goal = typeof planGoal==="function" ? planGoal(ds) : goalTotal(); /* a sick day: maintenance (2026.12.03-c) */
   const slot = meal==="supplements" ? "snacks" : meal, lbl = slot==="snacks" ? "a snack" : MEAL_LABEL[slot].toLowerCase();
+  if(/\bprotein\b/.test(p)) return aiProteinPicks(ds, slot);
   if(goal>0 && goal - t.cal < 150) return {t:"You're at your calories for "+(ds===todayStr() ? "today" : aiDayLbl(ds))+(goal - t.cal<0 ? " ("+aiN(t.cal-goal)+" over)" : "")+", so I'd hold off on another meal."+(S.goals.protein>0 && t.p<S.goals.protein ? " If you're still hungry, go for something high in protein: you have "+aiN(S.goals.protein-t.p)+" g of protein left." : "")};
   const ideas = typeof mealIdeas==="function" ? mealIdeas(slot, ds, 2) : [];
   if(!ideas.length){
     const n = typeof mealIdeasData==="function" ? mealIdeasData(slot) : 0;
-    const got = gotoFoods(slot).map(r=>r.f).slice(0, 3);
+    const got = gotoFoods(slot).map(r=>r.f).filter(f=>f.kind!=="supp" && +f.cal>0).slice(0, 3); /* a meal isn't water or a capsule */
     const what = slot==="snacks" ? (n===1 ? "snack" : "snacks") : slot==="breakfast" ? (n===1 ? "breakfast" : "breakfasts") : (n===1 ? "lunch or dinner" : "lunches or dinners");
     return aiNeed("I've only seen "+n+" logged "+what+" so far",
       "Log a few full meals and I'll start putting meals together from the foods you eat together."+(got.length ? " Your go-tos for now:" : ""),
@@ -1487,7 +1507,7 @@ function aiLogCardHTML(c){
 }
 function aiCardHTML(c){
   if(c.type==="log") return aiLogCardHTML(c);
-  if(c.type==="pick" || c.type==="foods") return c.list.map((f,i)=>'<button class="ai-row" data-act="pick" data-i="'+i+'"><span class="ai-th">'+aiThumb(f)+'</span><span class="ai-in"><b>'+locPrefixHTML(f.loc)+esc(f.n)+'</b><span>'+aiN(f.cal)+' kcal · '+esc(f.s)+'</span></span><span class="ai-plus" aria-hidden="true">+</span></button>').join("");
+  if(c.type==="pick" || c.type==="foods") return c.list.map((f,i)=>'<button class="ai-row" data-act="pick" data-i="'+i+'"><span class="ai-th">'+aiThumb(f)+'</span><span class="ai-in"><b>'+locPrefixHTML(f.loc)+esc(f.n)+'</b><span>'+(c.prot ? aiN(f.p)+' g protein · ' : '')+aiN(f.cal)+' kcal · '+esc(f.s)+'</span></span><span class="ai-plus" aria-hidden="true">+</span></button>').join("");
   if(c.type==="photo") return '<button class="ai-go ai-go2" data-act="photo">'+AI_CAM+' Take or choose a photo</button>';
   if(c.type==="undo") return '<button class="ai-link" data-act="undo">Undo</button>';
   if(c.type==="nofood") return '<div class="ai-btns"><button class="ai-go ai-go2" data-act="create">Create “'+esc(c.q)+'”</button><button class="ai-go ai-go2" data-act="qadd">Quick add calories</button></div>';

@@ -328,17 +328,17 @@ function comboCancelIngredient(){
 /* ---------- save ---------- */
 function comboSave(){
   const n = $c("cName").value.trim();
-  if(!n){ alert("Give the combo a name, like Bacon egg and cheese bagel."); return; }
-  if(!cIng.length){ alert("Add at least one ingredient."); return; }
+  if(!n){ fuelTell("Give the combo a name, like Bacon egg and cheese bagel."); return; }
+  if(!cIng.length){ fuelTell("Add at least one ingredient."); return; }
   const sTxt = $c("cServ").value.trim() || "1 serving";
-  if(!parseServQty(sTxt)){ alert("Enter the serving with an amount, like 1 sandwich or 1 bowl."); return; }
+  if(!parseServQty(sTxt)){ fuelTell("Enter the serving with an amount, like 1 sandwich or 1 bowl."); return; }
   const mk = parseFloat($c("cMk").value);
-  if(!(mk>0 && mk<=100)){ alert("Enter how many servings the whole thing makes (1 for a single sandwich)."); $c("cMk").focus(); return; }
+  if(!(mk>0 && mk<=100)){ fuelTell("Enter how many servings the whole thing makes (1 for a single sandwich).").then(()=>$c("cMk").focus()); return; }
   const zero = cIng.find(it=>!(ingServ(it)>0));
-  if(zero){ alert("Give "+zero.n+" an amount above 0, or remove it."); return; }
-  if(cIng.some(it=>it.n===n)){ alert("A food can't be one of its own ingredients. Give it a different name."); return; }
-  if(!cEditing && S.customFoods.some(x=>x.n===n)){ alert("You already have a food called \""+n+"\". Give this one a different name."); return; }
-  if(cEditing && n!==cEditing && S.customFoods.some(x=>x.n===n)){ alert("You already have a food called \""+n+"\"."); return; }
+  if(zero){ fuelTell("Give "+zero.n+" an amount above 0, or remove it."); return; }
+  if(cIng.some(it=>it.n===n)){ fuelTell("A food can't be one of its own ingredients. Give it a different name."); return; }
+  if(!cEditing && S.customFoods.some(x=>x.n===n)){ fuelTell("You already have a food called \""+n+"\". Give this one a different name."); return; }
+  if(cEditing && n!==cEditing && S.customFoods.some(x=>x.n===n)){ fuelTell("You already have a food called \""+n+"\"."); return; }
   const rec = {n, s:sTxt, img:cPhotoData, kind:"food", unit:null, nutrs:[], xw:false, createdAt:Date.now(),
     ing:cIng.map(it=>({n:it.n, q:Math.round((+it.q||0)*100)/100, u:it.u, snap:it.snap})), mk:Math.round(mk*100)/100};
   comboApply(rec); /* numbers, weight and price all from the ingredients; never a location or grocery item */

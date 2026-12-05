@@ -98,12 +98,16 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   const info = ev(`infoContent("medals")`), infoTxt = typeof info === "string" ? info : JSON.stringify(info);
   ok(/bronze/.test(infoTxt) && /obsidian/.test(infoTxt) && /Kivetz/.test(infoTxt), "the info sheet explains the metals and cites its research");
 
-  console.log("pop-up and strip");
-  ev(`medalFanfare(MDEF.find(m=>m.id==="water-150"))`);
-  ok($("totemWrap").dataset.r === "epic" && $("totemWrap").classList.contains("show") && /Hydrated/.test($("totemName").textContent) && /Epic/.test($("totemName").textContent), "the pop-up names the medal and its rarity");
-  ok(/Medal earned: Hydrated, Epic/.test($("medalLive").textContent), "and tells a screen reader");
-  ev(`medalFanfare(MDEF.find(m=>m.id==="crown"))`);
-  ok(/All three today/.test($("totemName").textContent) && /Daily Crown earned/.test($("medalLive").textContent), "the crown has its own line");
+  console.log("toast and strip");
+  ev(`medalToast([MDEF.find(m=>m.id==="water-150")])`);
+  const vis = () => $("medalLive").querySelector(".mt-txt").textContent;
+  ok($("medalToast").dataset.r === "epic" && $("medalToast").classList.contains("show") && /Hydrated/.test(vis()) && /Epic/.test(vis()), "the toast names the medal and its rarity");
+  ok(/Medal earned: Hydrated, Epic/.test($("medalLive").querySelector(".sr-only").textContent) && $("medalLive").getAttribute("role") === "status", "and tells a screen reader (role=status)");
+  ev(`medalToast([MDEF.find(m=>m.id==="crown")])`);
+  ok(/All three today/.test(vis()) && /Daily Crown/.test(vis()) && /Daily Crown earned/.test($("medalLive").textContent), "the crown leads the toast it joins");
+  ok(/and Hydrated/.test(vis()), "the medal already showing stays in it: " + vis());
+  $("mtX").click(); await tick(400);
+  ok(!$("medalToast").classList.contains("show") && $("medalLive").innerHTML === "" && $("mtX").hidden, "× puts it away");
   ev(`renderProfileStrip()`);
   ok($("pMedalSub").textContent === "Today's medals · 0 of 3" && $("pMedals").querySelectorAll(".medal").length === 3, "the diary strip: " + $("pMedalSub").textContent);
 

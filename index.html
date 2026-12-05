@@ -26,8 +26,8 @@
 <link rel="preload" href="fonts/poppins-latin-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-700.woff2" as="font" type="font/woff2" crossorigin>
 <!-- 2026.12.04-j: Light / Dark / Auto, set before the page draws so a dark phone never flashes white -->
-<script src="js/theme.js?v=2026.12.04-j"></script>
-<link rel="stylesheet" href="styles.css?v=2026.12.04-j">
+<script src="js/theme.js?v=2026.12.04-k"></script>
+<link rel="stylesheet" href="styles.css?v=2026.12.04-k">
 </head>
 <body>
 <div id="app">
@@ -151,7 +151,7 @@
     <div class="dpair" id="diaryPair">
     <!-- gain or lose, live from what you've eaten (2026.12.02-c); a drop-down like Energy today (2026.12.02-d) -->
     <div class="card dcard wout nosign" id="wOutlook">
-      <div class="whead dhead" data-d="outlook" role="button" tabindex="0" aria-label="Weight outlook details"><span class="dh-l" style="display:flex;align-items:center;gap:8px"><span class="sicon sm" id="woIcon"></span><b id="woHead">Gain or lose</b><small class="wo-amt" id="woAmt" aria-hidden="true"></small></span><span class="dh-r" style="display:flex;align-items:center;gap:8px"><span class="chev2 dchev">›</span></span></div>
+      <div class="whead dhead" data-d="outlook" role="button" tabindex="0" aria-label="Weight outlook details"><span class="dh-l" style="display:flex;align-items:center;gap:8px"><span class="sicon sm" id="woIcon"></span><b id="woHead">Gain or lose</b><small class="wo-amt" id="woAmt" aria-hidden="true"></small></span><span class="dh-r" style="display:flex;align-items:center;gap:8px"><span class="chev2 dchev">›</span></span><small class="wo-proj" id="woProj" aria-hidden="true" hidden></small></div>
       <div class="ddetail"><div class="pad wo-state" id="woVal" aria-live="polite"></div><div class="pad" id="woBody"></div></div>
     </div>
     <div class="card dcard" id="energyCard">
@@ -790,12 +790,12 @@
     <div class="card" style="margin-top:12px">
       <div class="flabel" style="margin:0 0 4px">My work days</div>
       <div class="wstrip" id="wStrip"></div>
-      <div class="hint">Tap a day to select it, flip the switch to mark it work or off.</div>
+      <div class="hint">Tap a day to switch it between a work day and a day off.</div>
     </div>
     <div class="card slim">
       <div class="wdet">
         <div><div class="wt" id="wDetName">Monday</div><div class="ws" id="wDetSub">Work day</div></div>
-        <button class="wtgl" id="wDetTgl" aria-label="Toggle work day"><span class="knob"></span></button>
+        <button class="wtgl" id="wDetTgl" role="switch" aria-checked="false" aria-label="Work day"><span class="knob"></span></button>
       </div>
     </div>
     <div class="hint" style="padding:0 20px">Meal times are learned separately for work days and days off. Past meal times keep the schedule they were learned under.</div>
@@ -1037,14 +1037,17 @@
           <button class="ghostbtn dremove" id="dRemoveBtn">Remove food</button>
         </div>
         <div class="dact">
-        <button class="bigbtn" id="confirmAdd">Confirm</button>
-        <button class="ghostbtn" id="backToSearch">← Back to search</button>
+        <button class="bigbtn" id="confirmAdd">Add</button>
+        <div class="dact2">
+          <button class="ghostbtn" id="backToSearch">← Back to search</button>
+          <button class="ghostbtn" id="dAnother">+ Add another food</button>
+        </div>
         </div>
       </div>
     </div>
     <div id="trayBar" style="display:none">
       <span class="trayinfo"><span class="trayico" id="trayIco"><b id="trayCount">0</b></span><b id="trayKcal">0 kcal</b></span>
-      <button class="trayadd" id="trayAdd" disabled>+ Add</button>
+      <button class="trayadd" id="trayAdd" disabled>Add</button>
     </div>
   </div>
 </div>
@@ -1246,15 +1249,26 @@
   </div>
 </div>
 
-<!-- MEDAL EARNED (2026.12.03-d: a card over the page; taps pass through) -->
-<div id="totemWrap" aria-hidden="true">
-  <div class="totemflash"></div>
-  <div class="toteminner">
-    <div class="totemmedal" id="totemMedal"></div>
-    <div class="totemname" id="totemName"></div>
+<!-- ASK (2026.12.04-k): the app's own question and notice sheet (fuelAsk / fuelTell in js/core.js), in
+     place of the browser's confirm(), alert() and prompt() pop-ups -->
+<div class="sheet ask" id="askSheet" role="alertdialog" aria-modal="true" aria-labelledby="askTitle" aria-describedby="askMsg">
+  <div class="scrim" id="askScrim"></div>
+  <div class="panel">
+    <div class="ask-in">
+      <h2 id="askTitle"></h2>
+      <div class="ask-msg" id="askMsg"></div>
+      <input id="askInput" class="ask-input" hidden>
+      <button type="button" class="bigbtn" id="askOk">OK</button>
+      <button type="button" class="ghostbtn" id="askNo">Cancel</button>
+    </div>
   </div>
 </div>
-<div class="sr-only" id="medalLive" role="status" aria-live="polite"></div>
+<!-- MEDAL EARNED (2026.12.04-k): a small toast at the top that covers only itself. The text is a
+     status message a screen reader hears; × or a few seconds puts it away. -->
+<div id="medalToast">
+  <div class="mt-live" id="medalLive" role="status" aria-live="polite" aria-atomic="true"></div>
+  <button type="button" class="mt-x" id="mtX" aria-label="Dismiss medal" hidden>×</button>
+</div>
 <!-- STORAGE WARNING -->
 <div id="saveWarn" hidden></div>
 
@@ -1286,18 +1300,18 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.04-j"></script>
-<script src="js/app.js?v=2026.12.04-j"></script>
-<script src="js/gestures.js?v=2026.12.04-j"></script>
-<script src="js/autopilot.js?v=2026.12.04-j"></script>
-<script src="js/health.js?v=2026.12.04-j"></script>
-<script src="js/meals.js?v=2026.12.04-j"></script>
-<script src="js/combos.js?v=2026.12.04-j"></script>
-<script src="js/supps.js?v=2026.12.04-j"></script>
-<script src="js/workouts.js?v=2026.12.04-j"></script>
-<script src="js/drinks.js?v=2026.12.04-j"></script>
-<script src="js/assistant.js?v=2026.12.04-j"></script>
-<script src="js/talk.js?v=2026.12.04-j"></script>
-<script src="js/boot.js?v=2026.12.04-j"></script>
+<script src="js/core.js?v=2026.12.04-k"></script>
+<script src="js/app.js?v=2026.12.04-k"></script>
+<script src="js/gestures.js?v=2026.12.04-k"></script>
+<script src="js/autopilot.js?v=2026.12.04-k"></script>
+<script src="js/health.js?v=2026.12.04-k"></script>
+<script src="js/meals.js?v=2026.12.04-k"></script>
+<script src="js/combos.js?v=2026.12.04-k"></script>
+<script src="js/supps.js?v=2026.12.04-k"></script>
+<script src="js/workouts.js?v=2026.12.04-k"></script>
+<script src="js/drinks.js?v=2026.12.04-k"></script>
+<script src="js/assistant.js?v=2026.12.04-k"></script>
+<script src="js/talk.js?v=2026.12.04-k"></script>
+<script src="js/boot.js?v=2026.12.04-k"></script>
 </body>
 </html>

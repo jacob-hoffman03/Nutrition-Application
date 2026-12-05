@@ -581,6 +581,9 @@ input[type=range]::-moz-range-thumb{width:22px; height:22px; border-radius:50%; 
 .wstat{background:light-dark(#f6f6f9, #28282a); border-radius:6px; padding:13px 16px;}
 .wstat span{display:block; font-size:13px; color:light-dark(#6d6d78, #a3a3a5); font-weight:600;}
 .wstat b{display:block; font-size:21px; margin-top:3px; font-variant-numeric:tabular-nums;}
+/* 2026.12.04-k: Stats groups its morning and night numbers */
+.wstat-h{grid-column:1/-1; font-size:13px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); margin:6px 0 -2px;}
+.wstat-note{grid-column:1/-1; font-size:12px; line-height:1.4; color:var(--muted);}
 .wlogrow input{min-width:0;}
 .wlogrow input[type="date"]{flex:0 1 112px; font-size:13px; padding:11px 4px; color:var(--ink);}
 /* ============ WEIGHT HERO CIRCLE + FULL-SCREEN DETAIL (2026.09.22) ============ */
@@ -900,6 +903,9 @@ body{ background:var(--bg); }
 .panel .body .shead.stuck{border-bottom-color:var(--line); box-shadow:0 6px 10px -8px rgba(17,17,20,.18);}
 .dact{position:sticky; bottom:0; z-index:3; background:light-dark(#fff, #1c1c1e); padding:10px 18px calc(4px + env(safe-area-inset-bottom)); margin:10px -18px -6px; border-top:1px solid var(--line);}
 .dact .bigbtn{margin-top:0;}
+/* 2026.12.04-k: Add logs; the two quieter ways out sit side by side under it */
+.dact2{display:flex; gap:8px;}
+.dact2 .ghostbtn{flex:1; min-width:0; padding:12px 8px; font-size:14px;}
 .xbtn{position:absolute; top:10px; right:12px; width:36px; height:36px; border:none; border-radius:5px; z-index:5;
   background:var(--acc-soft); color:var(--acc-deep); display:flex; align-items:center; justify-content:center;}
 .xbtn svg{width:15px; height:15px; display:block;}
@@ -1217,6 +1223,10 @@ body.reordering #progOverview{display:none}
 #foodSortChips{flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; scrollbar-width:none; margin-right:-14px; padding-right:14px;}
 #foodSortChips::-webkit-scrollbar{display:none;}
 #foodSortChips .chip{flex:none;}
+/* 2026.12.04-k: a row that scrolls sideways fades at the edge where there's more (js/gestures.js) */
+.xfade.xf-r{-webkit-mask-image:linear-gradient(to right, #000 calc(100% - 28px), transparent); mask-image:linear-gradient(to right, #000 calc(100% - 28px), transparent);}
+.xfade.xf-l{-webkit-mask-image:linear-gradient(to right, transparent, #000 28px); mask-image:linear-gradient(to right, transparent, #000 28px);}
+.xfade.xf-l.xf-r{-webkit-mask-image:linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent); mask-image:linear-gradient(to right, transparent, #000 28px, #000 calc(100% - 28px), transparent);}
 /* Food serving and grocery lines wrap to two lines instead of cutting off */
 .anm>span{white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;}
 .grow .gname, .grow .gsub{white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;}
@@ -2829,39 +2839,46 @@ input[type=range]::-moz-range-thumb{border-color:var(--acc);}
 .mcell:not(.on) b{color:light-dark(#5d5d68, #b5b5b7);}
 .mcell small{font-size:11px; color:var(--muted); line-height:1.3; max-width:100%; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; overflow-wrap:break-word;}
 .mcell .mx{position:absolute; top:-2px; right:-6px; background:var(--ink); color:light-dark(#fff, #1c1c1e); font-size:9.5px; font-weight:700; font-style:normal; line-height:1; border-radius:4px; padding:3px 4px;}
-/* earning one: a card over the page (taps pass through), the medal pops in and a shine crosses it once */
-#totemWrap{position:fixed; inset:0; z-index:200; display:flex; align-items:center; justify-content:center; pointer-events:none; opacity:0; visibility:hidden;}
-#totemWrap.show{visibility:visible; animation:tmLife 1.9s ease forwards;}
-#totemWrap .totemflash{position:absolute; inset:0; background:rgba(17,17,20,.32);}
-#totemWrap .toteminner{position:relative; display:flex; flex-direction:column; align-items:center; gap:14px; background:var(--card); border-radius:14px; padding:26px 28px 20px; min-width:230px; max-width:min(300px, 84vw); box-shadow:0 24px 60px rgba(17,17,20,.28); text-align:center;}
-#totemWrap.show .toteminner{animation:tmCard 1.9s cubic-bezier(.2,1.2,.3,1) forwards;}
-.totemmedal{width:116px; height:116px; position:relative;}
-.totemmedal::before{content:""; position:absolute; inset:-18px; border-radius:50%; background:radial-gradient(closest-side, var(--tm-glow, rgba(91,91,240,.22)), light-dark(rgba(255,255,255,0), rgba(28,28,30,0)));}
-.totemmedal::after{content:""; position:absolute; inset:-4px; border-radius:50%; border:2px solid var(--tm-ring, var(--acc)); opacity:0;}
-#totemWrap.show .totemmedal::after{animation:tmRing .9s ease-out .2s;}
+/* the app's own ask sheet (2026.12.04-k): above every other sheet, the photo viewer and the toast */
+.sheet.ask{z-index:210;}
+.ask .panel{padding-bottom:calc(10px + env(safe-area-inset-bottom));}
+.ask-in{padding:22px 18px 4px; text-align:center;}
+.ask-in h2{margin:0 0 8px; font-size:18px; font-weight:700; color:var(--ink);}
+.ask-msg{font-size:15px; line-height:1.45; color:var(--muted); white-space:pre-line; margin:0 0 14px;}
+.ask-msg.long{text-align:left;}
+.ask-in h2[hidden] + .ask-msg{color:var(--ink);}
+.ask-input{display:block; width:100%; box-sizing:border-box; font-size:17px; padding:12px; margin:0 0 4px; border:1px solid var(--line-2); border-radius:var(--r-in); background:var(--card); color:var(--ink);}
+.ask-input[hidden]{display:none;}
+.ask .bigbtn{margin-top:6px;}
+.ask .bigbtn.danger{background:#c02c33;}
+.ask .ghostbtn{margin-top:8px;}
+.ask .ghostbtn[hidden]{display:none;}
+/* earning a medal (2026.12.04-k): a small toast at the top that covers only itself (it used to be a
+   card over the page with a dimmed backdrop). The medal pops in and a shine crosses it once. */
+#medalToast{position:fixed; top:calc(8px + env(safe-area-inset-top)); left:50%; z-index:220; display:flex; align-items:center; gap:2px; width:max-content; max-width:min(380px, calc(100vw - 24px)); padding:8px 2px 8px 10px; border-radius:16px; background:var(--card); box-shadow:0 10px 30px rgba(17,17,20,.18), 0 1px 3px rgba(17,17,20,.08); transform:translate(-50%, calc(-100% - 24px)); opacity:0; pointer-events:none; transition:transform .34s cubic-bezier(.2,1.1,.3,1), opacity .2s ease;}
+#medalToast.show{transform:translate(-50%, 0); opacity:1; pointer-events:auto;}
+:root.dark #medalToast{background:#2c2c2e; box-shadow:0 10px 30px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.08);}
+.mt-live{display:flex; align-items:center; gap:10px; min-width:0;}
+.mt-live:empty{display:none;}
+.mt-coin{display:block; width:40px; height:40px; flex:none; position:relative;}
+.mt-txt{display:flex; flex-direction:column; min-width:0; line-height:1.25;}
+.mt-txt small{font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--muted);}
+.mt-txt b{font-size:15px; font-weight:700; color:var(--ink); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.mt-txt span{font-size:12px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.mt-txt .mrar{margin-right:5px;}
+.mt-x{flex:none; width:44px; height:44px; border:0; border-radius:50%; background:none; color:var(--muted); font-size:22px; line-height:1; padding:0;}
+.mt-x[hidden]{display:none;}
 .tm-coin{display:block; width:100%; height:100%; position:relative; border-radius:50%; overflow:hidden;}
-#totemWrap.show .tm-coin{animation:tmPop .7s cubic-bezier(.2,1.5,.35,1) both;}
-.tm-shine{position:absolute; top:-20%; bottom:-20%; left:-60%; width:40%; background:linear-gradient(100deg, light-dark(rgba(255,255,255,0), rgba(28,28,30,0)), light-dark(rgba(255,255,255,.7), rgba(28,28,30,0.7)), light-dark(rgba(255,255,255,0), rgba(28,28,30,0))); transform:skewX(-18deg); pointer-events:none;}
-#totemWrap.show .tm-shine{animation:tmShine 1s ease-in-out .4s both;}
-.totemname{display:flex; flex-direction:column; align-items:center; gap:3px;}
-.totemname small{font-size:11px; font-weight:700; letter-spacing:.13em; text-transform:uppercase; color:var(--muted);}
-.totemname b{font-size:20px; font-weight:700; color:var(--ink); line-height:1.2;}
-.totemname span{font-size:12.5px; color:var(--muted);}
-.totemname .mrar{margin-right:6px;}
-#totemWrap[data-r="common"]{--tm-glow:rgba(201,141,94,.30); --tm-ring:#c98d5e;}
-#totemWrap[data-r="uncommon"]{--tm-glow:rgba(142,152,168,.32); --tm-ring:#8e98a8;}
-#totemWrap[data-r="rare"]{--tm-glow:rgba(239,181,46,.34); --tm-ring:#efb52e;}
-#totemWrap[data-r="epic"]{--tm-glow:rgba(139,92,240,.30); --tm-ring:#8b5cf0;}
-#totemWrap[data-r="legendary"]{--tm-glow:rgba(170,150,255,.40); --tm-ring:light-dark(#c2b5ff, #251c4b);}
-@keyframes tmLife{0%{opacity:0;}10%{opacity:1;}78%{opacity:1;}100%{opacity:0;}}
-@keyframes tmCard{0%{transform:translateY(14px) scale(.94);}14%{transform:none;}80%{transform:none;}100%{transform:translateY(-6px) scale(.98);}}
+#medalToast.show .tm-coin{animation:tmPop .7s cubic-bezier(.2,1.5,.35,1) both;}
+.tm-shine{position:absolute; top:-20%; bottom:-20%; left:-60%; width:40%; background:linear-gradient(100deg, light-dark(rgba(255,255,255,0), rgba(255,255,255,0)), light-dark(rgba(255,255,255,.7), rgba(255,255,255,.7)), light-dark(rgba(255,255,255,0), rgba(255,255,255,0))); transform:skewX(-18deg); pointer-events:none;} /* the coin is metal in both looks, so the shine stays white */
+#medalToast.show .tm-shine{animation:tmShine 1s ease-in-out .4s both;}
 @keyframes tmPop{0%{transform:scale(.3) rotate(-14deg);}60%{transform:scale(1.07) rotate(2deg);}100%{transform:none;}}
 @keyframes tmShine{0%{left:-60%;}100%{left:130%;}}
-@keyframes tmRing{0%{opacity:.7; transform:scale(.86);}100%{opacity:0; transform:scale(1.32);}}
-/* all three today: the diary's three fly to the middle and become the crown */
-.mergemedal{position:fixed; z-index:210; width:38px; height:38px; pointer-events:none; transition:transform .8s cubic-bezier(.45,.05,.3,1), opacity .35s ease .7s;}
+/* all three today: the diary's three fly up into the toast and become the crown */
+.mergemedal{position:fixed; z-index:230; width:38px; height:38px; pointer-events:none; transition:transform .75s cubic-bezier(.45,.05,.3,1), opacity .3s ease .55s;}
 @media (prefers-reduced-motion: reduce){
-  #totemWrap.show .toteminner, #totemWrap.show .tm-coin, #totemWrap.show .tm-shine, #totemWrap.show .totemmedal::after{animation:none;}
+  #medalToast{transform:translate(-50%, 0); transition:opacity .2s ease;}
+  #medalToast.show .tm-coin, #medalToast.show .tm-shine{animation:none;}
   .mergemedal{transition:none;}
 }
 
@@ -3042,6 +3059,12 @@ input[type=range]::-moz-range-thumb{border-color:var(--acc);}
 #wOutlook .dh-l b{min-width:0;}
 .wo-amt{flex:none; font-size:12px; font-weight:600; color:var(--muted); font-variant-numeric:tabular-nums; white-space:nowrap;}
 .wo-amt:empty, #wOutlook.open .wo-amt{display:none;}
+/* 2026.12.04-k: "if you stop eating now" under the title while the day is still going; the open tile's first row says it */
+#wOutlook .whead{flex-wrap:wrap;}
+.wo-proj{flex:0 0 100%; order:3; margin-top:3px; font-size:11px; font-weight:500; color:var(--muted); line-height:1.25; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.wo-proj[hidden], #wOutlook.open .wo-proj{display:none;}
+/* folded side by side, the tiles share a height: center each one's header so the other tile isn't top-heavy */
+.dpair:not(:has(.dcard.open)) > .dcard{display:flex; flex-direction:column; justify-content:center;}
 .wg-rows .wo-row{padding:8px 0 0; font-size:14px; color:var(--ink);}
 .wg-rows .wo-row b{font-size:15px;}
 .wg-rows .wo-row b.hi{color:var(--good-ink);} .wg-rows .wo-row b.mid{color:var(--mid-ink);} .wg-rows .wo-row b.lo{color:var(--bad-ink);}

@@ -167,10 +167,20 @@ function listSnapshots(){
   }catch(e){}
   return out.sort().reverse(); /* newest first */
 }
+/* 2026.12.04-k: nothing of yours yet (a new phone, or just after Erase data): no snapshot. Erasing used
+   to be followed at once by a snapshot of the empty app, listed in Settings like a backup. */
+function snapHasData(){
+  try{
+    if((S.weights||[]).length || (S.pmWeights||[]).length || (S.customFoods||[]).length || +((S.goals||{}).maintenance)>0) return true;
+    const ds = S.days||{};
+    for(const k in ds){ const m = ds[k] && ds[k].meals; if(m && Object.keys(m).some(x=>(m[x]||[]).length)) return true; }
+    return false;
+  }catch(e){ return true; }
+}
 function takeSnapshot(){
   try{
     const raw = localStorage.getItem(KEY);
-    if(!raw || raw.length<200) return;
+    if(!raw || raw.length<200 || !snapHasData()) return;
     const k = SNAP_PRE+todayStr();
     if(localStorage.getItem(k)) return; /* one per day */
     let keys = listSnapshots(), bytes = raw.length;
@@ -199,13 +209,13 @@ function renderSnaps(){
       + '<div><b>'+esc(label)+'</b><div class="rangenote">'+kb+' KB</div></div>'
       + '<button class="wlink" data-snap="'+esc(k)+'">Restore</button></div>';
   }).join("");
-  box.querySelectorAll("[data-snap]").forEach(b=>b.onclick=()=>{
+  box.querySelectorAll("[data-snap]").forEach(b=>b.onclick=async ()=>{
     const k = b.dataset.snap;
     let raw = null; try{ raw = localStorage.getItem(k); }catch(e){}
-    if(!raw){ alert("That snapshot is gone."); renderSnaps(); return; }
-    try{ JSON.parse(raw); }catch(e){ alert("That snapshot is corrupted and can't be restored."); return; }
-    if(!confirm("Restore the snapshot from "+k.slice(SNAP_PRE.length)+"? Today's newer changes will be replaced.")) return;
-    try{ localStorage.setItem(KEY, raw); }catch(e){ alert("Couldn't restore — storage error."); return; }
+    if(!raw){ fuelTell("That snapshot is gone."); renderSnaps(); return; }
+    try{ JSON.parse(raw); }catch(e){ fuelTell("That snapshot is corrupted and can't be restored."); return; }
+    if(!(await fuelAsk({title:"Restore the "+k.slice(SNAP_PRE.length)+" snapshot?", msg:"Today's newer changes will be replaced.", ok:"Restore", danger:true}))) return;
+    try{ localStorage.setItem(KEY, raw); }catch(e){ fuelTell("Couldn't restore — storage error."); return; }
     location.reload();
   });
 }
@@ -251,7 +261,62 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.04-j";
+const APP_VERSION = "2026.12.04-k";
+
+/* ============ ASK SHEET (2026.12.04-k) ============
+   The app's own question and notice, as a bottom sheet, in place of the browser's confirm(),
+   alert() and prompt() pop-ups (they looked out of place and froze the page).
+     fuelAsk({title, msg, ok, cancel, danger, input}) → Promise: true / false, or with input the
+       typed text / null
+     fuelTell(msg, title) → Promise, resolved when it's put away
+   One at a time: a second question waits for the first. Escape or the backdrop means Cancel. */
+let fuelAskQ = Promise.resolve();
+function fuelAsk(o){
+  o = typeof o==="string" ? {msg:o} : (o || {});
+  const run = ()=>new Promise(res=>{
+    const $a = id => document.getElementById(id);
+    const sh = $a("askSheet"), t = $a("askTitle"), m = $a("askMsg"), inp = $a("askInput"), ok = $a("askOk"), no = $a("askNo"), scrim = $a("askScrim");
+    if(!sh){ res(o.input ? null : false); return; }
+    const back = document.activeElement;
+    t.textContent = o.title || ""; t.hidden = !o.title;
+    m.textContent = o.msg || ""; m.hidden = !o.msg; m.classList.toggle("long", (o.msg || "").length > 110);
+    ok.textContent = o.ok || "OK"; ok.classList.toggle("danger", !!o.danger);
+    no.textContent = o.cancel || "Cancel"; no.hidden = o.cancel===false;
+    inp.hidden = !o.input;
+    if(o.input){
+      inp.value = o.input.value!=null ? String(o.input.value) : "";
+      inp.type = o.input.type || "text"; inp.inputMode = o.input.inputmode || "";
+      inp.placeholder = o.input.placeholder || ""; inp.setAttribute("aria-label", o.input.label || o.title || "Value");
+    }
+    let done = false;
+    const finish = v=>{
+      if(done) return; done = true;
+      sh.classList.remove("open"); document.removeEventListener("keydown", key, true);
+      ok.onclick = no.onclick = scrim.onclick = null;
+      if(back && back.focus && document.contains(back)) try{ back.focus({preventScroll:true}); }catch(e){}
+      res(v);
+    };
+    const yes = ()=>finish(o.input ? inp.value : true), nope = ()=>finish(o.input ? null : false);
+    const key = e=>{
+      if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); (o.cancel===false ? yes : nope)(); }
+      else if(e.key==="Enter" && o.input && document.activeElement===inp){ e.preventDefault(); yes(); }
+      else if(e.key==="Tab"){ /* keep focus inside the sheet */
+        const f = [inp, ok, no].filter(x=>!x.hidden), i = f.indexOf(document.activeElement);
+        e.preventDefault(); f[(i + (e.shiftKey ? f.length-1 : 1)) % f.length].focus();
+      }
+    };
+    ok.onclick = yes; no.onclick = nope; scrim.onclick = o.cancel===false ? yes : nope;
+    document.addEventListener("keydown", key, true);
+    if(typeof hideToast==="function") hideToast(); /* the toast sits where the buttons are */
+    sh.classList.add("open");
+    /* the safe choice has focus: Cancel when the button destroys something */
+    setTimeout(()=>{ try{ (o.input ? inp : o.danger && o.cancel!==false ? no : ok).focus(); }catch(e){} }, 30);
+  });
+  const p = fuelAskQ.then(run);
+  fuelAskQ = p.catch(()=>{});
+  return p;
+}
+function fuelTell(msg, title){ return fuelAsk({msg, title, cancel:false}); }
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -506,17 +571,19 @@ function renderWorkSched(){
     const on = w.indexOf(d)>=0;
     const b = document.createElement("button");
     b.className = "wday"+(on?" on":"")+(d===wsSel?" sel":"");
-    b.setAttribute("aria-label", WD_NAMES[d]+(on?", work day":", day off"));
+    /* 2026.12.04-k: one tap switches the day (the first tap used to only select it, so it looked like
+       the switch did nothing); the row below shows the day you last touched */
+    b.setAttribute("role", "switch"); b.setAttribute("aria-checked", on ? "true" : "false");
+    b.setAttribute("aria-label", WD_NAMES[d]+" is a work day");
     b.innerHTML = `<span class="wn">${WD_SHORT[d]}</span><span class="wl">${WD_LET[d]}</span><span class="wdot"></span>`;
-    b.onclick = ()=>{
-      if(wsSel===d) setWorkDay(d, !on); /* re-tap the selected day = quick toggle */
-      else { wsSel = d; renderWorkSched(); }
-    };
+    b.onclick = ()=>{ wsSel = d; setWorkDay(d, !on); };
     strip.appendChild(b);
   });
   $("wDetName").textContent = WD_NAMES[wsSel];
   $("wDetSub").textContent = w.indexOf(wsSel)>=0 ? "Work day" : "Day off";
   $("wDetTgl").classList.toggle("on", w.indexOf(wsSel)>=0);
+  $("wDetTgl").setAttribute("aria-checked", w.indexOf(wsSel)>=0 ? "true" : "false");
+  $("wDetTgl").setAttribute("aria-label", WD_NAMES[wsSel]+" is a work day");
 }
 
 /* 2026.09.27-d: quiet overdue-meal nudge. Mirrors the fatigue model's overdue
@@ -1861,7 +1928,11 @@ function paintOutlook(){
   const set = (dir, head, val, html)=>{ box.dataset.dir = dir;
     box.dataset.tone = dir==="none" ? "" : dir===planDir ? "good" : (dir==="even" || planDir==="even") ? "mid" : "bad";
     ic.innerHTML = WO_ICON[dir] || WO_ICON.none; hd.textContent = head;
-    const hb = box.querySelector(".dhead"); if(hb){ hb.dataset.read = head==="Gain or lose" ? "Gain or lose, "+val : head+" "+val; hb.setAttribute("aria-label", hb.dataset.read+", details"); }
+    /* 2026.12.04-k: until the day is over the number is a projection, and the folded tile says so: after
+       one snack "Losing −0.70 lb" read like a result. The open tile's first row already says it. */
+    const proj = dir!=="none" && !o.done, pj = $("woProj");
+    if(pj){ pj.textContent = proj ? "if you stop eating now" : ""; pj.hidden = !proj; }
+    const hb = box.querySelector(".dhead"); if(hb){ hb.dataset.read = (head==="Gain or lose" ? "Gain or lose, "+val : head+" "+val)+(proj ? ", if you stop eating now" : ""); hb.setAttribute("aria-label", hb.dataset.read+", details"); }
     vl.textContent = val; body.innerHTML = html;
     /* 2026.12.04-i: the amount sits next to the title in small gray, so the folded tile reads "Steady +0.01 lb" */
     const am = $("woAmt"); if(am) am.textContent = dir==="none" ? "" : val; };
@@ -2380,6 +2451,14 @@ function ohProgress(miles,x){
    start (fuel.quit.<key>.v1); fall back to the diary streak calendar's last-use
    with the Timeline view's seed rule (QT_DEF seedTime — literal here because
    this block runs before the quit-tracker block declares QT_DEF). */
+/* 2026.12.04-k: one count of quit days everywhere: whole days since the quit started, on the quit
+   tracker's clock. Profile counted calendar days since the last-use date while the tracker numbered
+   24-hour days from Day 1, so one said "1 days" and the other "Day 2". */
+function quitDays(key){
+  const t = ohStartMs(key);
+  if(t==null) return streakDays(key);
+  return Math.max(0, Math.floor((Date.now() - t)/864e5));
+}
 function ohStartMs(key){
   try{
     var v=JSON.parse(localStorage.getItem("fuel.quit."+key+".v1"));
@@ -2489,19 +2568,27 @@ document.getElementById("calSet").onclick = function(){
 function openCopySheet(meal){
   document.getElementById("copyTitle").textContent = "Copy "+MEAL_LABEL[meal];
   const body = document.getElementById("copyBody");
-  const opts = [];
-  for(let i=1;i<=14;i++){
-    const k = addDays(viewDate(), -i);
+  /* 2026.12.04-k: two weeks either side of the day you're on, never past today, newest first. It used
+     to look back only, so on yesterday you couldn't copy today's dinner, and the empty message said
+     nothing was logged for dinner while dinner sat right there on the day you were looking at. */
+  const opts = [], vd = viewDate(), td = todayStr();
+  for(let i=14;i>=-14;i--){
+    if(!i) continue;
+    const k = addDays(vd, i);
+    if(k > td) continue;
     const dd = S.days[k];
     const items = dd && dd.meals && dd.meals[meal];
     if(items && items.length) opts.push({k, items});
   }
+  const ml = MEAL_LABEL[meal].toLowerCase(), here = ((day().meals||{})[meal]||[]).length;
+  const relDay = k => k===td ? "Today" : k===addDays(td, -1) ? "Yesterday" : "";
   body.innerHTML = opts.length ? opts.map(o=>{
     const kc = Math.round(o.items.reduce((a,e)=>a+(+e.cal||0),0)).toLocaleString(); /* 2026.12.04-d: NaN guard, as the meal header */
     const pr = Math.round(o.items.reduce((a,e)=>a+(e.p||0),0));
-    const lbl = new Date(o.k+"T12:00:00").toLocaleDateString(undefined,{weekday:"short", month:"short", day:"numeric"});
+    const dt = new Date(o.k+"T12:00:00").toLocaleDateString(undefined,{weekday:"short", month:"short", day:"numeric"}), rd = relDay(o.k);
+    const lbl = rd ? rd+" · "+dt : dt;
     return `<button class="copyrow" data-k="${o.k}"><span><span class="cd">${lbl}</span><br><span class="cs">${o.items.length} item${o.items.length>1?"s":""}${pr>0?" · "+pr+"g protein":""}</span></span><span class="ck">${kc} kcal</span></button>`;
-  }).join("") : `<div class="rangenote">Nothing logged for ${MEAL_LABEL[meal].toLowerCase()} in the last 2 weeks.</div>`;
+  }).join("") : `<div class="rangenote">${here ? `This is the only day with ${ml} logged within 2 weeks, so there's no other day to copy from.` : `No ${ml} logged within 2 weeks of this day.`}</div>`;
   body.querySelectorAll(".copyrow").forEach(b=>b.onclick=()=>{
     const src = (S.days[b.dataset.k].meals||{})[meal]||[];
     const dd = day(), k = viewDate(), ids = [];
@@ -2611,7 +2698,7 @@ function downscalePhoto(file, max, cb){
     URL.revokeObjectURL(url);
     cb(cv.toDataURL("image/jpeg", 0.8));
   };
-  img.onerror = ()=>{ URL.revokeObjectURL(url); alert("Couldn't read that photo."); };
+  img.onerror = ()=>{ URL.revokeObjectURL(url); fuelTell("Couldn't read that photo."); };
   img.src = url;
 }
 const CAM_SVG = '<svg viewBox="0 0 24 24" fill="none" style="stroke:var(--acc)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.2"/></svg>';
@@ -3245,9 +3332,9 @@ document.getElementById("photoX").onclick = closePhotoBox;
 document.getElementById("photoBox").onclick = e=>{ if(e.target.id==="photoBox"||e.target.id==="photoImg") closePhotoBox(); };
 document.getElementById("photoPrev").onclick = ()=>{ photoIdx=(photoIdx-1+photoOrder.length)%photoOrder.length; paintPhotoBox(); };
 document.getElementById("photoNext").onclick = ()=>{ photoIdx=(photoIdx+1)%photoOrder.length; paintPhotoBox(); };
-document.getElementById("photoDel").onclick = ()=>{
+document.getElementById("photoDel").onclick = async ()=>{
   const p = photoOrder[photoIdx];
-  if(p && confirm("Delete this progress photo?")){
+  if(p && await fuelAsk({title:"Delete this progress photo?", ok:"Delete", danger:true})){
     if(!S.profile) S.profile = {};
     S.profile.photos = (S.profile.photos||[]).filter(x=>x!==p);
     save(); renderPhotoStrip(); closePhotoBox();
@@ -3268,10 +3355,10 @@ document.getElementById("progPhotoFile").onchange = e=>{
       S.profile.photos.push({d: todayStr(), img: cv.toDataURL("image/jpeg",0.75)});
       while(S.profile.photos.length>40){ let oi=0; for(let i=1;i<S.profile.photos.length;i++) if(S.profile.photos[i].d<S.profile.photos[oi].d) oi=i; S.profile.photos.splice(oi,1); }
       save(); renderPhotoStrip();
-    }catch(err){ alert("Couldn't use that photo."); }
+    }catch(err){ fuelTell("Couldn't use that photo."); }
     URL.revokeObjectURL(url);
   };
-  img.onerror = ()=>{ URL.revokeObjectURL(url); alert("Couldn't read that photo."); };
+  img.onerror = ()=>{ URL.revokeObjectURL(url); fuelTell("Couldn't read that photo."); };
   img.src = url;
   e.target.value = "";
 };
@@ -3555,8 +3642,8 @@ document.getElementById("nClear").onclick = ()=>{
 };
 /* Reset all: clear every custom nutrient target → goals fall back to the defaults
    (FDA Daily Values, personalized by his profile where the recommendation differs) */
-document.getElementById("nutrResetAll").onclick = ()=>{
-  if(!confirm("Clear all your custom nutrient targets and go back to the default goals?\n\nDefaults are the FDA Daily Values — automatically personalized by your age/sex from your profile where the recommendation differs (like iron).")) return;
+document.getElementById("nutrResetAll").onclick = async ()=>{
+  if(!(await fuelAsk({title:"Reset nutrient targets?", msg:"Your custom nutrient targets go back to the defaults: the FDA Daily Values, personalized by your age and sex where the recommendation differs (like iron).", ok:"Reset"}))) return;
   S.goals.nutrTargets = {};
   save(); renderAnalysis();
 };

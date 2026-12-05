@@ -24,20 +24,20 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ev(`resetCustomForm(); csheet.classList.add("open");`);
   ok(on("cGrocTgl") && $("cGrocRow").getAttribute("aria-checked") === "true", "a new food starts as a grocery item");
   type("cName", "Chicken breast"); type("cServ", "4 oz"); type("cCal", "187"); $("fProt").value = "35";
-  ev(`document.getElementById("cSave").click()`);
+  ev(`document.getElementById("cSave").click()`); await tick(5); /* the ask sheet answers a microtask later (2026.12.04-k) */
   ok(ev(`S.customFoods.find(f=>f.n==="Chicken breast").groc`) === true, "saved with groc: true");
   ev(`resetCustomForm(); csheet.classList.add("open");`);
   type("cName", "Big Mac"); type("cLoc", "McDonald's");
   ok(!on("cGrocTgl"), "a food from McDonald's starts switched off");
   type("cServ", "1 item"); type("cGrams", "219"); type("cCal", "563"); $("fProt").value = "26"; $("fCarb").value = "44"; $("fFat").value = "33";
-  ev(`document.getElementById("cSave").click()`);
+  ev(`document.getElementById("cSave").click()`); await tick(5); /* the ask sheet answers a microtask later (2026.12.04-k) */
   ok(ev(`S.customFoods.find(f=>f.n==="Big Mac").groc`) === false, "saved with groc: false");
   ev(`resetCustomForm(); csheet.classList.add("open");`);
   type("cName", "Burrito"); type("cLoc", "The Stand");
   $("cGrocRow").click();
   ok(!on("cGrocTgl"), "the switch flips by tap");
   type("cServ", "1 burrito"); type("cGrams", "350"); type("cCal", "650"); $("fProt").value = "30"; $("fCarb").value = "70"; $("fFat").value = "25";
-  ev(`document.getElementById("cSave").click()`);
+  ev(`document.getElementById("cSave").click()`); await tick(5); /* the ask sheet answers a microtask later (2026.12.04-k) */
   ev(`resetCustomForm(); csheet.classList.add("open");`);
   type("cName", "Nachos"); type("cLoc", "The Stand");
   ok(!on("cGrocTgl"), "a new food from the same place follows your earlier choice (The Stand = not grocery)");

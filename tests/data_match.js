@@ -118,7 +118,7 @@ const nums = el => [...el.querySelectorAll(".ghow-row em")].map(e => parseInt(e.
     ev(`showView("body")`);
     const del = d.querySelector('#bodyMatch [data-bm="delw"]');
     ok(!!del, "a reading far below is held too, with Delete it");
-    del.click();
+    del.click(); await new Promise(r => setTimeout(r, 5)); /* answered through the ask sheet (2026.12.04-k) */
     ok(!ev(`S.weights.some(p=>p.d===todayStr())`) && ev(`curBodyWeight()`) === 170, "Delete it removes it; your weight stays 170");
   }
 

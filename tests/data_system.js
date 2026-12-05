@@ -105,7 +105,7 @@ const mifflinM = (lb, inch, age, pal) => Math.round((10 * (lb / 2.20462) + 6.25 
   console.log("6. Clearing data blanks the goal");
   ev(`S.goals.profile.sex = "male"; S.goals.profile.age = 24; S.weights = [{d:todayStr(), w:170}]; syncWeightFromLog(170, todayStr()); showView("progress");`);
   ok(ev("goalTotal()") > 0, "goal present with one weigh-in");
-  ev(`document.querySelector("#weightHist .wdel:not(.wpdel)").click()`);
+  ev(`document.querySelector("#weightHist .wdel:not(.wpdel)").click()`); await tick(5); /* answered through the ask sheet (2026.12.04-k) */
   ok(ev("goalTotal()") === 0, "deleting the last weigh-in blanks the goal (no ghost weight)");
   ok(ev("profileMissing().indexOf('weight')") >= 0, "and weight is reported missing");
 

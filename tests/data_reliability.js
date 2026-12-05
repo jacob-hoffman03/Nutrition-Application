@@ -80,7 +80,7 @@ function boot(seed) {
   $("cGrams").value = ""; $("cGrams").dataset.dirty = "1";
   $("cSave").click();
   ok(alerts.some(a => /Enter grams per serving/.test(a)) && !ev(`findFood("Chicken breast")`), "saving without grams is refused");
-  $("cGrams").value = "150"; $("cSave").click();
+  $("cGrams").value = "150"; $("cSave").click(); await tick(5); /* "Save anyway" is answered a microtask later (2026.12.04-k) */
   ok(alerts.some(a => /serving says 113.4 g but grams per serving is 150 g/.test(a)), "a serving/grams mismatch is flagged");
   let f = ev(`findFood("Chicken breast")`);
   ok(f && f.g === 150, "Save anyway keeps what you typed");

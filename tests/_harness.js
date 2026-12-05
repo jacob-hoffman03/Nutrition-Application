@@ -36,7 +36,26 @@ function appHtml(){
   const read = rel => fs.readFileSync(path.join(ROOT, rel), "utf8");
   return read("index.html")
     .replace(/<link rel="stylesheet" href="((?!https?:)[^"?]+)(?:\?[^"]*)?">/g, (m, f) => "<style>\n" + read(f) + "</style>")
-    .replace(/<script src="([^"?]+)(?:\?[^"]*)?"><\/script>/g, (m, f) => "<script>\n" + read(f) + "</script>");
+    .replace(/<script src="([^"?]+)(?:\?[^"]*)?"><\/script>/g, (m, f) => "<script>\n" + read(f) + "</script>")
+    .replace("</body>", ASK_SHIM + "</body>");
 }
+/* The app asks and tells through its own bottom sheet (fuelAsk / fuelTell, 2026.12.04-k) instead of
+   the browser's confirm(), alert() and prompt(). In tests those still answer: a test stubs
+   window.confirm / alert / prompt as it always has. A test that drives the real sheet sets
+   window.__realAsk = true. */
+const ASK_SHIM = `<script>
+(function(){
+  var A = window.fuelAsk;
+  window.fuelAsk = function(o){
+    if(window.__realAsk) return A.apply(this, arguments);
+    o = typeof o==="string" ? {msg:o} : (o || {});
+    var q = (o.title ? o.title + "\\n\\n" : "") + (o.msg || "");
+    if(o.input) return Promise.resolve(window.prompt(q, o.input.value==null ? "" : String(o.input.value)));
+    if(o.cancel===false){ window.alert(q); return Promise.resolve(true); }
+    return Promise.resolve(!!window.confirm(q));
+  };
+  window.fuelTell = function(msg, title){ return window.fuelAsk({msg:msg, title:title, cancel:false}); };
+})();
+</script>`;
 
 module.exports = { ROOT, fixturePath, fixtureOrSkip, appHtml };

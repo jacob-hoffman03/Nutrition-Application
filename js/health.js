@@ -1349,10 +1349,11 @@ async function hlImport(file){
     if(fd){ const k = fd.getAttribute("data-hl-find"); hlOpenFind[k] = !hlOpenFind[k]; rerender(); return; }
     if(t.closest("[data-hl-auto]")){ e.preventDefault(); const h = hlLoad(); if(h){ h.from = null; hlSave(h); renderHealth(); } return; }
     if(t.closest("[data-hl-clear]")){
-      if(confirm("Remove your Apple Health data from Fuel? Your diary isn't touched, and you can import again any time.")){
+      fuelAsk({title:"Remove Apple Health data?", msg:"Your diary isn't touched, and you can import again any time.", ok:"Remove", danger:true}).then(yes=>{
+        if(!yes) return;
         try{ localStorage.removeItem(HL_KEY); }catch(_){} hlRev++;
         hlErr = ""; hlOpenFind = {}; renderHealth();
-      }
+      });
       return;
     }
     const hit = t.closest(".hl-hit");

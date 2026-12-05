@@ -323,7 +323,8 @@ function qtHours(key, nowMs){
   var t = new Date(s.start).getTime(); if(isNaN(t)) return null;
   return Math.max(0, ((nowMs==null?Date.now():nowMs) - t)/36e5);
 }
-function qtDayNum(h){ return Math.floor(h/24)+1; }
+function qtDayNum(h){ return Math.floor(h/24)+1; } /* "Day 2": the day you're on, as the phase ranges count them */
+function qtDaysFree(h){ return Math.floor(h/24); } /* whole days done: the number Profile shows (2026.12.04-k) */
 function qtPhaseIdx(phases, h){
   var d = Math.floor(h/24);
   for(var i=0;i<phases.length;i++){ if(d<=phases[i].d1) return i; }
@@ -341,7 +342,9 @@ function qtRenderTracker(key){
   var html = '<div class="card qt-tracker">';
   html += '<div class="qt-head"><span class="qt-title">'+def.title+'</span>'
     + '<button class="ginfo sm" data-qtinfo="'+def.info+'" aria-label="About '+def.title+' phases">i</button>'
-    + (h==null ? '' : '<span class="qt-day"><span class="qt-daynum">'+qtDayNum(h)+'</span><br><span class="qt-daylbl">DAY</span></span>')
+    /* 2026.12.04-k: the big number is whole days free, the same count as Profile; "Day N" stays in the
+       phase line below, where the phase ranges ("Days 2–3") count that way */
+    + (h==null ? '' : '<span class="qt-day"><span class="qt-daynum">'+qtDaysFree(h)+'</span><br><span class="qt-daylbl">'+(qtDaysFree(h)===1 ? "DAY FREE" : "DAYS FREE")+'</span></span>')
     + '</div>';
   if(h==null){
     var n0 = new Date();
@@ -415,8 +418,8 @@ function qtRenderTracker(key){
     qtSet(key, {start:iso}); qtSelIdx[key] = -1; renderQuit();
   };
   var rs = document.getElementById("qt-"+key+"-reset");
-  if(rs) rs.onclick = function(){
-    if(!confirm("Restart the "+def.title.toLowerCase()+" counter from right now?")) return;
+  if(rs) rs.onclick = async function(){
+    if(!(await fuelAsk({title:"Restart the counter?", msg:"The "+def.title.toLowerCase()+" counter starts again from right now.", ok:"Restart", danger:true}))) return;
     var n = new Date();
     var iso = n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0")+"-"+String(n.getDate()).padStart(2,"0")
       +"T"+String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0")+":00";

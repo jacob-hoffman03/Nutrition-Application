@@ -21,7 +21,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   await sleep(400);
   try {
     ok(errors.length === 0, "boot with zero JS errors" + (errors.length ? " :: " + errors.slice(0, 3).join(" | ") : ""));
-    ok(ev("APP_VERSION") === "2026.12.04-j", "version 2026.12.04-c, got " + ev("APP_VERSION"));
+    ok(ev("APP_VERSION") === "2026.12.04-k", "version 2026.12.04-k, got " + ev("APP_VERSION"));
 
     /* ---- create a food WITH a location via the real form ---- */
     q("#newCustomBtn").click();
@@ -78,12 +78,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await sleep(100);
     ok(q("#dName").innerHTML.includes('<span class="locpfx">The Stand</span>'), "detail sheet title shows bold loc prefix");
 
-    /* ---- log it: confirmAdd stages the tray, trayAdd commits to the day ---- */
+    /* ---- log it: Add logs in one tap (2026.12.04-k; it used to stage a tray first) ---- */
     q("#confirmAdd").click();
-    await sleep(80);
-    ok(!q("#trayAdd").disabled, "tray add enabled after confirm");
-    q("#trayAdd").click();
     await sleep(120);
+    ok(!q("#sheet").classList.contains("open") && q("#trayAdd").disabled, "Add logs it and closes the sheet; nothing waits in the tray");
     ok(q("#meals").innerHTML.includes('<span class="locpfx">The Stand</span> Chinese Chicken Wrap'), "diary entry title shows bold loc prefix");
     const storedState = stored();
     const dayEnt = Object.values(storedState.days).flatMap(d => Object.values(d.meals).flat()).find(e => e.n === "Chinese Chicken Wrap");

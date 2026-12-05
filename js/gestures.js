@@ -89,6 +89,10 @@
   showView=function(v, isBack){
     if(v!==curView){
       if(isBack){ /* goBack already popped — never push on the way back */ }
+      /* 2026.12.04-k: a tab is a root. Going to one starts its history fresh, so Back or a swipe never
+         walks into a page from another tab: Progress › About you, then the Profile tab, then About you
+         again used to read as "going back", and its Back button then landed on Progress. */
+      else if(MAIN_TABS.indexOf(v)>=0) navHist.length = 0;
       else if(navHist[navHist.length-1]===v) navHist.pop();
       else{ navHist.push(curView); if(navHist.length>20) navHist.shift(); }
     }
@@ -161,3 +165,22 @@ document.addEventListener("scroll", e=>{
   const b = e.target; if(!b || !b.classList || !b.classList.contains("body")) return;
   const h = b.querySelector(".shead"); if(h) h.classList.toggle("stuck", b.scrollTop>4);
 }, true);
+
+/* 2026.12.04-k: a row that scrolls sideways fades at whichever edge has more past it, so it reads as
+   scrollable. The Foods sort chips ran off the screen after "Calories ↓" with nothing to say there
+   were six more. */
+(function(){
+  function upd(el){
+    const max = el.scrollWidth - el.clientWidth;
+    el.classList.toggle("xf-l", max>2 && el.scrollLeft>2);
+    el.classList.toggle("xf-r", max>2 && el.scrollLeft<max-2);
+  }
+  ["foodSortChips", "grocPickChips", "grocStaples"].forEach(function(id){
+    const el = document.getElementById(id); if(!el) return;
+    el.classList.add("xfade");
+    el.addEventListener("scroll", function(){ upd(el); }, {passive:true});
+    if(typeof ResizeObserver==="function") new ResizeObserver(function(){ upd(el); }).observe(el); /* also fires when its tab is first shown */
+    if(typeof MutationObserver==="function") new MutationObserver(function(){ upd(el); }).observe(el, {childList:true, subtree:true, characterData:true});
+    upd(el);
+  });
+})();
