@@ -1,0 +1,80 @@
+/* Page header panels (2026.12.05-b).
+   - the accent panel on top of Diary, Progress, Profile and Calorie Goal runs edge to edge and up under
+     the status bar; the page's header sits on its colour
+   - the card under it tucks up over its bottom edge: Gain / Energy on Diary, BMI on Progress,
+     About you on Profile
+   - a panel moved down by rearranging (or hidden while rearranging) is an ordinary card again
+   - Nutrition Analysis opens from the bottom of Profile; the Diary panel has no link to it */
+const fs = require("fs"), path = require("path");
+const { JSDOM } = require("jsdom");
+const H = require("./_harness"), html = H.appHtml();
+const css = fs.readFileSync(path.join(__dirname, "..", "styles.css"), "utf8");
+
+let pass = 0, fail = 0;
+const ok = (cond, name) => { if (cond) { pass++; console.log("  ✓ " + name); } else { fail++; console.log("  ✗ FAIL: " + name); } };
+const tick = ms => new Promise(r => setTimeout(r, ms || 80));
+const has = s => css.indexOf(s) >= 0;
+
+(async () => {
+  const errors = [];
+  const dom = new JSDOM(html, {
+    url: "https://localhost/", runScripts: "dangerously", pretendToBeVisual: true,
+    beforeParse(w) {
+      w.addEventListener("error", e => errors.push(String(e.message)));
+      w.localStorage.setItem("fuel.flags.v1", JSON.stringify({ zeroReset: 1, calcNet: 1, snap1: 1, liq1: 1 }));
+    }
+  });
+  const w = dom.window, d = w.document, ev = x => w.eval(x), $ = id => d.getElementById(id);
+  await tick(150);
+
+  console.log("Diary: your name and medals ride on the intake panel; the tiles tuck under it");
+  const pc = d.querySelector("#view-diary > .progcard");
+  ok(pc && pc.firstElementChild && pc.firstElementChild.classList.contains("pstrip"), "the name and medals strip is the panel's first row");
+  ok($("pAvatar") && $("pMedals") && pc.contains($("pAvatar")) && pc.contains($("pMedals")), "avatar and medals are inside the panel");
+  ok(pc.nextElementSibling && pc.nextElementSibling.id === "diaryPair", "Gain / Energy come right after the panel");
+  ok($("diaryPair").nextElementSibling && $("diaryPair").nextElementSibling.id === "nudgeBar", "the overdue-meal nudge sits under the tiles");
+  ok(has("#view-diary > .progcard{margin:calc(-1 * var(--vtop)) -14px 0;"), "the panel runs edge to edge and up to the top");
+  ok(has("#view-diary > .progcard + .dpair{position:relative; z-index:2; margin-top:calc(-1 * var(--hero-tuck));}"), "the tiles tuck up over the panel's bottom edge");
+
+  console.log("Nutrition Analysis: from the bottom of Profile, not the Diary panel");
+  ok(!$("analysisLink") && !pc.querySelector(".pinlink, .analysislink"), "no Nutrition Analysis link on the Diary panel");
+  ok(!/\.pinlink|\.analysislink/.test(css), "its old styles are gone");
+  const row = $("analysisRow");
+  ok(row && /Nutrition Analysis/.test(row.textContent), "Profile has a Nutrition Analysis row");
+  ok(row && row.parentElement === $("settingsRow").parentElement && row.parentElement.lastElementChild === row, "it's the last row, under Settings");
+  ok(row && $("view-profile").lastElementChild.contains(row), "in the last card on Profile");
+  ev(`showView("profile")`); row.click(); await tick();
+  ok(ev("curView") === "analysis", "the row opens Nutrition Analysis");
+  ok(d.querySelector(".tab.active") && d.querySelector(".tab.active").dataset.v === "profile", "the Profile tab stays lit");
+  $("analysisBack").click(); await tick();
+  ok(ev("curView") === "profile", "Back returns to Profile");
+
+  console.log("Progress: the title bar sits on the Weight panel; BMI tucks under it");
+  ok(d.querySelector("#progOverview > .punit:first-child").getAttribute("data-pid") === "body", "Weight is always first");
+  ok(has("body:not(.reordering) #view-progress:has(> #progOverview > .punit[data-pid=\"body\"]:first-child) > .topbar,"), "the clear title bar only while Weight is showing");
+  ok(has("body:not(.reordering) #progOverview > .punit[data-pid=\"body\"]:first-child > .pg-details{margin:calc(-1 * var(--hero-tuck)) 0 0 !important;}"), "BMI lines up with the cards below");
+  ev(`showView("progress"); setProgEdit(true)`); await tick();
+  ok(d.body.classList.contains("reordering"), "Edit turns the clear title bar back to the normal one");
+  ev(`setProgEdit(false)`); await tick();
+
+  console.log("Profile: your photo and name sit on the Your plan panel; About you tucks under it");
+  const first = d.querySelector("#profPanels > .punit:first-child"), second = first.nextElementSibling;
+  ok(first.getAttribute("data-pid") === "goals" && second.getAttribute("data-pid") === "body", "Your plan then About you by default");
+  ok(has("#profPanels > .punit[data-pid=\"goals\"]:first-child{margin:calc(-1 * (var(--vtop) + 76px)) -14px 0;"), "the plan panel runs edge to edge under the header");
+  ok(has("#profPanels > .punit[data-pid=\"goals\"]:first-child + .punit[data-pid=\"body\"]{position:relative; z-index:2; margin-top:calc(-1 * var(--hero-tuck));}"), "About you tucks up over its bottom edge");
+  ok(has(":not(:has(#profReorderBtn.on)) > .pf-head{position:relative; z-index:2; height:58px;"), "the header turns white only when the plan panel is first and showing");
+  ev(`showView("profile"); profMove("goals", 1); setProfEdit(false)`); await tick();
+  ok(d.querySelector("#profPanels > .punit:first-child").getAttribute("data-pid") === "body", "moving Your plan down takes it off the top (so it's an ordinary card)");
+
+  console.log("Calorie Goal: the panel runs under the title bar");
+  ok(!$("view-goals").querySelector(".goalbig").getAttribute("style"), "no inline margin left on the panel");
+  ok(has("#view-goals > .goalbig{margin:calc(-1 * (var(--vtop) + 39px)) -14px 0;"), "it runs edge to edge");
+
+  console.log("dark mode: the panels keep their light colours");
+  ok(has("#profPanels > .punit[data-pid=\"goals\"]:first-child{") && /#profPanels > \.punit\[data-pid="goals"\]:first-child\{[^}]*color-scheme:light/.test(css), "the plan panel keeps light colours in dark");
+  ok(/:not\(:has\(#profReorderBtn\.on\)\) > \.pf-head\{[^}]*color-scheme:light/.test(css), "so does the header on it");
+
+  ok(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.slice(0, 3).join(" | ") : ""));
+  console.log(`\n${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+})();

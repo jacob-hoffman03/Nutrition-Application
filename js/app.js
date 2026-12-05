@@ -6031,8 +6031,8 @@ document.getElementById("tabFab").onclick = ()=>openSheet(mealForNow());
 document.getElementById("dayPrev").onclick = ()=>{ dayOffset--; renderDiary(); };
 document.getElementById("todayPill").onclick = ()=>{ dayOffset = 0; weekOff = 0; renderDiary(); };
 document.getElementById("gearBtn").onclick = ()=>showView("profile");
-document.getElementById("analysisLink").onclick = ()=>showView("analysis");
-document.getElementById("analysisBack").onclick = ()=>showView("diary");
+document.getElementById("analysisRow").onclick = ()=>showView("analysis"); /* 2026.12.05-b: from Profile now, not the Diary panel */
+document.getElementById("analysisBack").onclick = ()=>showView(viewReturn);
 function mealForNow(){ const h = new Date().getHours(); return h<11?"breakfast":h<15?"lunch":h<21?"dinner":"snacks"; }
 document.getElementById("trayIco").insertAdjacentHTML("afterbegin", FOOD_ICON);
 applyTheme(themeColor());

@@ -87,7 +87,6 @@ button{font-family:inherit;}
 .macrow .mhead b i{font-style:normal; color:light-dark(#c2c2cc, #676769);}
 .macrow .mbar{height:11px; border-radius:5px; background:light-dark(#ececef, #303032); overflow:hidden;}
 .macrow .mbar i{display:block; height:100%; border-radius:5px; width:0; transition:width .4s ease;}
-.analysislink{display:block; margin:10px auto 0; background:none; border:none; color:var(--acc-ink); font-size:16px; font-weight:800; padding:6px 12px;}
 /* search */
 .searchrow{display:flex; gap:10px; margin-bottom:12px;}
 .searchinput{flex:1; background:var(--card); border:none; border-radius:6px; padding:15px 16px; font-size:16px; font-weight:600; color:var(--ink); outline:none;}
@@ -793,7 +792,6 @@ body{ background:var(--bg); }
 .progcard .wday .wdot.log{ background:light-dark(rgba(255,255,255,.55), rgba(28,28,30,0.55)); }
 .progcard .wday .wdot.now{ background:light-dark(#fff, #1c1c1e); }
 .progcard .todaypill{ background:rgba(255,255,255,.16); color:#fff; }
-.progcard .pinlink{ color:#fff; margin:12px auto 2px; position:relative; z-index:1; }
 /* keep the hero ring fitting on narrow phones */
 .progcard .ring svg{ width:100%; height:100%; }
 @media (max-width:360px){
@@ -2453,7 +2451,6 @@ body{letter-spacing:-.005em;}
 /* the name of a score, shown on tap (2026.12.02-x) */
 .dtip{position:absolute; left:50%; top:74%; transform:translate(-50%,-50%); background:light-dark(#fff, #1c1c1e); color:light-dark(#1b1b1f, #e9e9eb); font-size:13px; font-weight:700; padding:6px 12px; border-radius:8px; white-space:nowrap; opacity:0; pointer-events:none; transition:opacity .2s ease; z-index:3; box-shadow:0 4px 14px rgba(0,0,0,.18);}
 .dtip.on{opacity:1; pointer-events:auto; cursor:pointer;}
-.progcard .dial + .pinlink{margin-top:2px;}
 .dial .aiface{left:19%; top:19%; width:62%; height:62%; margin:0;}
 .darc{cursor:pointer; outline:none; -webkit-tap-highlight-color:transparent;}
 .darc .dtrack, .darc .dfill{fill:none; stroke-linecap:round; stroke-width:8;}
@@ -2941,6 +2938,50 @@ input[type=range]::-moz-range-thumb{border-color:var(--acc-ink);}
 #progOverview [data-pid="body"] > .bodycard{padding-bottom:42px;}
 #progOverview [data-pid="body"] > .pg-details{position:relative; z-index:2; margin:-26px 14px 0 !important;}
 #progOverview [data-pid="body"] .pg-duo .xrow{box-shadow:0 6px 18px rgba(17,17,20,.14); border-radius:10px;}
+/* ============ PAGE HEADER PANELS (2026.12.05-b) ============
+   The one accent panel at the top of Diary, Progress, Profile and Calorie Goal runs edge to edge and up
+   under the status bar, so the page's header (your name and medals, the page title) sits on its colour,
+   with only the bottom corners rounded. The card under it tucks up over its bottom edge the way BMI
+   sits on the Weight card: Gain / Energy on Diary, About you on Profile. A panel moved down by
+   rearranging is an ordinary card again. --vtop is the .view's top padding. The first shadow paints the
+   colour above the panel, so pulling the page down past the top never shows a white gap. */
+:root{--vtop:calc(env(safe-area-inset-top, 24px) + 34px); --hero-r:22px; --hero-tuck:26px;
+  --hero-sh:0 -200px 0 0 var(--acc), var(--sh-acc);}
+/* Diary: your name and medals ride on the intake panel */
+#view-diary > .progcard{margin:calc(-1 * var(--vtop)) -14px 0; padding:calc(var(--vtop) + 2px) 30px calc(12px + var(--hero-tuck)); border-radius:0 0 var(--hero-r) var(--hero-r); box-shadow:var(--hero-sh);}
+#view-diary > .progcard > .pstrip{position:relative; z-index:1; margin:0 -14px 2px; padding:0 0 12px;}
+.progcard .pname{color:#fff;}
+.progcard .psub{color:rgba(255,255,255,.8);}
+.progcard .pavatar{background:rgba(255,255,255,.2); color:#fff;}
+#view-diary > .progcard + .dpair{position:relative; z-index:2; margin-top:calc(-1 * var(--hero-tuck));}
+#view-diary > .progcard + .dpair > .card{box-shadow:0 6px 18px rgba(17,17,20,.14);}
+/* Progress and Calorie Goal: the title bar turns clear and scrolls with the panel under it */
+body:not(.reordering) #view-progress:has(> #progOverview > .punit[data-pid="body"]:first-child) > .topbar,
+#view-goals > .topbar{position:relative; top:auto; height:calc(var(--vtop) + 25px); background:none; -webkit-backdrop-filter:none; backdrop-filter:none; border-bottom:0; color-scheme:light;}
+body:not(.reordering) #view-progress:has(> #progOverview > .punit[data-pid="body"]:first-child) > .topbar :is(h1, .tbtn, .tedit),
+#view-goals > .topbar :is(h1, .tbtn){color:#fff;}
+body:not(.reordering) #view-progress:has(> #progOverview > .punit[data-pid="body"]:first-child) > .topbar .ginfo,
+#view-goals > .topbar .ginfo{border-color:light-dark(rgba(255,255,255,.6), rgba(255,255,255,.6)); color:#fff;}
+body:not(.reordering) #progOverview > .punit[data-pid="body"]:first-child > .bodycard,
+#view-goals > .goalbig{margin:calc(-1 * (var(--vtop) + 39px)) -14px 0; padding:calc(var(--vtop) + 31px) 30px calc(16px + var(--hero-tuck)); border-radius:0 0 var(--hero-r) var(--hero-r); box-shadow:var(--hero-sh);}
+#view-goals > .goalbig{margin-bottom:12px; padding-bottom:20px;}
+body:not(.reordering) #progOverview > .punit[data-pid="body"]:first-child > .pg-details{margin:calc(-1 * var(--hero-tuck)) 0 0 !important;}
+/* Profile: the Your plan panel carries your photo and name; the plan itself sits on the colour */
+#view-profile:has(> #profPanels > .punit[data-pid="goals"]:first-child):not(:has(#profReorderBtn.on)) > .pf-head{position:relative; z-index:2; height:58px; color-scheme:light;}
+#view-profile:has(> #profPanels > .punit[data-pid="goals"]:first-child):not(:has(#profReorderBtn.on)) > .pf-head :is(.pf-id b, .pf-sub){white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+#view-profile:has(> #profPanels > .punit[data-pid="goals"]:first-child):not(:has(#profReorderBtn.on)) > .pf-head .pf-id b{color:#fff;}
+#view-profile:has(> #profPanels > .punit[data-pid="goals"]:first-child):not(:has(#profReorderBtn.on)) > .pf-head .pf-sub{color:rgba(255,255,255,.8);}
+#view-profile:has(> #profPanels > .punit[data-pid="goals"]:first-child):not(:has(#profReorderBtn.on)) > .pf-head .pf-avatar{background:rgba(255,255,255,.2); color:#fff;}
+#view-profile:has(> #profPanels > .punit[data-pid="goals"]:first-child):not(:has(#profReorderBtn.on)) > .pf-head .pf-reorder{background:rgba(255,255,255,.18); border-color:transparent; color:#fff; box-shadow:none;}
+#profPanels > .punit[data-pid="goals"]:first-child{margin:calc(-1 * (var(--vtop) + 76px)) -14px 0; padding:calc(var(--vtop) + 76px) 14px 18px; color-scheme:light;
+  background:linear-gradient(160deg, rgba(255,255,255,.12), light-dark(rgba(255,255,255,0), rgba(255,255,255,0)) 50%), linear-gradient(160deg, var(--acc), var(--acc-deep));
+  border-radius:0 0 var(--hero-r) var(--hero-r); box-shadow:var(--hero-sh);}
+#profPanels > .punit[data-pid="goals"]:first-child > .pfsec{display:none;}
+#profPanels > .punit[data-pid="goals"]:first-child > .pfhero{background:none; box-shadow:none; border-radius:0; padding:0 16px; margin:0;}
+#profPanels > .punit[data-pid="goals"]:first-child:has(+ .punit[data-pid="body"]){padding-bottom:calc(18px + var(--hero-tuck));}
+#profPanels > .punit[data-pid="goals"]:first-child + .punit[data-pid="body"]{position:relative; z-index:2; margin-top:calc(-1 * var(--hero-tuck));}
+#profPanels > .punit[data-pid="goals"]:first-child + .punit[data-pid="body"] > .pfsec{display:none;}
+#profPanels > .punit[data-pid="goals"]:first-child + .punit[data-pid="body"] > .card{box-shadow:0 6px 18px rgba(17,17,20,.14);}
 /* 2026.12.04-d: log sections fold. Each section (Breakfast … Supplements, Workout) is a .msec:
    its header row and an .mbody with the logged rows. Tap the header to fold; the chevron turns
    and a badge on the icon counts what's tucked away (amber: supplements due). */

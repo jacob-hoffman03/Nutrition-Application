@@ -26,8 +26,8 @@
 <link rel="preload" href="fonts/poppins-latin-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-700.woff2" as="font" type="font/woff2" crossorigin>
 <!-- 2026.12.04-j: Light / Dark / Auto, set before the page draws so a dark phone never flashes white -->
-<script src="js/theme.js?v=2026.12.05-a"></script>
-<link rel="stylesheet" href="styles.css?v=2026.12.05-a">
+<script src="js/theme.js?v=2026.12.05-b"></script>
+<link rel="stylesheet" href="styles.css?v=2026.12.05-b">
 </head>
 <body>
 <div id="app">
@@ -48,13 +48,14 @@
         <button id="gearBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
       </div>
     </div>
+    <!-- 2026.12.05-b: the intake panel runs edge to edge and up under the status bar; your name and
+         medals ride on its colour, and the Gain / Energy tiles tuck up over its bottom edge -->
+    <div class="card progcard">
     <div class="pstrip">
       <button class="pavatar" id="pAvatar" aria-label="Profile"></button>
       <div class="pmeta"><div class="pname" id="pName">You</div><div class="psub" id="pMedalSub">Today's medals</div></div>
       <div class="medals" id="pMedals"></div>
     </div>
-    <div class="nudge" id="nudgeBar"></div>
-    <div class="card progcard">
       <div class="prog-top"><span class="prog-label">Today's Intake</span><span class="prog-date" id="daySub"></span></div>
       <div class="wknavrow pweek">
         <button class="wknav" id="wkPrev" aria-label="Previous week">‹</button>
@@ -144,8 +145,6 @@
         </svg>
       </div>
 
-      <button class="analysislink pinlink" id="analysisLink">Nutrition Analysis <span>›</span></button>
-
     </div>
     <!-- weight outlook + energy, side by side as tiles; tap one and it opens full width (2026.12.02-d) -->
     <div class="dpair" id="diaryPair">
@@ -163,6 +162,7 @@
       </div></div>
     </div>
     </div><!-- /dpair -->
+    <div class="nudge" id="nudgeBar"></div>
     <div class="daycost" id="dayCost" style="display:none"></div>
     <div class="macro3 macro4"><!-- 2026.12.01-m: fiber joins the row; one compact line of four tiles -->
       <div class="mcard"><div class="mlabel">Carbs</div><div class="mval"><i id="valCv">0</i><small> / <span id="valCg">0</span>g</small></div><div class="mbar"><i id="barC" style="background:var(--g-carb)"></i></div></div>
@@ -289,7 +289,7 @@
       <h1>Calorie Goal <button class="ginfo" id="goalsInfo" aria-label="Goals information">i</button></h1>
       <div style="width:44px"></div>
     </div>
-    <div class="card goalbig" style="margin-top:14px">
+    <div class="card goalbig">
       <div class="glabel">What to eat daily</div>
       <div class="gnum"><span id="goalTotal">3000</span> <small>kcal</small></div>
       <div style="border-top:1px solid rgba(255,255,255,.25); margin-top:14px; padding-top:12px">
@@ -622,6 +622,8 @@
     <div id="profReorder" hidden></div>
     <div class="card slim" style="margin:22px 0 12px">
       <button class="srow" id="settingsRow"><span class="sleft"><span class="sicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></span>Settings</span><span class="sval"><span class="chev2">›</span></span></button>
+      <!-- 2026.12.05-b: Nutrition Analysis lives here for now (its Diary link is gone) -->
+      <button class="srow" id="analysisRow"><span class="sleft"><span class="sicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M21 20H3"/></svg></span>Nutrition Analysis</span><span class="sval"><span class="chev2">›</span></span></button>
     </div>
   </section>
 
@@ -1300,18 +1302,18 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.05-a"></script>
-<script src="js/app.js?v=2026.12.05-a"></script>
-<script src="js/gestures.js?v=2026.12.05-a"></script>
-<script src="js/autopilot.js?v=2026.12.05-a"></script>
-<script src="js/health.js?v=2026.12.05-a"></script>
-<script src="js/meals.js?v=2026.12.05-a"></script>
-<script src="js/combos.js?v=2026.12.05-a"></script>
-<script src="js/supps.js?v=2026.12.05-a"></script>
-<script src="js/workouts.js?v=2026.12.05-a"></script>
-<script src="js/drinks.js?v=2026.12.05-a"></script>
-<script src="js/assistant.js?v=2026.12.05-a"></script>
-<script src="js/talk.js?v=2026.12.05-a"></script>
-<script src="js/boot.js?v=2026.12.05-a"></script>
+<script src="js/core.js?v=2026.12.05-b"></script>
+<script src="js/app.js?v=2026.12.05-b"></script>
+<script src="js/gestures.js?v=2026.12.05-b"></script>
+<script src="js/autopilot.js?v=2026.12.05-b"></script>
+<script src="js/health.js?v=2026.12.05-b"></script>
+<script src="js/meals.js?v=2026.12.05-b"></script>
+<script src="js/combos.js?v=2026.12.05-b"></script>
+<script src="js/supps.js?v=2026.12.05-b"></script>
+<script src="js/workouts.js?v=2026.12.05-b"></script>
+<script src="js/drinks.js?v=2026.12.05-b"></script>
+<script src="js/assistant.js?v=2026.12.05-b"></script>
+<script src="js/talk.js?v=2026.12.05-b"></script>
+<script src="js/boot.js?v=2026.12.05-b"></script>
 </body>
 </html>
