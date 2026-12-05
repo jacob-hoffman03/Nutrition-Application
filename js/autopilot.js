@@ -20,9 +20,10 @@ function autoLog(text){
   if(a.feed.length > 40) a.feed.length = 40;
 }
 function autoCheckStall(){
-  /* bulk-only for now: flat trend + strong adherence = the goal is the ceiling */
+  /* flat trend + strong adherence = the goal is the ceiling (bulk), or the floor (cut, 2026.12.04-c) */
   var a = autoState(), g = S.goals;
-  if(!(g.surplus > 0)) return;
+  var es = typeof effSurplus === "function" ? effSurplus() : (+g.surplus || 0);
+  if(!(es > 0) && !(es < 0)) return; /* maintaining: nothing to propose */
   /* 2026.12.03: when your data already adjusts the goal, a stall moves maintenance by itself;
      a proposal on top would count the same gap twice */
   if(g.calib !== false && g.calibInfo && g.calibInfo.state === "ok") return;
@@ -33,8 +34,25 @@ function autoCheckStall(){
   var recent = comp.cals.slice(-7);
   var avg = recent.reduce(function(x,y){ return x+y; }, 0) / recent.length;
   var goal = goalTotal();
-  if(!(goal > 0) || avg < goal * 0.9) return;
   var kind = null, to = 0, txt = "";
+  if(es < 0){
+    /* the cut: you're eating to the goal (within 10% over) and the scale won't move → lower it by
+       150, never under the calorie floor; losing faster than 1% of your weight a week → raise it by 100 */
+    if(!(goal > 0) || avg > goal * 1.1) return;
+    var cur = typeof curBodyWeight === "function" ? curBodyWeight() : 0;
+    var floorS = Math.min(0, Math.round(calFloor() - g.maintenance));
+    if(st.rateWk > -0.15 && es - 150 >= floorS){
+      kind = "cutstall"; to = es - 150;
+      txt = "Weight's been flat for 2+ weeks and you're eating " + Math.round(avg).toLocaleString() +
+        " against your " + Math.round(goal).toLocaleString() + " kcal goal — the deficit isn't there. Lower the goal to " +
+        Math.round(goal - 150).toLocaleString() + " kcal?";
+    } else if(cur > 0 && st.rateWk < -Math.max(0.5, cur * 0.01) && avg >= goal * 0.9){
+      kind = "cutfast"; to = Math.min(0, es + 100);
+      txt = "Losing " + fmtRate(st.rateWk).replace("−", "") + " " + wUnit() + "/wk — over 1% of your weight a week, where a cut starts costing muscle. Raise the goal to " +
+        Math.round(goal + 100).toLocaleString() + " kcal?";
+    }
+  } else {
+  if(!(goal > 0) || avg < goal * 0.9) return;
   if(Math.abs(st.rateWk) < 0.15){
     kind = "stall"; to = g.surplus + 150;
     txt = "Weight's been flat for 2+ weeks and you're hitting " + Math.round(avg).toLocaleString() +
@@ -43,13 +61,14 @@ function autoCheckStall(){
       Math.round(goal + 150).toLocaleString() + " kcal?";
   } else if(st.rateWk > 1.0){
     kind = "fast"; to = Math.max(0, g.surplus - 100);
-    txt = "Gaining " + fmtRate(st.rateWk) + " lb/wk — faster than a lean bulk needs. Trim the goal to " +
+    txt = "Gaining " + fmtRate(st.rateWk) + " " + wUnit() + "/wk — faster than a lean bulk needs. Trim the goal to " +
       Math.round(goal - 100).toLocaleString() + " kcal to keep it mostly muscle?";
+  }
   }
   if(!kind) return;
   var quiet = addDays(todayStr(), -14);
   if(a.props.some(function(p){ return p.kind === kind && p.d >= quiet; })) return; /* acted or dismissed in the last 14d: stay quiet */
-  a.props.unshift({id: uid(), d: todayStr(), kind: kind, from: g.surplus, to: to, text: txt, done: 0});
+  a.props.unshift({id: uid(), d: todayStr(), kind: kind, from: es, to: to, text: txt, done: 0});
   if(a.props.length > 12) a.props.length = 12;
 }
 function autoApplyProp(id){
@@ -58,10 +77,11 @@ function autoApplyProp(id){
   for(var i = 0; i < a.props.length; i++) if(a.props[i].id === id) p = a.props[i];
   if(!p || p.done) return;
   p.done = 1;
-  if(p.kind === "stall" || p.kind === "fast"){
-    g.surplus = p.to; g.mode = "custom"; g.surplusMode = "custom"; /* 2026.10.21-e (audit): without this, the next commitGoals() re-derived the surplus from the mode and the applied proposal silently reverted */
+  if(p.kind === "stall" || p.kind === "fast" || p.kind === "cutstall" || p.kind === "cutfast"){
+    var cutK = p.kind === "cutstall" || p.kind === "cutfast";
+    g.surplus = p.to; g.mode = cutK ? "cut" : "custom"; g.surplusMode = "custom"; /* 2026.10.21-e (audit): without this, the next commitGoals() re-derived the surplus from the mode and the applied proposal silently reverted */
     autoDeriveMacros();
-    autoLog("Goal → " + Math.round(goalTotal()).toLocaleString() + " kcal (" + (p.kind === "stall" ? "+150" : "−100") + " — your call).");
+    autoLog("Goal → " + Math.round(goalTotal()).toLocaleString() + " kcal (" + ({stall:"+150", fast:"−100", cutstall:"−150", cutfast:"+100"})[p.kind] + " — your call).");
   }
   save(); renderAll();
   showToast("Goal updated");

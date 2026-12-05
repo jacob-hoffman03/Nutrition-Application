@@ -4,7 +4,8 @@
       (no goal, nothing logged, no Health import, no weigh-ins).
    2. Sets the goal from facts you tell it, always through commitGoals (the formula
       law): sex/age/height/weight/activity, gain rate, a calorie number at or above
-      maintenance, a protein target. Never a deficit. Undo puts everything back.
+      maintenance, a protein target. A deficit (2026.12.04-c: a loss rate or a lower calorie
+      number) down to the calorie floor, never under it. Undo puts everything back.
    3. Logs food from text: amounts and units, meals, several foods at once, quick-add
       calories, water. Asks when unsure, learns your pick, uses your usual serving.
    4. Looks foods up, answers history questions, suggests from your own go-tos.
@@ -58,7 +59,7 @@ const plain = s => String(s || "").replace(/<br>/g, " ").replace(/<[^>]+>/g, "")
   ok(ev("S.goals.profile.weightLb") === 165 && ev("S.weights.some(x=>x.d===todayStr() && x.w===165)"), "weight stored and logged as today's weigh-in");
   ok(ev("S.goals.profile.activityKey") === "moderate", "activity stored");
   ok(ev("S.goals.derived.src") === "formula" && ev("S.goals.maintenance") === ev("formulaGoal().maintenance"), "maintenance comes from the formula (commitGoals)");
-  ok(/maintain your weight or gain/.test(r.txt) && ev("aiPend.type") === "rate", "complete profile -> asks maintain or gain");
+  ok(/lose, maintain or gain/.test(r.txt) && ev("aiPend.type") === "rate" && r.opts[0] === "Lose 1 lb/week", "complete profile -> asks lose, maintain or gain");
   r = ask("+0.5 lb/week");
   ok(ev("S.goals.surplusMode") === "rate" && ev("S.goals.gainRate") === 0.5 && ev("S.goals.surplus") === 250, "+0.5 lb/week -> 250 kcal surplus via the gain-rate mode");
   ok(ev("goalTotal()") === ev("S.goals.maintenance") + 250, "goal = maintenance + surplus");
@@ -68,9 +69,16 @@ const plain = s => String(s || "").replace(/<br>/g, " ").replace(/<[^>]+>/g, "")
   r = ask("set my calorie goal to " + (maint + 600));
   ok(ev("goalTotal()") === maint + 600 && ev("S.goals.surplusMode") === "custom", "a calorie number above maintenance becomes a custom surplus");
   r = ask("set my calorie goal to " + (maint - 400));
-  ok(ev("goalTotal()") === maint + 600 && /below your maintenance/.test(r.txt), "a calorie number below maintenance is refused (no deficits)");
+  ok(ev("goalTotal()") === maint - 400 && ev("S.goals.mode") === "cut" && /400 deficit/.test(r.txt), "a calorie number below maintenance becomes a cut (2026.12.04-c)");
+  r = ask("set my calorie goal to 1100");
+  ok(ev("goalTotal()") === maint - 400 && /lowest Fuel sets/.test(r.txt), "a calorie number under the floor (1,500 for men) is refused");
   r = ask("I want to lose weight");
-  ok(/maintaining or gaining/.test(r.txt) && r.opts && r.opts[0] === "Maintain", "losing weight -> explains, offers Maintain");
+  ok(ev("S.goals.gainRate") === -0.5 && ev("goalTotal()") === maint - 250 && /loss rate/.test(r.txt), "losing weight -> a gentle loss rate (−0.5 lb a week = −250 kcal)");
+  r = ask("lose 1 lb a week");
+  ok(ev("S.goals.gainRate") === -1 && ev("goalTotal()") === maint - 500 && ev("S.goals.mode") === "cut", "lose 1 lb a week -> −500 kcal, a cut");
+  r = ask("-0.5 lb/week");
+  ok(ev("S.goals.gainRate") === -0.5, "a typed minus sign keeps the loss");
+  r = ask("set my calorie goal to " + (maint + 600));
   r = ask("set protein to 180g");
   ok(ev("S.goals.protein") === 180, "protein target set to 180 g via the custom split");
   const before = ev("goalTotal()");

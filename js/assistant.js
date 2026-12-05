@@ -449,7 +449,9 @@ function aiGoalInfo(){
     const adj = g.derived && g.derived.src==="formula+data" ? Math.round(g.maintenance - fg.maintenance) : 0; /* 2026.12.03 */
     t += " ("+esc(String(fg.eq).split(":")[0])+" BMR "+aiN(fg.bmr)+" × "+esc(fg.tierLabel)+" "+fg.pal+(adj ? ", "+(adj>0 ? "+" : "−")+aiN(Math.abs(adj))+" from your last 3 weeks of logs and weigh-ins" : "")+")";
   }
-  if(g.surplus>0) t += " + "+aiN(g.surplus)+" surplus"+(g.surplusMode==="rate" && g.gainRate>0 ? " for +"+g.gainRate+" lb a week" : "");
+  const es = effSurplus(); /* 2026.12.04-c: a deficit, after the calorie floor */
+  if(es>0) t += " + "+aiN(es)+" surplus"+(g.surplusMode==="rate" && g.gainRate>0 ? " for +"+g.gainRate+" lb a week" : "");
+  else if(es<0) t += " − "+aiN(-es)+" deficit"+(g.surplusMode==="rate" && g.gainRate<0 ? " for −"+Math.abs(g.gainRate)+" lb a week" : "")+(goalFloored() ? " (held at the "+aiN(calFloor())+" kcal floor)" : "");
   else t += ", no surplus (maintaining)";
   t += ". Macros: protein <b>"+aiN(g.protein)+" g</b>, carbs "+aiN(g.carbs)+" g, fat "+aiN(g.fat)+" g.";
   return {t, opts:["Change my goal"]};
@@ -490,7 +492,7 @@ function aiWeightQ(per){
   if(tr && tr.rateWk!=null) t += " Trend: <b>"+(tr.rateWk>=0?"+":"−")+aiG(Math.abs(wDisp(tr.rateWk)))+" "+wUnit()+" a week</b> over "+tr.spanD+" days.";
   else t += " I need a few more weigh-ins to show a trend. More data needed.";
   const gw = S.goals.weight;
-  if(gw>0){ const d = gw - last.w; t += " Goal weight "+aiW(gw)+": "+(Math.abs(d)<0.5 ? "you're there." : aiW(Math.abs(d))+" to "+(d>0?"gain":"lose")+"."); }
+  if(gw>0){ const d = gw - (curBodyWeight() || last.w); t += /* 2026.12.04-c: a held one-off reading isn't your weight */ " Goal weight "+aiW(gw)+": "+(Math.abs(d)<0.5 ? "you're there." : aiW(Math.abs(d))+" to "+(d>0?"gain":"lose")+"."); }
   return {t};
 }
 function aiHealthQ(metric, per){
@@ -966,7 +968,13 @@ function aiFacts(n, p){
   m = q.match(/(\d{1,2}(?:\.\d+)?)\s*%\s*(?:body\s*)?fat\b|\bbody\s*fat(?: percentage)?(?: is| of| at)?\s*(\d{1,2}(?:\.\d+)?)/);
   if(m){ const v = +(m[1]||m[2]); if(v>=3 && v<=60) f.bodyFat = v; }
   const act = aiActOf(q, false); if(act) f.act = act;
-  if(/\b(lose|losing|cut|cutting|deficit|shred|slim down|drop weight|lean out)\b/.test(q) && !/\bgoal weight\b/.test(p)) f.lose = true;
+  /* 2026.12.04-c: losing is a plan now: "lose 1 lb a week" → −1, "cut" / "lose weight" → −0.5 */
+  const negR = String(n||"").match(/[−-]\s*(\d(?:\.\d+)?)\s*(lb|kg)\s*(?:a|per|each|\/)?\s*(?:week|wk)\b/); /* "−0.5 lb/week": the plain text drops the sign */
+  if(negR) f.rate = -(+negR[1]*(negR[2]==="kg" ? 2.20462 : 1));
+  else if(/\b(lose|losing|cut|cutting|deficit|shred|slim down|drop weight|lean out)\b/.test(q) && !/\bgoal weight\b/.test(p)){
+    m = q.match(/\b(?:lose|losing|drop|cut)\s+(\d(?:\.\d+)?)\s*(lb|kg)?\s*(?:a|per|each|every)?\s*(?:week|wk)\b/) || q.match(/(\d(?:\.\d+)?)\s*(lb|kg)\s*(?:a|per|each)?\s*(?:week|wk)\b/);
+    f.rate = m ? -(+m[1]*(m[2]==="kg" ? 2.20462 : 1)) : (/\b(aggressive|fast|quick)\b/.test(q) ? -1 : -0.5);
+  }
   else if(/\b(maintain|maintenance|stay the same|keep my weight)\b/.test(q) && !/\bwhat\b/.test(q)) f.rate = 0;
   else{
     m = q.match(/\bgain\s+(\d(?:\.\d+)?)\s*(lb|kg)?\s*(?:a|per|each|every)?\s*week\b/) || q.match(/(\d(?:\.\d+)?)\s*(lb|kg)\s*(?:a|per|each)?\s*(?:week|wk)\b/);
@@ -981,7 +989,7 @@ function aiFacts(n, p){
   if(m && +m[1]>=30 && +m[1]<=400) f.prot = +m[1];
   return f;
 }
-const AI_DEFICIT = "Fuel's goals are built for maintaining or gaining, so the lowest goal it sets is your maintenance. I can set you to Maintain.";
+const AI_DEFICIT = "To lose, pick a loss rate: −0.5 lb a week is gentle, −1 lb a week is faster. Past about 1% of your weight a week more of the loss is muscle, and Fuel never sets a goal under 1,200 kcal (women) or 1,500 (men)."; /* 2026.12.04-c */
 function aiAskField(k, pre){
   aiPend = {type:"profile", field:k};
   const Q = {sex:["Are you male or female? The calorie formula needs it.", ["Male","Female"]],
@@ -993,16 +1001,17 @@ function aiAskField(k, pre){
 }
 function aiAskRate(pre){
   aiPend = {type:"rate"};
-  return {t:(pre||"")+"Do you want to maintain your weight or gain?", opts:["Maintain","+0.5 lb/week","+1 lb/week","+1.5 lb/week"], mood:"listen"};
+  return {t:(pre||"")+"Do you want to lose, maintain or gain?", opts:["Lose 1 lb/week","Lose 0.5 lb/week","Maintain","+0.5 lb/week","+1 lb/week","+1.5 lb/week"], mood:"listen"};
 }
 function aiSetupGoal(){
   const miss = profileMissing();
   if(miss.length) return aiAskField(miss[0], "Let's set up your goal. "+(miss.length>1 ? "I need "+miss.length+" things. " : "I need one thing. "));
   return aiAskRate("Your stats are complete, and your maintenance is <b>"+aiN(S.goals.maintenance)+" kcal</b>. ");
 }
+function aiRateTxt(r){ return r>0 ? "gain rate (+"+r+" lb a week)" : r<0 ? "loss rate (−"+Math.abs(r)+" lb a week)" : "plan (maintain)"; }
 function aiSetRate(r){
   const g = S.goals;
-  g.gainRate = r; g.surplusMode = "rate"; g.mode = r<=0 ? "maintain" : (r<=0.5 ? "lean" : "bulk");
+  g.gainRate = r; g.surplusMode = "rate"; g.mode = r<0 ? "cut" : r===0 ? "maintain" : (r<=0.5 ? "lean" : "bulk");
   commitGoals("rate");
 }
 function aiApplyFacts(f, o){
@@ -1010,7 +1019,6 @@ function aiApplyFacts(f, o){
   const g = S.goals, p = g.profile, T = todayStr(), did = [], notes = [];
   const snap = JSON.stringify({goals:g, wD:T, wDay:(S.weights||[]).filter(x=>x.d===T)}), before = goalTotal(), wasMissing = profileMissing().length>0;
   let rated = false;
-  if(f.lose) notes.push(AI_DEFICIT);
   if(f.sex){ p.sex = f.sex; did.push("sex ("+(f.sex==="m" ? "male" : "female")+")"); }
   if(f.age){ p.age = f.age; p.ageAsOf = T; did.push("age ("+f.age+")"); }
   if(f.heightIn){ p.heightIn = f.heightIn; did.push("height ("+aiHt(f.heightIn)+")"); }
@@ -1029,17 +1037,19 @@ function aiApplyFacts(f, o){
     commitGoals("helper");
   }
   if(f.rate!=null){
-    const r = [0, 0.5, 1, 1.5].reduce((a,b)=>Math.abs(b-f.rate)<Math.abs(a-f.rate) ? b : a, 0);
+    const r = [-1, -0.5, 0, 0.5, 1, 1.5].reduce((a,b)=>Math.abs(b-f.rate)<Math.abs(a-f.rate) ? b : a, 0);
     if(f.rate>1.5) notes.push("Fuel tops out at +1.5 lb a week (faster gain is mostly fat, Helms 2023), so I used 1.5.");
-    if(g.maintenance>0){ aiSetRate(r); rated = true; did.push(r>0 ? "gain rate (+"+r+" lb a week)" : "plan (maintain)"); AIM.facts.wantRate = null; }
-    else { AIM.facts.wantRate = r; rated = true; notes.push("I'll set "+(r>0 ? "+"+r+" lb a week" : "Maintain")+" as soon as your goal can be calculated."); }
+    if(f.rate<-1) notes.push("Fuel tops out at −1 lb a week (faster loss costs more muscle, Helms 2014), so I used −1.");
+    if(g.maintenance>0){ aiSetRate(r); rated = true; did.push(aiRateTxt(r)); AIM.facts.wantRate = null; }
+    else { AIM.facts.wantRate = r; rated = true; notes.push("I'll set "+(r ? (r>0 ? "+" : "−")+Math.abs(r)+" lb a week" : "Maintain")+" as soon as your goal can be calculated."); }
   } else if(AIM.facts.wantRate!=null && g.maintenance>0){
-    const r = AIM.facts.wantRate; aiSetRate(r); rated = true; AIM.facts.wantRate = null; did.push(r>0 ? "gain rate (+"+r+" lb a week)" : "plan (maintain)");
+    const r = AIM.facts.wantRate; aiSetRate(r); rated = true; AIM.facts.wantRate = null; did.push(aiRateTxt(r));
   }
+  if(rated && g.maintenance>0 && typeof goalFloored==="function" && goalFloored()) notes.push("That rate would go under "+aiN(calFloor())+" kcal a day, so your goal stops at "+aiN(calFloor())+", the lowest advised without a doctor.");
   if(f.kcal){
     if(!(g.maintenance>0)) notes.push("I need your stats before I can set a calorie number.");
-    else if(f.kcal < g.maintenance - 20) notes.push(aiN(f.kcal)+" is below your maintenance ("+aiN(g.maintenance)+"). "+AI_DEFICIT);
-    else { g.surplus = Math.round(f.kcal - g.maintenance); g.mode = "custom"; g.surplusMode = "custom"; commitGoals("helper"); did.push("calorie goal ("+aiN(goalTotal())+" kcal)"); }
+    else if(f.kcal < calFloor()) notes.push(aiN(f.kcal)+" is under "+aiN(calFloor())+" kcal a day, the lowest Fuel sets without a doctor. "+AI_DEFICIT);
+    else { g.surplus = Math.round(f.kcal - g.maintenance); g.mode = g.surplus <= -100 ? "cut" : "custom"; g.surplusMode = "custom"; commitGoals("helper"); did.push("calorie goal ("+aiN(goalTotal())+" kcal)"); } /* 2026.12.04-c: under maintenance is a cut */
   }
   if(f.prot){
     const tot = goalTotal();
@@ -1056,12 +1066,12 @@ function aiApplyFacts(f, o){
   const after = goalTotal();
   let t = did.length ? "Updated your "+aiList(did)+"." : "";
   if(did.length && after>0){
-    t += " Your goal is <b>"+aiN(after)+" kcal</b>"+(before>0 && before!==after ? " (was "+aiN(before)+")" : "")+": maintenance "+aiN(g.maintenance)+(g.surplus>0 ? " + "+aiN(g.surplus)+" surplus" : "")+
+    t += " Your goal is <b>"+aiN(after)+" kcal</b>"+(before>0 && before!==after ? " (was "+aiN(before)+")" : "")+": maintenance "+aiN(g.maintenance)+(effSurplus()>0 ? " + "+aiN(effSurplus())+" surplus" : effSurplus()<0 ? " − "+aiN(-effSurplus())+" deficit" : "")+
       ". Protein "+aiN(g.protein)+" g · carbs "+aiN(g.carbs)+" g · fat "+aiN(g.fat)+" g.";
   }
   if(notes.length) t += " "+notes.join(" ");
   const rep = {t:t.trim(), cards:did.length ? [{type:"undo"}] : [], mood:did.length ? "happy" : "idle"};
-  if((f.lose || notes.some(x=>x.indexOf(AI_DEFICIT)>=0)) && g.maintenance>0 && !rated) rep.opts = ["Maintain"];
+  if(notes.some(x=>x.indexOf(AI_DEFICIT)>=0) && g.maintenance>0 && !rated) rep.opts = ["Lose 0.5 lb/week","Lose 1 lb/week","Maintain"];
   const miss = profileMissing();
   if(miss.length && (did.length || o.flow)){
     const a = aiAskField(miss[0], "");
@@ -1134,7 +1144,11 @@ const AI_KNOW = [
   [/\b(alcohol|beer|wine|drinking)\b/, ()=>"Alcohol has 7 kcal per gram. Heavy drinking after training cut muscle protein synthesis by roughly a quarter to a third in one study (Parr 2014), and it breaks up sleep."],
   [/\b(caffeine|coffee)\b/, ()=>"For healthy adults the FDA's figure is up to 400 mg of caffeine a day, about 4 cups of brewed coffee."],
   [/\bwhy (did|is|does) my weight (go up|jump|spike|change|fluctuate)\b|\bweight (fluctuat|jump)|\bwater weight\b/, ()=>"Day-to-day swings of 1 to 2 lb are mostly water and food in your gut. That's why Fuel sets your goal from a 7-day average of weigh-ins, not one morning."],
-  [/\b(how (do|can|should) i|help me|i want to|i need to) (lose|cut)\b|\blose weight\b|\bweight loss\b/, ()=>AI_DEFICIT],
+  [/\b(how (do|can|should) i|help me|i want to|i need to) (lose|cut)\b|\blose weight\b|\bweight loss\b/, ()=>{
+    const g = S.goals, es = effSurplus();
+    return "About 3,500 kcal of deficit is roughly 1 lb lost, so −500 kcal a day is about −1 lb a week. Aim for 0.5 to 1% of your weight a week, keep protein high (your target is "+aiN(g.protein||0)+" g) and keep lifting, so the weight you lose is fat, not muscle (Helms 2014). "+
+      (es<0 ? "You're set to −"+aiN(-es)+" kcal a day, about −"+aiG(-es*7/3500)+" lb a week." : g.maintenance>0 ? "Say “lose 0.5 lb a week” and I'll set it." : "Tell me your stats first and I'll work out your goal.");
+  }],
   [/\bwhat (is|are) (a )?calories\b/, ()=>"A calorie (kcal) is a unit of food energy. Protein and carbs have 4 per gram, fat has 9, alcohol 7."],
   [/\bwhat (are|is) (a )?macros?\b/, ()=>"Macros are protein, carbs and fat. Protein and carbs have 4 kcal per gram, fat has 9. "+(goalTotal()>0 ? "Yours: protein "+aiN(S.goals.protein)+" g, carbs "+aiN(S.goals.carbs)+" g, fat "+aiN(S.goals.fat)+" g." : "")],
   [/\bare carbs bad\b|\bhow (much|many) carbs\b.*\b(need|should)\b/, ()=>"Carbs aren't bad. Lifters do well on about 3 to 6 g per kg a day, and in Fuel carbs fill whatever is left after protein and fat."+(S.goals.carbs>0 ? " Yours: "+aiN(S.goals.carbs)+" g." : "")],
@@ -1242,10 +1256,10 @@ function aiOnPend(p, n){
     return aiApplyFacts(f, {flow:true});
   }
   if(pd.type==="rate"){
-    if(/\b(lose|cut|deficit)\b/.test(p)) return {t:AI_DEFICIT, opts:["Maintain"]};
     let r = null;
+    const neg = /\b(lose|cut|deficit|drop)\b/.test(p) || /^\s*[−-]\s*\d/.test(String(n||"")); /* 2026.12.04-c: a loss rate (the plain text drops a minus sign) */
     if(/\b(maintain|maintenance|stay|keep|same)\b|^0$/.test(p)) r = 0;
-    else{ const m = p.match(/(\d(?:\.\d+)?)/); if(m) r = +m[1]; else if(/\b(lean|slow|bulk|gain)\b/.test(p)) r = 0.5; }
+    else{ const m = p.match(/(\d(?:\.\d+)?)/); if(m) r = neg ? -(+m[1]) : +m[1]; else if(neg) r = -0.5; else if(/\b(lean|slow|bulk|gain)\b/.test(p)) r = 0.5; }
     if(r==null) return null;
     aiPend = null;
     return aiApplyFacts({rate:r}, {flow:false});

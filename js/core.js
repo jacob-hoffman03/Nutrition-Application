@@ -97,9 +97,12 @@ function dayWorkBurn(ds){
    and "Short" in another. m = maintenance, xw = workout extra, sur = surplus, t = the day's goal. */
 function dayDial(ds){
   const xw0 = dayWorkBurn(ds), base = dayGoal(ds) - xw0;
-  if(!(base>0)) return {m:0, xw:0, sur:0, t:0};
-  const m = Math.min(dayMaint(ds) || base, base), xw = m>0 ? xw0 : 0;
-  return {m, xw, sur:Math.max(0, base-m), t:base+xw};
+  if(!(base>0)) return {m:0, xw:0, sur:0, def:0, t:0};
+  const mt = dayMaint(ds) || base, m = Math.min(mt, base), xw = m>0 ? xw0 : 0;
+  /* 2026.12.04-c: on a cut the goal sits under maintenance: m is the goal, def the planned deficit,
+     maint the day's real maintenance (the zones measure "past maintenance" against it). Under
+     100 kcal isn't a cut: an older day's goal and maintenance were stamped at different times. */
+  return {m, xw, sur:Math.max(0, base-m), def:mt-base>=100 ? mt-base : 0, maint:mt, t:base+xw};
 }
 /* the burn the day could add, on or off, and when it was measured (for the chip) */
 function dayWorkInfo(ds){
@@ -121,7 +124,8 @@ function dayMacGoals(ds){
   /* 2026.12.03-c: on a sick day the surplus comes off carbs and fat in proportion; protein stays */
   if(daySick(ds)){
     const full = d && +d.goal>0 ? +d.goal : goalTotal(), m = dayMaint(ds), pk = (+mg.p||0)*4;
-    if(m>0 && full>m && m>pk) { const k = (m-pk)/(full-pk); return {p:mg.p, c:Math.round((+mg.c||0)*k), f:Math.round((+mg.f||0)*k)}; }
+    /* 2026.12.04-c: on a cut the day rises to maintenance, so carbs and fat scale up the same way */
+    if(m>0 && Math.abs(full-m)>=1 && m>pk && full>pk) { const k = (m-pk)/(full-pk); return {p:mg.p, c:Math.round((+mg.c||0)*k), f:Math.round((+mg.f||0)*k)}; }
   }
   return mg;
 }
@@ -244,7 +248,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.04-b";
+const APP_VERSION = "2026.12.04-c";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -1230,12 +1234,15 @@ function sortByGoal(list, mode){ return list.slice().sort((a,b)=>{ const x = goa
 /* what the profile goal is aiming for: "bulk", "lean" (lean bulk) or "maintain" */
 function goalPhase(){
   const g = S.goals||{};
+  const s = typeof effSurplus==="function" ? effSurplus() : (+g.surplus||0);
+  if(s<0 || g.mode==="cut") return "cut"; /* 2026.12.04-c: a deficit is a cut, whatever else the mode says */
   if(g.mode==="bulk" || g.mode==="lean" || g.mode==="maintain") return g.mode;
-  const s = +g.surplus||0;
   return s>=350 ? "bulk" : s>0 ? "lean" : "maintain";
 }
-const PHASE_LABEL = {bulk:"Bulk", lean:"Lean bulk", maintain:"Maintain"};
-const PHASE_SORT = {bulk:"bulk", lean:"lean", maintain:"bal"};
+/* a cut sorts foods by protein per calorie (what holds muscle in a deficit) and rings them by
+   how filling they are per calorie, the Maintain ring (Holt 1995) */
+const PHASE_LABEL = {bulk:"Bulk", lean:"Lean bulk", maintain:"Maintain", cut:"Cut"};
+const PHASE_SORT = {bulk:"bulk", lean:"lean", maintain:"bal", cut:"lean"};
 /* ============ PLAN FIT RING (2026.12.02-a) ============
    A thin colored ring around a food's photo says how well it fits the plan you're on
    (goalPhase): green = a good fit, amber = fine in its place, red = little help.
@@ -1366,6 +1373,26 @@ function statusInfo(){
   if(mCal<=0){ /* blank slate: no maintenance yet — never claim "on track" on an empty diary */
     cls="unset"; title="Set your goals"; grad="linear-gradient(90deg,#9a9aa6,#c8c8d0)";
     det = "Add your profile in Goals to get a maintenance target — then this bar tracks your zone.";
+  }else if(dg.def>0){
+    /* 2026.12.04-c: a cut. Under the goal is the plan (green); over the goal but under maintenance
+       still loses, just slower (yellow); past maintenance is a gaining day (red). A finished day far
+       under the goal is flagged too: a deficit that deep costs muscle and energy. */
+    const maintX = dg.maint + xw, mW = xw ? "today's burn" : "maintenance";
+    if(eCal <= tCal && dayDone(k) && eCal>0 && eCal < tCal*0.75){
+      cls="cutlow"; title="Well under target"; grad="linear-gradient(90deg,"+mixHex(CLR.bad, CLR.mid, .6)+","+CLR.mid+")";
+      det = Math.round(tCal-eCal).toLocaleString()+" cal under your "+Math.round(tCal).toLocaleString()+" target — a deficit this deep costs muscle and energy. Eat closer to your target";
+    }else if(eCal <= tCal){
+      cls="ontrack"; title="On track"; grad="linear-gradient(90deg,"+mixHex(CLR.mid, CLR.good, .55)+","+CLR.good+")";
+      det = Math.round(tCal-eCal).toLocaleString()+" cal left in today's target · "+Math.round(maintX-eCal).toLocaleString()+" under "+mW+" — losing zone";
+    }else if(eCal <= maintX){
+      cls="cutover"; title="Over today's target"; grad="linear-gradient(90deg,"+mixHex(CLR.bad, CLR.mid, .6)+","+CLR.mid+")";
+      det = Math.round(eCal-tCal).toLocaleString()+" cal over your target, still "+Math.round(maintX-eCal).toLocaleString()+" under "+mW+" — still losing, just slower";
+    }else{
+      cls="cutpast"; title="Past maintenance"; grad="linear-gradient(90deg,"+CLR.bad+","+mixHex(CLR.bad, CLR.mid, .45)+")";
+      det = "+"+Math.round(eCal-maintX).toLocaleString()+" cal over "+mW+" — a gaining day";
+    }
+    if(lowP) det += ". Protein "+pAte+"g of "+pGoal+"g — protein is what keeps a cut from costing muscle";
+    return {cls,title,det,grad,eCal,mCal:maintX,tCal,xw,cut:true};
   }else if(eCal < mCal){
     cls="deficit"; title="Calorie deficit"; grad="linear-gradient(90deg,"+CLR.bad+","+mixHex(CLR.bad, CLR.mid, .45)+")"; /* 2026.12.02-s: red, blending toward yellow */
     const tier = defc>=500 ? "deep enough to stall muscle gain" : defc>=250 ? "big enough to slow gains if it keeps up" : "small gap — closable with a snack";
@@ -1386,6 +1413,19 @@ function renderZoneSheet(){
   const zrow = (color, icon, name, range, html) =>
     `<div class="zonerow"><span class="zdot" style="background:${color}">${icon}</span><div><b>${name} <span class="zrange">${range}</span></b><p>${html}</p></div></div>`;
   const st = statusInfo();
+  if(st.cut){ /* 2026.12.04-c: a cut's zones */
+    const mx = dg.maint + xw;
+    $("zoneBody").innerHTML =
+      `<div class="zonenow"><b>${st.title}</b><p>${st.det}</p></div>` +
+      zrow(CLR.good, ICONS.check, "On track", "up to "+Math.round(tc).toLocaleString()+" cal",
+        "Inside today's target: the deficit your loss rate plans. Hit your protein too; it's what keeps the weight you lose from being muscle.") +
+      zrow(CLR.mid, ICONS.up, "Over target", Math.round(tc).toLocaleString()+" – "+Math.round(mx).toLocaleString()+" cal",
+        "Past your target but still under maintenance, so you're still losing, just slower than planned.") +
+      zrow(CLR.bad, ICONS.warn, "Past maintenance", Math.round(mx).toLocaleString()+"+ cal",
+        "More than you burn: a gaining day. One won't undo a week; the weekly average is what moves the scale.") +
+      `<div class="zonefoot">Zones come from your goals: ${Math.round(dg.maint).toLocaleString()} maintenance${xw ? " + "+Math.round(xw).toLocaleString()+" workout (Apple Health)" : ""} − ${Math.round(dg.def).toLocaleString()} deficit. The bar fills toward your target. A finished day more than 25% under target is flagged: a deficit that deep costs muscle and energy.<br><br>General nutrition research, not medical advice.</div>`;
+    return;
+  }
   $("zoneBody").innerHTML =
     `<div class="zonenow"><b>${st.title}</b><p>${st.det}</p></div>` +
     zrow(CLR.bad, ICONS.warn, "Deficit", "under "+Math.round(m).toLocaleString()+" cal",
@@ -1567,8 +1607,12 @@ function dialFill(el, frac){
 /* 2026.12.02-ad: xw = today's workout extra (Apple Health). It fills orange after maintenance and
    before the surplus, laid over the same arc; with no surplus it's the last stage and turns green
    at the goal. */
-function ringPaint(eCal, mCal, tCal, xw){
+function ringPaint(eCal, mCal, tCal, xw, def){
   xw = mCal>0 && xw>0 ? xw : 0;
+  /* 2026.12.04-c: on a cut the outer arc is the goal (under maintenance) and the right-hand number is the planned deficit */
+  const cut = mCal>0 && def>0, mk = $("maintKH"), sk = $("surpKH");
+  if(mk) mk.textContent = cut ? "GOAL " : "MAINTENANCE ";
+  if(sk) sk.textContent = cut ? "  ·  DEFICIT " : "  ·  SURPLUS ";
   const sGoal = tCal - mCal - xw, hasSur = mCal>0 && sGoal>0;
   const mFrac = mCal>0 ? eCal/mCal : 0, wFrac = xw ? Math.max(eCal-mCal,0)/xw : 0, sFrac = hasSur ? Math.max(eCal-mCal-xw,0)/sGoal : 0;
   dialFill($("ringMaint"), mFrac);
@@ -1584,9 +1628,9 @@ function ringPaint(eCal, mCal, tCal, xw){
   const wl = $("workLblH"), wp = $("workPctH");
   if(wl) wl.textContent = xw ? "  ·  WORKOUT " : "";
   if(wp) wp.textContent = xw ? wPct+"%" : "";
-  const sp = $("surpPctH"); if(sp) sp.textContent = hasSur ? Math.round(sFrac*100)+"%" : mCal>0 ? "OFF" : "–";
+  const sp = $("surpPctH"); if(sp) sp.textContent = cut ? "−"+Math.round(def).toLocaleString() : hasSur ? Math.round(sFrac*100)+"%" : mCal>0 ? "OFF" : "–";
   const ca = $("calArcs");
-  if(ca) ca.setAttribute("aria-label", mPct===null ? "Your calorie goal" : "Maintenance "+mPct+"%"+(xw ? ", workout "+wPct+"%" : "")+(hasSur ? ", surplus "+Math.round(sFrac*100)+"%" : "")+". Your calorie goal");
+  if(ca) ca.setAttribute("aria-label", mPct===null ? "Your calorie goal" : (cut ? "Goal " : "Maintenance ")+mPct+"%"+(xw ? ", workout "+wPct+"%" : "")+(hasSur ? ", surplus "+Math.round(sFrac*100)+"%" : "")+(cut ? ", "+Math.round(def)+" kcal under maintenance" : "")+". Your calorie goal");
 }
 /* 2026.12.02-ad: the orange chip above "Eaten": "+600 workout" (the time is in its label and Gain or lose). A tap leaves it out of
    that day (and back in); the tap stays on the chip, not the helper behind it. */
@@ -1704,7 +1748,9 @@ function weightOutlook(ds){
   const pace = days.length >= 3 ? days.reduce((a,v)=>a+v,0)/days.length : null;
   const dd = S.days && S.days[ds];
   const sick = daySick(ds); /* 2026.12.03-c: a sick day's plan is maintenance: the surplus waits */
-  const plan = sick ? 0 : dayPast(ds) && dd && +dd.maint>0 && +dd.goal>0 ? Math.max(0, +dd.goal - +dd.maint) : (+g.surplus>0 ? +g.surplus : 0);
+  /* 2026.12.04-c: a cut plans a negative balance (the deficit, after the calorie floor) */
+  const plan = sick ? 0 : dayPast(ds) && dd && +dd.maint>0 && +dd.goal>0 ? (+dd.goal - +dd.maint <= -100 ? +dd.goal - +dd.maint : Math.max(0, +dd.goal - +dd.maint))
+    : (typeof effSurplus==="function" ? effSurplus() : (+g.surplus>0 ? +g.surplus : 0));
   let scale = null;
   try { const tr = typeof weightTrend==="function" ? weightTrend() : null; if(tr && tr.rateWk!=null && tr.n>=4 && tr.spanD>=14) scale = tr.rateWk; } catch(e){}
   return {ds, maint, live, extra, burn, eaten, done, bal, dir, sick, lb: bal/KCAL_PER_LB, toEven: done ? 0 : Math.max(0, -bal),
@@ -1755,11 +1801,12 @@ function paintOutlook(){
   }
   const burnTxt = o.extra>0 ? N(o.burn)+' burned ('+N(o.maint)+' + '+N(o.extra)+' extra today)' : N(o.maint)+' burned';
   /* 2026.12.03-c: a sick day (you picked Sick on Energy today): the plan's surplus waits */
-  const sickTxt = o.sick ? '<div class="wo-sub wo-sick">Sick day: your surplus waits, so maintenance is plenty. Eat what you can, fluids first.</div>' : '';
+  const cutting = +(S.goals||{}).surplus<0; /* 2026.12.04-c: on a cut the deficit is what waits */
+  const sickTxt = o.sick ? '<div class="wo-sub wo-sick">Sick day: your '+(cutting ? 'deficit' : 'surplus')+' waits, so maintenance is '+(cutting ? 'the target' : 'plenty')+'. Eat what you can, fluids first.</div>' : '';
   if(!o.done && !(o.eaten>0)){ /* nothing logged yet: "losing 0.7 lb" at breakfast would be noise */
     set("none", "Gain or lose", "Nothing logged",
       '<div class="wo-sub">You burn about '+N(o.maint)+' kcal a day'+(o.extra>0 ? ', '+N(o.burn)+' today with the extra you’ve moved' : '')
-      +(o.plan>0 ? ' · '+N(o.burn+o.plan)+' for your plan ('+W(o.planLbWk)+'/wk)' : '')+'.</div>'+sickTxt
+      +(o.plan ? ' · '+N(o.burn+o.plan)+' for your plan ('+W(o.planLbWk)+'/wk)' : '')+'.</div>'+sickTxt
       +(liveRows.length ? '<div class="wo-rows">'+liveRows.join("")+'</div>' : ''));
     return;
   }
@@ -1768,12 +1815,16 @@ function paintOutlook(){
     : (o.dir==="gain" ? "Gaining" : "Losing");
   const when = o.done ? (isT ? "Today" : "This day") : "If you stop eating now";
   let sub = N(o.eaten)+" eaten − "+burnTxt+" = "+K(o.bal)+" kcal";
-  if(!o.done && o.toEven > 0) sub += " · eat "+Math.round(o.toEven).toLocaleString()+" more to break even";
-  if(!o.done && o.plan > 0 && toPlan > 0) sub += ", "+Math.round(toPlan).toLocaleString()+" for your plan";
+  if(o.plan < 0){ /* 2026.12.04-c: on a cut, "break even" isn't the aim: what's left before the plan's target is */
+    if(!o.done) sub += toPlan > 0 ? " · "+Math.round(toPlan).toLocaleString()+" left for your plan" : " · "+Math.round(o.eaten-(o.burn+o.plan)).toLocaleString()+" over your plan";
+  } else {
+    if(!o.done && o.toEven > 0) sub += " · eat "+Math.round(o.toEven).toLocaleString()+" more to break even";
+    if(!o.done && o.plan > 0 && toPlan > 0) sub += ", "+Math.round(toPlan).toLocaleString()+" for your plan";
+  }
   const rows = ['<div class="wo-row wo-main"><span>'+when+'</span><b>'+W(o.lb, 2)+' · '+K(o.bal)+' kcal</b></div>'].concat(liveRows);
   /* 2026.12.02-l: short labels; the method note folds away */
   if(o.paceLbWk!=null) rows.push('<div class="wo-row"><span>Pace · last '+o.paceDays+' full days'+(o.paceSkipped ? '<small> · '+o.paceSkipped+' partly logged left out</small>' : '')+'</span><b>'+W(o.paceLbWk)+'/wk · '+W(o.paceLbWk*30/7)+'/mo</b></div>');
-  rows.push(o.sick ? '<div class="wo-row"><span>Plan · sick day</span><b>Surplus waits</b></div>'
+  rows.push(o.sick ? '<div class="wo-row"><span>Plan · sick day</span><b>'+(cutting ? 'Deficit' : 'Surplus')+' waits</b></div>'
     : '<div class="wo-row"><span>Plan · '+K(o.plan)+' kcal/day</span><b>'+W(o.planLbWk)+'/wk</b></div>');
   if(o.scaleLbWk!=null) rows.push('<div class="wo-row"><span>Scale trend</span><b>'+W(o.scaleLbWk)+'/wk</b></div>');
   /* the food math and the scale should roughly agree; when they don't, maintenance is the usual suspect */
@@ -1823,7 +1874,7 @@ function renderDiary(){
   const dg = dayDial(k), mCal = dg.m, xw = dg.xw, tCal = dg.t; /* the goals this day was logged under; today: yours (2026.12.02-ae) */
   const left = tCal - t.cal, eCal = t.cal;
   $("progPct").textContent = (tCal>0 ? Math.round(t.cal/tCal*100) : 0)+"%";
-  ringPaint(eCal,mCal,tCal,xw);
+  ringPaint(eCal,mCal,tCal,xw,dg.def);
   paintWorkChip(k, mCal>0);
   /* 2026.11.30-d: with no goal yet (profile incomplete) there is nothing to be "over" —
      the ring used to read "906 over · +906 SUR" on a fresh profile. Labels are spelled out. */
@@ -1831,7 +1882,12 @@ function renderDiary(){
   if(!(tCal>0)){ $("flagKcal").textContent = "No goal yet"; fsur.textContent = ""; fsur.classList.remove("on"); }
   else{
     $("flagKcal").textContent = left >= 0 ? Math.round(left).toLocaleString()+" kcal left" : Math.round(-left).toLocaleString()+" kcal over";
-    if(!(dg.sur>0)){ fsur.textContent = daySick(k) && +g.surplus>0 ? "Sick day" : ""; fsur.classList.remove("on"); } /* maintaining: the surplus line has nothing to say; a sick day says why it's gone (2026.12.03-c) */
+    if(dg.def>0){ /* 2026.12.04-c: a cut: how far under (or over) maintenance the day is */
+      const mx = dg.maint + xw;
+      fsur.textContent = eCal <= mx ? Math.round(mx-eCal).toLocaleString()+" under maint." : "+"+Math.round(eCal-mx).toLocaleString()+" over maint.";
+      fsur.classList.toggle("on", eCal <= mx && eCal >= tCal*0.75);
+    }
+    else if(!(dg.sur>0)){ fsur.textContent = daySick(k) && +g.surplus!==0 ? "Sick day" : ""; fsur.classList.remove("on"); } /* maintaining: the surplus line has nothing to say; a sick day says why it's gone (2026.12.03-c) */
     else if(eCal > mCal+xw){ fsur.textContent = "+"+Math.round(eCal-mCal-xw).toLocaleString()+" surplus"; fsur.classList.add("on"); }
     else { fsur.textContent = Math.round(mCal+xw-eCal).toLocaleString()+" to surplus"; fsur.classList.remove("on"); }
   }
@@ -2017,7 +2073,7 @@ function pickEnergy(i){
   const now = +dd.energy||0, b = now && $("energyDots") && $("energyDots").querySelector('.eface[data-e="'+now+'"]');
   if(b){ b.classList.add("pop"); clearTimeout(pickEnergy.t); pickEnergy.t = setTimeout(closeEnergyPanel, 450); }
   if(sickNow && !wasSick && typeof showToast==="function")
-    showToast("Sick day: soup and easy foods first, surplus waits", "Undo", ()=>{
+    showToast("Sick day: soup and easy foods first, "+(+S.goals.surplus<0 ? "deficit" : "surplus")+" waits", "Undo", ()=>{
       const d2 = S.days[ds]; if(!d2) return;
       if(was) d2.energy = was; else delete d2.energy;
       if(wasSick) d2.sick = 1; else delete d2.sick;
@@ -2072,7 +2128,8 @@ function sickDayHtml(ds){
   const rows = [
     easy.length ? '<b>Meals</b> lean to your easy foods and fluids, like '+esc(easy.slice(0,3).map(f=>f.n).join(", "))+'. Fried, spicy and fizzy foods and alcohol drop out.'
       : '<b>Meals:</b> none of your foods look like sick-day food yet. Add a soup or broth, toast or crackers, rice, bananas, or tea with honey and today’s ideas will use them.',
-    m>0 && +S.goals.surplus>0 ? '<b>Surplus waits:</b> today’s goal is your maintenance, '+N(m)+' kcal. Eat what you can; protein stays.' : '',
+    m>0 && +S.goals.surplus>0 ? '<b>Surplus waits:</b> today’s goal is your maintenance, '+N(m)+' kcal. Eat what you can; protein stays.'
+      : m>0 && +S.goals.surplus<0 ? '<b>Deficit waits:</b> today’s goal is your maintenance, '+N(m)+' kcal. Being ill is no day to diet; protein stays.' : '', /* 2026.12.04-c */
     add ? '<b>Water</b> +'+waterFmt(Math.round(add.ml/HY_ML_OZ))+': a fever raises fluid needs.' : '',
     'Only today, because you picked it. Tap <b>Sick</b> again to undo.'
   ].filter(Boolean);
@@ -2359,7 +2416,9 @@ function openCloseSheet(){
   } else hi = "Log a few more days and this space will read your week back to you.";
   const stat = (v,tg)=> v>=tg ? ["Met","met"] : v>=tg*0.9 ? ["Close","close"] : ["Short",""];
   const xwC = dg.xw; /* 2026.12.02-ad */
-  const cs = tCal>0 ? stat(t.cal, tCal+xwC) : ["—",""];
+  /* 2026.12.04-c: on a cut the target is a ceiling: inside it (75–110%) is Met, past 110% is Over */
+  const cutStat = (v,tg)=> v>tg*1.1 ? ["Over",""] : v>=tg*0.75 ? ["Met","met"] : ["Well under",""];
+  const cs = tCal>0 ? (dg.def>0 ? cutStat(t.cal, tCal+xwC) : stat(t.cal, tCal+xwC)) : ["—",""];
   const ps = pT>0 ? stat(t.p, pT) : ["—",""];
   /* 5-week pace: your measured weight trend first, else your recent eating average.
      Never today's partial log — an empty morning once projected −25 lb. */
@@ -2371,7 +2430,7 @@ function openCloseSheet(){
     proj = '<div class="closerow"><span>5-week pace (your trend)</span><b>'+disp+' lb</b></div>'+
       '<div class="rangenote">From your actual weigh-ins — you\'re running '+sgn+Math.abs(r1(ad.rateWk))+' lb/week lately.</div>';
   } else if(mCal>0 && n>=2){
-    const sur = Math.round(avg - mCal), lb5 = sur*35/3500, sgn = sur>=0 ? "+" : "−";
+    const sur = Math.round(avg - (dg.maint || mCal)), lb5 = sur*35/3500, sgn = sur>=0 ? "+" : "−"; /* 2026.12.04-c: against maintenance, not a cut's goal */
     proj = '<div class="closerow"><span>5-week pace (recent eating)</span><b>'+sgn+Math.abs(r1(lb5))+' lb</b></div>'+
       '<div class="rangenote">If every day looked like your recent average ('+sgn+Math.abs(sur).toLocaleString()+' vs maintenance), that\'s about '+sgn+Math.abs(r1(lb5))+' lb in 5 weeks.</div>';
   }
@@ -2531,7 +2590,7 @@ function adherenceOutlook(){
   const food = adherenceSeries(14).filter(x=>x.foodLogged && x.cal>=Math.max(800, m*0.5)); /* skip half-logged days, like the weight outlook */
   if(food.length<3) return {n:food.length};
   const bal = food.reduce((a,x)=>a+x.cal, 0)/food.length - m;
-  const rate = bal*7/KCAL_PER_LB, plan = (+S.goals.surplus||0)*7/KCAL_PER_LB;
+  const rate = bal*7/KCAL_PER_LB, plan = (typeof effSurplus==="function" ? effSurplus() : (+S.goals.surplus||0))*7/KCAL_PER_LB; /* 2026.12.04-c: after the calorie floor */
   const o = {n:food.length, bal, rate, plan};
   try{
     const c = typeof wgCore==="function" ? wgCore() : null;
@@ -3051,7 +3110,8 @@ function paintZoneArc(st){
     }
   }
   const zn = document.getElementById("zoneName");
-  if(zn) zn.textContent = ({deficit:"DEFICIT", surplus:"PAST MAINTENANCE", ontrack:"ON TRACK", unset:"SET YOUR GOAL"})[st.cls] || "";
+  if(zn) zn.textContent = ({deficit:"DEFICIT", surplus:"PAST MAINTENANCE", ontrack:"ON TRACK", unset:"SET YOUR GOAL",
+    cutlow:"WELL UNDER TARGET", cutover:"OVER TARGET", cutpast:"PAST MAINTENANCE"})[st.cls] || ""; /* 2026.12.04-c: the cut's zones */
   const sp = document.getElementById("statusPill");
   if(sp) sp.setAttribute("aria-label", st.title+": "+Math.round(f*100)+"% of your goal. What the colors mean");
 }

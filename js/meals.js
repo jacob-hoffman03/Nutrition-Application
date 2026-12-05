@@ -172,7 +172,8 @@ function mbBudget(M, ds, st){
    2026.12.01-b: weighted by your goal. On a bulk, falling short costs more than going over
    (the surplus is the point); on a lean bulk, going over costs more and protein counts double;
    on maintain, both sides count about the same. */
-const MB_PHASE_W = {bulk:{over:0.35, under:1.0, prot:0.4}, lean:{over:1.2, under:0.6, prot:0.8}, maintain:{over:1.0, under:0.6, prot:0.4}};
+const MB_PHASE_W = {bulk:{over:0.35, under:1.0, prot:0.4}, lean:{over:1.2, under:0.6, prot:0.8}, maintain:{over:1.0, under:0.6, prot:0.4},
+  cut:{over:1.5, under:0.5, prot:0.9}}; /* 2026.12.04-c: on a cut, going over costs most and protein counts most */
 function mbFit(items, B){
   let kc = 0, p = 0;
   items.forEach(it=>{ kc += it.f.cal*it.usual; p += (it.f.p||0)*it.usual; });
@@ -187,7 +188,7 @@ function mbFit(items, B){
 function mbPhaseBonus(phase, tot, ref){
   if(!(tot.kcal>0)) return 0;
   if(phase==="bulk") return 0.8*Math.min(1.5, tot.kcal/Math.max(400, ref||600));
-  if(phase==="lean") return 2.5*Math.min(0.5, tot.p*4/tot.kcal);
+  if(phase==="lean" || phase==="cut") return 2.5*Math.min(0.5, tot.p*4/tot.kcal); /* 2026.12.04-c: a cut favors protein per calorie too */
   return 0;
 }
 /* grow a meal from a protein: add the food you most often pair with it for each spot on the plate */
@@ -524,7 +525,7 @@ function dayPlan(ds){
     if(!c || sum("kcal")+c.f.cal*stepOf(c) > K*1.06) break;
     c.serv = round2(c.serv + stepOf(c));
   }
-  const loK = sick ? 0.8 : phase==="bulk" ? 0.98 : 0.95, hiK = sick ? 1.0 : phase==="bulk" ? 1.05 : phase==="lean" ? 1.02 : 1.04;
+  const loK = sick ? 0.8 : phase==="bulk" ? 0.98 : 0.95, hiK = sick ? 1.0 : phase==="bulk" ? 1.05 : phase==="lean" ? 1.02 : phase==="cut" ? 1.0 : 1.04; /* a cut's target is a ceiling */
   const adj = all.filter(it=>it.role!=="veg" && it.role!=="sauce");
   const grow = ()=>{
     for(let n=0; n<60 && sum("kcal")<K*loK; n++){
@@ -588,9 +589,10 @@ function dayPlan(ds){
     }
   });
   const total = out.reduce((a,m)=>({kcal:a.kcal+m.kcal, p:a.p+m.p, c:a.c+m.c, f:a.f+m.f}), {kcal:0,p:0,c:0,f:0});
-  const why = sick ? "Sick day: easy foods and fluids from your own foods, sized to your maintenance. Your surplus waits, so eat what you can."
+  const why = sick ? "Sick day: easy foods and fluids from your own foods, sized to your maintenance. Your "+(phase==="cut" ? "deficit" : "surplus")+" waits, so eat what you can."
     : phase==="bulk" ? "Bulk: the biggest portions go to your most calorie-dense foods so the surplus is easy to eat."
     : phase==="lean" ? "Lean bulk: protein first, from your leanest foods, inside a small surplus."
+    : phase==="cut" ? "Cut: protein first, from your leanest foods, sized to stay inside your calorie target so the weight you lose is fat, not muscle."
     : "Maintain: plates close to your macro split, sized to your calories.";
   return {phase, label, sick, K:Math.round(K), P:Math.round(P), meals:out, total, why, logged:MB_SLOTS.filter(m=>(ms[m]||[]).length)};
 }

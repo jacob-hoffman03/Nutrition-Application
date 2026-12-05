@@ -1073,7 +1073,7 @@ function hlTodayCard(t){
   const o = typeof weightOutlook==="function" ? weightOutlook(t.ds) : null;
   if(o && !o.need && o.plan!=null){
     const goal = o.burn + o.plan, left = Math.round(goal - o.eaten);
-    html += '<div class="hl-frow hl-tdfuel"><span><b>'+(left>0 ? 'Eat about '+hlFmt(left)+' more today' : left<0 ? hlFmt(-left)+' over today’s target' : 'Right on today’s target')+'</b><span>'
+    html += '<div class="hl-frow hl-tdfuel"><span><b>'+(left>0 ? (o.plan<0 ? 'Up to '+hlFmt(left)+' more today' : 'Eat about '+hlFmt(left)+' more today') : left<0 ? hlFmt(-left)+' over today’s target' : 'Right on today’s target')+'</b><span>' /* 2026.12.04-c: a cut's target is a ceiling */
       + hlFmt(o.eaten)+' eaten of '+hlFmt(goal)+(o.extra>0 ? ' (your '+hlFmt(o.maint+o.plan)+' goal + '+hlFmt(o.extra)+' workout, as on the dial)' : t.extra>0 ? ' for your plan · workout left out' : ' for your plan')+'</span></span></div>';
   }
   if(t.ae==null && hlAWAny) html += '<div class="hl-note">Your watch’s calories for today aren’t in this export yet. Open the Fitness app on your iPhone so your watch syncs, then export again.</div>';

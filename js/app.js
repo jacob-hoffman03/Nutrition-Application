@@ -122,7 +122,7 @@ function gotoFoods(meal){
 function gapFoods(){
   const k = viewDate(), t = totals(k), g = S.goals;
   const mCal = g.maintenance>0 ? g.maintenance : 0;
-  const tCal = mCal + (g.surplus>0 ? g.surplus : 0);
+  const tCal = mCal>0 ? goalTotal() : 0; /* 2026.12.04-c: a cut's goal is under maintenance */
   const calRem = Math.max(0, tCal - t.cal), pRem = Math.max(0, (g.protein||0) - t.p);
   const gap = macroGap();
   const key = gap ? gap.key : "p", gkLabel = gap ? gap.label : "protein";
@@ -1367,8 +1367,9 @@ function targetRateBand(){
   /* 2026.11.25-c: your own weight (7-day weigh-in average), never an assumed
      150 lb; no surplus = maintenance band, not a 0%-exactly target */
   const m = S.goals.mode, w = goalWeight().lb;
-  const s = S.goals.surplus>0 ? S.goals.surplus : 0;
-  if(m==="maintain" || !(s>0) || !(w>0)) return [-0.15, 0.15];
+  const s = effSurplus(); /* 2026.12.04-c: a deficit has its own (negative) band */
+  if(m==="maintain" || !s || !(w>0)) return [-0.15, 0.15];
+  if(s<0){ const r = s*7/3500/w*100; return [r*1.4, r*0.6]; }
   if(s>0){
     /* 2026.09.25-d: derive the band from the prescribed surplus so it always
        contains the app's own projection — a +15% bulk at 123 lb projects
@@ -1451,18 +1452,32 @@ function goalWeight(){
 /* Trend from weigh-ins: halves-by-date split so the two windows never overlap (same method as Calorie Check).
    2026 graph-UX refresh: rates are computed on the 7-day moving average ("trend weight",
    Happy Scale/Libra/MacroFactor convention) — raw daily noise (±1-2%) misleads. Falls back
-   to raw when too sparse for a trend. Display stats (hi/lo/change) stay on raw. */
+   to raw when too sparse for a trend. Display stats (hi/lo/change) stay on raw.
+   2026.12.04-c: the rate reads your last 4 weeks (RATE_DAYS), the window the Calorie Check and
+   learned maintenance use. It used to average your whole history, so after 3 months of gaining
+   and a month flat it still said "+0.5 lb/wk", and the checks and Auto-tune acted on that. A
+   short history (under 4 weeks) is read whole, as before. n and spanD describe the rate's window;
+   change and allSpanD describe everything logged. */
+const RATE_DAYS = 28;
 function weightTrend(){
   const ws = goodWeights().good;
   if(ws.length < 2) return null;
   const T = p => new Date(p.d+"T12:00:00").getTime();
-  const ma = trendMA(ws).filter(m=>m.n>=2);
-  const rs = ma.length>=3 ? ma : ws;
-  const spanD = Math.max(1, Math.round((T(rs[rs.length-1])-T(rs[0]))/86400000));
+  const span = a => a.length ? Math.max(1, Math.round((T(a[a.length-1])-T(a[0]))/86400000)) : 0;
+  const ma = trendMA(ws).filter(m=>m.n>=2); /* averaged over the full lookback, so a window's first point still has its 7 days */
+  const cut = T(ws[ws.length-1]) - RATE_DAYS*86400000;
+  const inWin = a => a.filter(p=>T(p) >= cut);
+  const maW = inWin(ma), wsW = inWin(ws);
+  const rs = (maW.length>=3 && span(maW)>=14) ? maW
+    : (wsW.length>=3 && span(wsW)>=14) ? wsW          /* weekly weigh-ins: too sparse for the 7-day average */
+    : (ma.length>=3 ? ma : ws);                         /* under 4 weeks of data, or too few lately: all of it */
+  const spanD = span(rs);
+  const t0 = T(rs[0]) - (rs===maW || rs===ma ? 6*86400000 : 0), t1 = T(rs[rs.length-1]);
+  const n = ws.filter(p=>T(p)>=t0 && T(p)<=t1).length; /* weigh-ins behind the rate */
   const rateWk = halvesRate(rs);
   const vals = ws.map(p=>p.w);
-  return {rateWk, daily: rateWk==null?null:rateWk/7, change: ws[ws.length-1].w-ws[0].w, spanD,
-          hi: Math.max(...vals), lo: Math.min(...vals), n: ws.length,
+  return {rateWk, daily: rateWk==null?null:rateWk/7, change: ws[ws.length-1].w-ws[0].w, spanD, allSpanD: span(ws),
+          hi: Math.max(...vals), lo: Math.min(...vals), n, nAll: ws.length, pts: rs,
           disp: {hi: wDisp(Math.max(...vals)), lo: wDisp(Math.min(...vals)), change: wDisp(ws[ws.length-1].w-ws[0].w)}};
 }
 /* ============ ANALYTICS ENGINE — one data layer for compound metrics ============
@@ -1552,10 +1567,9 @@ function trendState(){
    the early-half and recent-half trend rates: when the pace itself is wobbly,
    the range widens honestly instead of pretending precision. */
 function rateConfidence(){
-  const ws = goodWeights().good;
-  if(ws.length < 4) return null;
-  const ma = trendMA(ws).filter(m=>m.n>=2);
-  if(ma.length < 4) return null;
+  const wt = weightTrend(); /* 2026.12.04-c: the same 4-week window as the rate itself */
+  const ma = wt && wt.pts;
+  if(!ma || wt.n < 4 || ma.length < 4) return null;
   const T = p => new Date(p.d+"T12:00:00").getTime();
   const mid = (T(ma[0])+T(ma[ma.length-1]))/2;
   const early = ma.filter(p=>T(p)<=mid), recent = ma.filter(p=>T(p)>mid);
@@ -1572,8 +1586,8 @@ function rateConfidence(){
    lower goal or a gain goal on Maintain says so plainly. */
 const WG_AT = 0.5; /* lb either side that counts as "at goal" */
 function weightPlan(){
-  const g = S.goals, r = (g.maintenance>0 && g.surplus>0) ? g.surplus*7/3500 : 0;
-  return {rateWk:r, label: !(g.maintenance>0) ? "No plan yet" : r<=0 ? "Maintain" : r<=0.55 ? "Lean bulk" : "Bulk"};
+  const g = S.goals, r = g.maintenance>0 ? effSurplus()*7/3500 : 0; /* 2026.12.04-c: a deficit plans a loss */
+  return {rateWk:r, label: !(g.maintenance>0) ? "No plan yet" : r<0 ? "Cut" : r===0 ? "Maintain" : r<=0.55 ? "Lean bulk" : "Bulk"};
 }
 function wgCore(){
   const g = S.goals.weight>0 ? S.goals.weight : 0, ws = goodWeights().good, cur = curBodyWeight();
@@ -1593,14 +1607,15 @@ function weightGoalState(){
   const o = Object.assign({}, c, {rate:st.rateWk, conf:st.conf, plan, status:"none", planNote:""});
   if(!c.set || !(c.cur>0)) return o;
   if(c.reached){ o.status = "reached"; return o; }
-  if(c.need<0) o.planNote = plan.rateWk>0
-    ? "Your calorie plan ("+plan.label+", +"+wDisp(plan.rateWk).toFixed(1)+" "+wu+"/wk) adds weight, so it works against a lower goal. Fuel's calorie goals go no lower than maintenance."
-    : "Fuel's calorie goals go no lower than maintenance, so the plan won't take you down to this goal.";
-  else if(c.need>0 && !(plan.rateWk>0)) o.planNote = S.goals.maintenance>0
-    ? "You're set to Maintain. Pick a gain rate on the Calorie Goal page to head toward this goal."
-    : "Set up your calorie goal to plan a pace toward this goal.";
-  if(c.need>0 && plan.rateWk>0){
-    o.planWeeks = Math.ceil(Math.abs(c.toGo)/plan.rateWk);
+  /* 2026.12.04-c: a lower goal is planned with a loss rate (the cut), the same way a higher one is */
+  if(c.need<0 && !(plan.rateWk<0)) o.planNote = !(S.goals.maintenance>0) ? "Set up your calorie goal to plan a pace toward this goal."
+    : plan.rateWk>0 ? "Your calorie plan ("+plan.label+", +"+wDisp(plan.rateWk).toFixed(1)+" "+wu+"/wk) adds weight, so it works against a lower goal. Pick a loss rate on the Calorie Goal page."
+    : "You're set to Maintain. Pick a loss rate on the Calorie Goal page to head down to this goal.";
+  else if(c.need>0 && !(plan.rateWk>0)) o.planNote = !(S.goals.maintenance>0) ? "Set up your calorie goal to plan a pace toward this goal."
+    : plan.rateWk<0 ? "Your calorie plan (Cut, "+fmtRate(plan.rateWk)+" "+wu+"/wk) takes weight off, so it works against a higher goal. Pick a gain rate on the Calorie Goal page."
+    : "You're set to Maintain. Pick a gain rate on the Calorie Goal page to head toward this goal.";
+  if(c.need!==0 && Math.sign(plan.rateWk)===c.need){
+    o.planWeeks = Math.ceil(Math.abs(c.toGo)/Math.abs(plan.rateWk));
     o.planEta = new Date(addDays(todayStr(), o.planWeeks*7)+"T12:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric"});
   }
   if(st.conf!=="solid" || st.rateWk==null) o.status = "building";
@@ -1615,7 +1630,7 @@ function goalProjection(){
   if(s.reached) return {ok:false, atGoal:true, why: s.past>WG_AT
     ? "Goal reached, and you're "+wDisp(s.past).toFixed(1)+" "+wu+" past it. Set a new goal to keep going."
     : "At goal. Set a new one to keep going."};
-  const planTxt = s.planWeeks ? " At your plan's pace (+"+wDisp(s.plan.rateWk).toFixed(1)+" "+wu+"/wk) that's around "+s.planEta+"." : "";
+  const planTxt = s.planWeeks ? " At your plan's pace ("+fmtRate(s.plan.rateWk)+" "+wu+"/wk) that's around "+s.planEta+"." : "";
   if(s.status==="building") return {ok:false, why:"Log your weight for 2+ weeks (at least 4 weigh-ins) and this estimates your arrival from your real pace."+planTxt};
   if(s.status==="flat") return {ok:false, why:"Your trend is flat right now, so there's no pace to project yet."+(s.planNote ? " "+s.planNote : planTxt)};
   if(s.status==="away") return {ok:false, why:"Your trend ("+fmtRate(s.rate)+" "+wu+"/wk) is moving away from this goal."+(s.planNote ? " "+s.planNote : "")};
@@ -1638,7 +1653,10 @@ function goalProjection(){
     if(st.rateWk > 1.0) paceWarn = "Gaining fast — over ~1 lb/wk on a bulk usually adds more fat than muscle. Consider trimming the surplus a little.";
     else if(st.rateWk < 0.15) paceWarn = "Gaining slower than a lean-bulk pace (~0.25–0.5 lb/wk). If this holds, the surplus may need a bump.";
   } else {
-    if(sp > 1.5) paceWarn = "Losing fast: over ~1.5 lb/wk risks muscle loss.";
+    /* 2026.12.04-c: past 1% of body weight a week a cut costs muscle (Helms 2014); 1.5 lb/wk stays as the cap for big bodies */
+    const fast = Math.min(1.5, Math.max(0.5, 0.01*(s.cur||0)));
+    if(sp > fast) paceWarn = "Losing fast: over "+wDisp(fast).toFixed(1)+" "+wu+"/wk (about 1% of your weight) risks muscle loss. Consider eating a little more.";
+    else if(sp < 0.15) paceWarn = "Losing slower than a steady cut (~0.5–1% of your weight a week). If this holds for 2–3 weeks, the deficit may need to grow.";
   }
   return {ok:true, etaWeeks, wkLo, wkHi, rangeTxt, paceWarn, etaDs, etaDate, rateWk:st.rateWk, toGo};
 }
@@ -1764,7 +1782,7 @@ function suggestedMilestone(){
   if(dir===0) return null;
   const maint = S.goals.maintenance>0 ? S.goals.maintenance : 0;
   const gap = goalTotal()-maint; /* kcal/day: surplus (+) or deficit (−) */
-  const MODE_LABEL = {lean:"Lean Bulk", bulk:"Bulk", maintain:"Maintain", custom:"Custom"};
+  const MODE_LABEL = {lean:"Lean Bulk", bulk:"Bulk", maintain:"Maintain", cut:"Cut", custom:"Custom"};
   let lbWk, basis;
   if(dir>0){
     if(gap>0){ lbWk = gap*7/3500; basis = "surplus"; }
@@ -1948,7 +1966,7 @@ function paintWtAnalysis(){
   const tr = weightTrend(), f1 = v => (v>=0?"+":"")+wDisp(v).toFixed(1);
   stats.innerHTML = tr ? [
       [tr.daily==null?"—":f1(tr.daily)+" "+wu,"Daily rate"],
-      [f1(tr.change)+" "+wu,"Change · "+tr.spanD+"d"],
+      [f1(tr.change)+" "+wu,"Change · "+tr.allSpanD+"d"], /* all of your weigh-ins; the rate reads the last 4 weeks */
       [wDisp(tr.hi).toFixed(1)+" "+wu,"Highest"],
       [wDisp(tr.lo).toFixed(1)+" "+wu,"Lowest"]
     ].map(x=>`<div class="stat2"><b>${x[0]}</b><span>${x[1]}</span></div>`).join("")
@@ -1979,7 +1997,7 @@ function paintCalCheck(){
   const T = p => new Date(p.d+"T12:00:00").getTime();
   const cut4 = T({d:todayStr()}) - 28*864e5;
   const ws = goodWeights().good.filter(p=>T(p)>=cut4);
-  if(ws.length < 4){ out.textContent = "Log your weight for 2+ weeks (at least 4 weigh-ins in the last 4 weeks) and this compares your real rate of gain against your target."; setV("Needs data"); return; }
+  if(ws.length < 4){ out.textContent = "Log your weight for 2+ weeks (at least 4 weigh-ins in the last 4 weeks) and this compares your real rate of change against your target."; setV("Needs data"); return; }
   const spanD = Math.round((T(ws[ws.length-1])-T(ws[0]))/86400000);
   if(spanD < 14){ out.textContent = "Need weigh-ins spanning 2+ weeks ("+spanD+"d so far). Daily weight swings ±1–2%, so 2–3 weeks reveals the real trend."; setV("Needs data"); return; }
   /* Split the span into halves by date (not by count) so the two windows never overlap. */
@@ -2004,11 +2022,14 @@ function paintCalCheck(){
      90% of the calorie goal means the food — not the target — is the problem. */
   const goal = goalTotal(), avgC = avgCompleteIntake();
   const underAte = suggest>0 && goal>0 && avgC!=null && avgC < 0.9*goal;
+  /* 2026.12.04-c: the same rule the other way: moving too fast (or, on a cut, too slowly) while
+     complete days average over 110% of the goal is the food, not the target */
+  const overAte = suggest<0 && goal>0 && avgC!=null && avgC > 1.1*goal;
   /* 2026.12.03: with "Adjust from my data" on, the goal already follows this data every day, so
      there's nothing to apply by hand (a manual nudge on top would count the same gap twice) */
   const cbOn = S.goals.calib !== false && S.goals.maintenance>0;
   const ci = S.goals.calibInfo || {};
-  if(cbOn && suggest && !underAte){
+  if(cbOn && suggest && !underAte && !overAte){
     msg += (suggest>0 ? "Below target. " : "Above target. ") + (ci.state==="ok"
       ? "Your goal already adjusts from your log and weigh-ins ("+(ci.adj>=0?"+":"−")+Math.abs(ci.adj||0)+" kcal today). Give it 2–3 weeks."
       : ci.state==="low" || ci.state==="high"
@@ -2022,6 +2043,8 @@ function paintCalCheck(){
     msg += "On target — hold steady and re-check in 2–3 weeks.";
   } else if(underAte){
     msg += "Below target — but your complete days average "+Math.round(avgC).toLocaleString()+" kcal, under 90% of your "+Math.round(goal).toLocaleString()+" kcal goal. Hit the goal first; raising the target won't help until the food is actually eaten.";
+  } else if(overAte){
+    msg += "Above target — but your complete days average "+Math.round(avgC).toLocaleString()+" kcal, over 110% of your "+Math.round(goal).toLocaleString()+" kcal goal. Stick to the goal first; lowering the target won't help while the days run over it.";
   } else if(sinceT < 21){
     msg += (suggest>0?"Below target. ":"Above target. ")+"Maintenance was tuned on "+lastT+" — give it 2–3 weeks before changing again.";
   } else {
@@ -2030,7 +2053,7 @@ function paintCalCheck(){
   }
   out.textContent = msg;
   setV(!suggest ? "On target" : (suggest>0 ? "Below target" : "Above target"));
-  if(suggest && sinceT >= 21 && !underAte){
+  if(suggest && sinceT >= 21 && !underAte && !overAte){
     wrap.style.display = "";
     btn.textContent = "Apply "+(suggest>0?"+":"−")+Math.abs(suggest)+" kcal/day";
     btn.onclick = ()=>{
@@ -2038,15 +2061,19 @@ function paintCalCheck(){
          commitGoals() re-derived the surplus and silently reverted it, and lastAutoTune
          was never written, so the 21-day cooldown above was dead. Now: switch to a
          custom surplus (same "custom" mode switch as before, plus surplusMode), clamp
-         at 0, and stamp the tune date the cooldown reads. */
-      const eff = Math.max(0, Math.round((S.goals.surplus||0) + suggest));
-      const applied = eff - (S.goals.surplus||0);
+         at 0, and stamp the tune date the cooldown reads.
+         2026.12.04-c: on a cut the deficit grows or shrinks instead (down to the calorie floor);
+         a gain or maintain plan still stops at 0. The cut keeps its mode label. */
+      const cur = effSurplus(), cutting = cur < 0;
+      const lo = cutting ? Math.min(0, Math.round(calFloor() - S.goals.maintenance)) : 0;
+      const eff = Math.max(lo, Math.min(cutting ? 0 : Infinity, Math.round(cur + suggest)));
+      const applied = eff - cur;
       S.goals.surplus = eff;
-      S.goals.mode = "custom";
+      S.goals.mode = cutting ? "cut" : "custom";
       S.goals.surplusMode = "custom";
       S.goals.lastAutoTune = todayStr();
       autoDeriveMacros();
-      S.goals.autoNote = "Calibration "+todayStr()+": surplus "+(applied>=0?"+":"−")+Math.abs(applied)+" kcal based on your weight trend."+(applied!==suggest ? " (Floored at 0 — a surplus can't go negative.)" : "");
+      S.goals.autoNote = "Calibration "+todayStr()+": "+(cutting ? "deficit " : "surplus ")+(applied>=0?"+":"−")+Math.abs(applied)+" kcal based on your weight trend."+(applied!==suggest ? (cutting ? " (Held at your "+calFloor().toLocaleString()+" kcal floor, or at maintenance.)" : " (Floored at 0 — a surplus can't go negative.)") : "");
       save(); renderGoals(); renderProgress(); renderDiary(); paintCalCheck();
     };
   }
@@ -2423,7 +2450,7 @@ function barKeyHTML(goalTxt, hitTxt, isLimit){
 const WK_LIMIT_SOD = 2300;
 const wkWaterK = () => waterMet() ? ML_PER_FLOZ : 1;
 const WK_METRICS = {
-  cal: {lbl:"Calories", unit:()=>"kcal", get:t=>t.cal, has:t=>t.foodLogged, goal:ds=>dayGoal(ds), line:()=>goalTotal(), fmt:v=>Math.round(v).toLocaleString()},
+  cal: {lbl:"Calories", unit:()=>"kcal", get:t=>t.cal, has:t=>t.foodLogged, goal:ds=>dayGoal(ds), line:()=>goalTotal(), fmt:v=>Math.round(v).toLocaleString(), cut:true},
   p:   {lbl:"Protein", unit:()=>"g", get:t=>t.p, has:t=>t.foodLogged, goal:ds=>+dayMacGoals(ds).p||0, line:()=>+S.goals.protein||0, fmt:v=>String(Math.round(v))},
   c:   {lbl:"Carbs", unit:()=>"g", get:t=>t.c, has:t=>t.foodLogged, goal:ds=>+dayMacGoals(ds).c||0, line:()=>+S.goals.carbs||0, fmt:v=>String(Math.round(v))},
   f:   {lbl:"Fat", unit:()=>"g", get:t=>t.f, has:t=>t.foodLogged, goal:ds=>+dayMacGoals(ds).f||0, line:()=>+S.goals.fat||0, fmt:v=>String(Math.round(v))},
@@ -2439,8 +2466,11 @@ function weekMetricStats(days, tots, key){
   const m = WK_METRICS[key];
   const rows = days.map((x, i)=>{
     const t = tots[i], v = m.get(t)||0, has = m.has(t) && !x.locked, g = has ? m.goal(x.k) : 0;
+    /* 2026.12.04-c: a cut day's calories are on goal inside the target (75–110%, as in the weekly
+       review) and red past 110%, like a limit */
+    const cut = !!m.cut && has && g>0 && dayDial(x.k).def>0;
     return {k:x.k, v, has, g, done:dayDone(x.k), locked:x.locked, future:x.future,
-      hit: has && g>0 && (m.limit ? v<=g : v>=g*0.9), over: has && !!m.limit && v>g};
+      hit: has && g>0 && (cut ? v<=g*1.1 && v>=g*0.75 : m.limit ? v<=g : v>=g*0.9), over: has && (cut ? v>g*1.1 : !!m.limit && v>g)};
   });
   const all = rows.filter(r=>r.has), fin = all.filter(r=>r.done);
   return {rows, all, fin,
@@ -2647,17 +2677,22 @@ function weeklyReviewData(){
      averaged Monday with half of today, and today was always the "worst day". Each day is judged
      against the goal it was logged under (dayGoal). Locked days stay out (2026.10.08-f). */
   const st0 = dayDone(todayStr()) ? 0 : 1, logged = [];
-  for(let i=st0+6;i>=st0;i--){ const ds = addDays(todayStr(),-i); if(isLocked(ds)) continue; const t = dayTotals(ds); if(t.cal>0) logged.push({k:ds, cal:t.cal, p:t.p, g:dayGoal(ds), pg:dayMacGoals(ds).p}); }
+  for(let i=st0+6;i>=st0;i--){ const ds = addDays(todayStr(),-i); if(isLocked(ds)) continue; const t = dayTotals(ds); if(t.cal>0) logged.push({k:ds, cal:t.cal, p:t.p, g:dayGoal(ds), pg:dayMacGoals(ds).p, cut:dayDial(ds).def>0}); }
   if(logged.length < 3) return {ok:false};
   const pGoal = S.goals.protein||0;
   const goal = logged.reduce((a,x)=>a+x.g,0)/logged.length; /* the goal these days were judged against */
   const avgCal = logged.reduce((a,x)=>a+x.cal,0)/logged.length;
   const pHit = pGoal>0 ? logged.filter(x=>x.p>=(x.pg||pGoal)*0.9).length : 0;
   /* 2026.09.30-b: adherence (days at 90%+ of goal) + best/worst day by % of goal */
-  const adhHit = logged.filter(x=>x.g>0 && x.cal>=x.g*0.9).length;
+  /* 2026.12.04-c: a cut day is on goal inside its target (75–110% of it): over the target isn't
+     adherence there, and far under costs muscle. Its best day is the closest one, over counting double. */
+  const onGoal = x => x.g>0 && (x.cut ? x.cal<=x.g*1.1 && x.cal>=x.g*0.75 : x.cal>=x.g*0.9);
+  const adhHit = logged.filter(onGoal).length;
+  const cutWk = logged.filter(x=>x.cut).length*2 > logged.length;
   const wday = k=>new Date(k+"T12:00:00").toLocaleDateString(undefined,{weekday:"short"});
+  const dayKey = x => { const r = x.cal/x.g; return x.cut ? -Math.abs(r-1) - Math.max(0, r-1) : r; };
   let best=null, worst=null;
-  if(goal>0 && logged.length){ const by=logged.filter(x=>x.g>0).sort((a,b)=>(a.cal/a.g)-(b.cal/b.g)); worst=by[0]; best=by[by.length-1]; }
+  if(goal>0 && logged.length){ const by=logged.filter(x=>x.g>0).sort((a,b)=>dayKey(a)-dayKey(b)); worst=by[0]; best=by[by.length-1]; }
   let wtChg = null;
   const ws = goodWeights().good; /* 2026.12.03: a one-off reading isn't a week's change */
   if(ws.length>=2){
@@ -2674,20 +2709,29 @@ function weeklyReviewData(){
   const wu = wUnit();
   const st = trendState();
   /* 2026.12.02-l: one short line, the action first */
-  if(goal>0 && avgCal < goal*0.9)
+  const es = effSurplus();
+  if(cutWk && goal>0 && avgCal > goal*1.1) /* 2026.12.04-c: the cut's own tips */
+    tip = "About "+Math.round(avgCal-goal).toLocaleString()+" kcal a day over your target — trim a snack or a drink to keep the loss going.";
+  else if(cutWk && goal>0 && avgCal < goal*0.75)
+    tip = "About "+Math.round(goal-avgCal).toLocaleString()+" kcal a day under your target — that deep a deficit costs muscle. Eat closer to it.";
+  else if(!cutWk && goal>0 && avgCal < goal*0.9)
     tip = "Add ~"+Math.round(goal-avgCal).toLocaleString()+" kcal a day — a shake or a snack closes the gap.";
   else if(pGoal>0 && pHit/logged.length < 0.7)
-    tip = "Protein hit "+pHit+" of "+logged.length+" days — aim for 30–40 g at each meal.";
-  else if(st.conf==="solid" && Math.abs(st.rateWk)<0.15 && logged.length>0 && adhHit/logged.length>=0.7 && S.goals.surplus>0)
+    tip = "Protein hit "+pHit+" of "+logged.length+" days — aim for 30–40 g at each meal"+(cutWk ? "; on a cut it's what keeps your muscle." : ".");
+  else if(st.conf==="solid" && Math.abs(st.rateWk)<0.15 && logged.length>0 && adhHit/logged.length>=0.7 && es>0 && !cutWk)
     tip = "Weight is flat at "+Math.round(adhHit/logged.length*100)+"% adherence — raise the goal (see Autopilot).";
-  else if(wtChg!=null && wtChg < -0.2 && S.goals.weight > curBodyWeight())
+  else if(st.conf==="solid" && st.rateWk>-0.15 && logged.length>0 && adhHit/logged.length>=0.7 && es<0 && cutWk) /* the week was eaten on the cut, not before it */
+    tip = "Weight isn't dropping at "+Math.round(adhHit/logged.length*100)+"% adherence — lower the goal a little (see Autopilot).";
+  else if(es>0 && wtChg!=null && wtChg < -0.2 && S.goals.weight > curBodyWeight())
     tip = "Down "+wDisp(Math.abs(wtChg)).toFixed(1)+" "+wu+" while bulking — eat to goal for 7 days, then re-check.";
-  else if(wtChg!=null && wtChg > 1.5)
+  else if(es<0 && wtChg!=null && curBodyWeight()>0 && wtChg < -Math.max(1.5, curBodyWeight()*0.015))
+    tip = "Down "+wDisp(Math.abs(wtChg)).toFixed(1)+" "+wu+" this week — faster than a cut should go. Early weeks are partly water; if it keeps up, eat a little more.";
+  else if(es>=0 && wtChg!=null && wtChg > 1.5)
     tip = "Up "+wDisp(wtChg).toFixed(1)+" "+wu+" this week — a slightly smaller surplus keeps it lean.";
   else
     tip = "Solid week — keep it going.";
   return {ok:true, n:logged.length, avgCal:Math.round(avgCal), goal:Math.round(goal),
-          pHit, pGoal:Math.round(pGoal), wtChg, tip,
+          pHit, pGoal:Math.round(pGoal), wtChg, tip, cut:cutWk,
           adh:logged.length?Math.round(adhHit/logged.length*100):0,
           best:best?{d:wday(best.k),pct:Math.round(best.cal/best.g*100)}:null,
           worst:worst?{d:wday(worst.k),pct:Math.round(worst.cal/worst.g*100)}:null,
@@ -2711,7 +2755,7 @@ function paintWeeklyReview(){
   box.classList.add("wosqs");
   box.innerHTML = [
     uiSq("Avg intake", r.avgCal.toLocaleString()+"<small> kcal</small>", closeTo(pct), pct+"% of your goal"),
-    uiSq("Days on goal", onDays+"<small>/"+r.n+"</small>", r.n ? onDays/r.n*100 : 0, "at 90%+ of the goal"), /* 2026.12.02-ae: the count is 90%+ (like the chart's tinted days and the Goal days checks); it said ±10% */
+    uiSq("Days on goal", onDays+"<small>/"+r.n+"</small>", r.n ? onDays/r.n*100 : 0, r.cut ? "inside your target" : "at 90%+ of the goal"), /* 2026.12.02-ae: the count is 90%+ (like the chart's tinted days and the Goal days checks); it said ±10% */
     uiSq("Protein days", r.pGoal>0 ? r.pHit+"<small>/"+r.n+"</small>" : "—", r.pGoal>0 && r.n ? r.pHit/r.n*100 : null, r.pGoal>0 ? "hit "+r.pGoal+" g" : "set a protein goal"),
     uiSq("Trend weight", r.wtChg==null ? "—" : (r.wtChg>=0?"+":"−")+wDisp(Math.abs(r.wtChg)).toFixed(1)+"<small> "+wu+"/wk</small>", null, r.wtChg==null ? "needs weigh-ins" : "from your weigh-ins"),
     r.best ? uiSq("Best day", r.best.d+"<small> "+r.best.pct+"%</small>", null, "worst "+r.worst.d+" "+r.worst.pct+"%") : "",
@@ -2954,7 +2998,28 @@ document.getElementById("wtGoalEditClear").onclick = ()=>{
 document.getElementById("wtGoalEditCancel").onclick = closeWtGoalEdit;
 
 /* ============ GOALS VIEW ============ */
-function goalTotal(){ return (S.goals.maintenance>0) ? Math.round(S.goals.maintenance) + (S.goals.surplus>0?S.goals.surplus:0) : 0; }
+/* ============ LOSING WEIGHT: THE CUT (2026.12.04-c) ============
+   Fuel was built for gaining, and a goal could never go under maintenance: goalTotal() dropped a
+   negative surplus, so anyone trying to lose weight was told to eat at maintenance. A negative
+   surplus is now a deficit, and the loss rates (−0.5 / −1.0 lb a week) sit next to the gain rates.
+   - Pace: 0.5–1% of body weight a week keeps most of the muscle (Helms et al. 2014; Garthe et
+     al. 2011); faster is flagged on the Calorie Goal page.
+   - Floor: never under 1,200 kcal a day (women) or 1,500 (men) — the lowest intake advised
+     without a doctor's supervision (NIH/NHLBI; Harvard Health). A deficit that would go lower
+     stops at the floor, and the page says so.
+   - Protein stays at 2.2 g/kg (capped at BMI 30): high protein is what protects muscle in a
+     deficit (Helms 2014: 2.3–3.1 g/kg of lean mass; ISSN 2017). */
+function calFloor(){ const sx = ((S.goals||{}).profile||{}).sex; return (sx==="male" || sx==="m") ? 1500 : 1200; }
+function goalTotal(){
+  const g = S.goals, m = +g.maintenance||0;
+  if(!(m>0)) return 0;
+  const s = +g.surplus||0, mr = Math.round(m);
+  if(s >= 0) return mr + s;
+  return Math.round(Math.max(Math.min(mr, calFloor()), mr + s)); /* a deficit stops at the floor */
+}
+/* the surplus (+) or deficit (−) the goal really carries, after the floor */
+function effSurplus(){ const m = +S.goals.maintenance||0; return m>0 ? goalTotal() - Math.round(m) : 0; }
+function goalFloored(){ const s = +S.goals.surplus||0; return s<0 && S.goals.maintenance>0 && effSurplus() > s; }
 /* ================= ANALYTICS ENGINE — MACROS =================
    Research sources (2026 refresh): protein 1.6-2.2 g/kg/d for muscle gain
    (Morton 2018 meta-analysis: breakpoint 1.62; ISSN 2017: 1.4-2.0) — auto default
@@ -3017,7 +3082,8 @@ function applyModePct(){
   const g = S.goals;
   /* Gain-rate mode (2026.10.14-i, GymGeek-style): the surplus is the chosen
      gain rate x 500 kcal/day (3500 kcal/lb / 7) — the same for any body. */
-  if(g.surplusMode==="rate" && g.gainRate>=0 && g.maintenance>0){ g.surplus = Math.round(g.gainRate*500); return; }
+  /* 2026.12.04-c: a negative rate is a loss rate (the cut): rate x 500 kcal/day under maintenance */
+  if(g.surplusMode==="rate" && isFinite(+g.gainRate) && g.gainRate!==null && g.maintenance>0){ g.surplus = Math.round(g.gainRate*500); return; }
   const pct = MODE_PCT[g.mode];
   if(pct!==undefined && g.maintenance>0) g.surplus = Math.round(g.maintenance*pct/100);
 }
@@ -3040,12 +3106,12 @@ if(!flagGet().imgDedup){
    Calorie Check below (Hall 2014 model-based feedback) keeps projections honest
    by comparing expected vs observed weigh-in trends. */
 function paintGainProj(){
-  const s = S.goals.surplus>0 ? S.goals.surplus : 0;
+  const s = effSurplus(); /* 2026.12.04-c: a deficit projects a loss */
   const el = document.getElementById("gainProj");
   if(!el) return; /* 2026.10.21-d: the projection moved behind the info button */
-  if(s <= 0){ el.textContent = S.goals.maintenance>0 ? "At maintenance" : ""; return; }
+  if(!s){ el.textContent = S.goals.maintenance>0 ? "At maintenance" : ""; return; }
   const lbWk = s*7/3500; /* 3500 kcal/lb heuristic */
-  el.textContent = "≈ +"+wDisp(lbWk).toFixed(2)+" "+wUnit()+"/week at this surplus";
+  el.textContent = "≈ "+(s>0 ? "+" : "−")+wDisp(Math.abs(lbWk)).toFixed(2)+" "+wUnit()+"/week at this "+(s>0 ? "surplus" : "deficit");
 }
 function paintMaintNote(){
   /* 2026.10.21-c cleanup: the stats card no longer carries an explanatory
@@ -3466,15 +3532,16 @@ function infoContent(k){
   if(k==="goaldetail"){
     const g = S.goals, fg = g.formula || formulaGoal(), tot = goalTotal();
     if(!fg || !(tot>0)) return {t:"Your calorie goal", b:`<div class="irow">Add your sex, age, height, weight and activity on <b>Profile › About you</b>. Your goal is worked out from them, then checked against what you log and weigh.</div>`};
-    const s2 = g.surplus>0 ? g.surplus : 0, xwG = dayWorkBurn(viewDate()); /* 2026.12.02-ad */
-    const proj = s2>0 ? "\u2248 +" + (s2*7/3500).toFixed(2) + " lb/week at this surplus" : "At maintenance — no surplus";
+    const s2 = effSurplus(), xwG = dayWorkBurn(viewDate()); /* 2026.12.02-ad; 2026.12.04-c: a deficit too */
+    const proj = s2>0 ? "\u2248 +" + wDisp(s2*7/3500).toFixed(2) + " " + wUnit() + "/week at this surplus" : s2<0 ? "\u2248 \u2212" + wDisp(-s2*7/3500).toFixed(2) + " " + wUnit() + "/week at this deficit" : "At maintenance — no surplus";
     /* 2026.12.02-p: the three numbers as squares, the math folded */
     const kc = v => Math.round(v).toLocaleString()+"<small> kcal</small>";
     return {t:"Your calorie goal", b:
-      uiCap(`<b>Your daily goal</b> is maintenance plus your surplus, from your stats and weigh-ins.`+(xwG ? ` On a day you train, what Apple Health says you moved above a usual day is added between them (the orange stage on the dial).` : ``))
+      uiCap(`<b>Your daily goal</b> is maintenance ${s2<0 ? "minus your deficit" : "plus your surplus"}, from your stats and weigh-ins.`+(xwG ? ` On a day you train, what Apple Health says you moved above a usual day is added between them (the orange stage on the dial).` : ``))
       + uiSqs([uiSq("Daily goal", kc(tot+xwG), null, xwG ? Math.round(tot).toLocaleString()+" + "+Math.round(xwG).toLocaleString()+" workout · "+proj : proj, {wide:true}),
                uiSq("Maintenance", kc(g.maintenance), null, "BMR \u00d7 "+fg.pal+" ("+esc(fg.tierLabel)+")"+(g.derived && g.derived.src==="formula+data" && g.formula ? " "+(g.maintenance>=g.formula.maintenance ? "+" : "\u2212")+Math.abs(Math.round(g.maintenance-g.formula.maintenance))+" from your data" : "")),
-               uiSq("Surplus", "+"+kc(s2), null, s2>0 ? "on top of maintenance" : "none: you're maintaining")]
+               s2<0 ? uiSq("Deficit", "\u2212"+kc(-s2), null, "under maintenance"+(goalFloored() ? ", held at the "+calFloor().toLocaleString()+" kcal floor" : ""))
+                    : uiSq("Surplus", "+"+kc(s2), null, s2>0 ? "on top of maintenance" : "none: you're maintaining")]
                .concat(xwG ? [uiSq("Workout"+(viewDate()===todayStr() ? " today" : ""), "+"+kc(xwG), null, "Apple Health, above a usual day · tap the orange chip to leave it out", {wide:true})] : []))
       + uiFold("How it's worked out", "", `<div class="irow">BMR ${fg.bmr.toLocaleString()} \u00d7 ${fg.pal} (${fg.tierLabel}) at ${(+fg.weightLb).toLocaleString()} lb \u2014 ${fg.eq}.</div>
        <div class="irow">${g.calib !== false ? "With Adjust from my data on (Calorie Goal › How it's set), your last 3 weeks of fully logged days and weigh-ins correct it by up to ±400 kcal, but only when they add up. Otherwise it changes when your weight or stats change." : "Adjust from my data is off, so your food log doesn't move this number. It changes when your weight or stats change."}</div>`, false)};
@@ -4668,11 +4735,14 @@ function paintGoalHow(){
   const statsM = fm ? fm.maintenance : g.maintenance;
   const adj = g.derived && g.derived.src==="formula+data" ? g.maintenance - statsM : 0;
   const dataSub = !on ? "Off" : ci.state==="ok" ? "Last 3 weeks of your log and weigh-ins" : ci.state==="low" || ci.state==="high" ? "Not used: doesn't add up yet" : ci.state==="shift" ? "Restarting after a weight step" : "Learning: needs 10+ full days";
-  const rate = g.surplusMode==="rate" && g.gainRate>0 ? "+"+g.gainRate+" lb a week" : g.surplus>0 ? ({lean:"Lean bulk", bulk:"Bulk"})[g.mode] || "Surplus" : "Maintain";
+  const es = effSurplus(); /* 2026.12.04-c: what the goal really carries, after the floor */
+  const rate = g.surplusMode==="rate" && g.gainRate>0 ? "+"+g.gainRate+" lb a week"
+    : g.surplusMode==="rate" && g.gainRate<0 ? "−"+Math.abs(g.gainRate)+" lb a week"+(goalFloored() ? ", held at the "+n(calFloor())+" kcal floor" : "")
+    : es>0 ? ({lean:"Lean bulk", bulk:"Bulk"})[g.mode] || "Surplus" : es<0 ? "Deficit"+(goalFloored() ? ", held at the "+n(calFloor())+" kcal floor" : "") : "Maintain";
   box.innerHTML =
     row("Your stats", fm ? "BMR "+n(fm.bmr)+" × "+fm.tierLabel+" "+fm.pal : "Maintenance", n(statsM)) +
     row("Your data", dataSub, adj ? sg(adj) : "±0") +
-    row("Gain rate", rate, g.surplus>0 ? sg(g.surplus) : "±0") +
+    row(es<0 ? "Loss rate" : "Gain rate", rate, es ? sg(es) : "±0") +
     row("Eat daily", "", n(tot)+" kcal", "tot");
   if(note){
     const gw = goalWeight().lb, lo = gw*0.0025, hi = gw*0.005, wu = wUnit();
@@ -4680,7 +4750,8 @@ function paintGoalHow(){
       : ci.state==="ok" ? "Over the last 3 weeks you burned about "+n(ci.D)+" kcal a day; your goal moves "+(ci.w||0)+"% of the way there."
       : ci.state==="low" || ci.state==="high" ? "Your log and your weight don't add up yet, so your goal stays on your stats. About you › Data match says why."
       : "Your own data starts counting after 10+ fully logged days and 10+ days of weigh-ins.";
-    if(gw>0) t += " Lean gain: research suggests 0.25–0.5% of your weight a week ("+wDisp(lo).toFixed(1)+"–"+wDisp(hi).toFixed(1)+" "+wu+" for you) keeps fat gain low.";
+    if(gw>0 && es<0) t += " Losing: 0.5–1% of your weight a week ("+wDisp(gw*0.005).toFixed(1)+"–"+wDisp(gw*0.01).toFixed(1)+" "+wu+" for you) keeps most of your muscle; keep protein high and keep lifting.";
+    else if(gw>0) t += " Lean gain: research suggests 0.25–0.5% of your weight a week ("+wDisp(lo).toFixed(1)+"–"+wDisp(hi).toFixed(1)+" "+wu+" for you) keeps fat gain low.";
     note.textContent = t;
   }
 }
@@ -4760,12 +4831,22 @@ function goalChecks(){
   const p = +g.protein||0, c = +g.carbs||0, f = +g.fat||0, sum = p*4 + c*4 + f*9;
   if((g.mode==="bulk" || g.mode==="lean") && !(+g.surplus>0))
     out.push({lvl:"warn", t:"Your goal says "+label.toLowerCase()+" but there's no calorie surplus, so the plan holds your weight. Pick a gain rate on this page."});
+  /* 2026.12.04-c: the cut's own checks: the floor, and a pace past 1% of your weight a week */
+  if(g.mode==="cut" && !(effSurplus()<0))
+    out.push({lvl:"warn", t:"Your goal says cut but there's no calorie deficit, so the plan holds your weight. Pick a loss rate on this page."});
+  if(goalFloored())
+    out.push({lvl:"warn", t:"Your loss rate would put you under "+calFloor().toLocaleString()+" kcal a day, the lowest advised without a doctor (NIH). Your goal stops there, so expect to lose about "+wDisp(-effSurplus()*7/3500).toFixed(1)+" "+wUnit()+"/wk instead. Moving more is the safer way to lose faster."});
+  if(ph==="cut"){
+    const lbWk = -effSurplus()*7/3500, wNow = goalWeight().lb;
+    if(wNow>0 && lbWk > wNow*0.01 + 0.05)
+      out.push({lvl:"warn", t:"Losing "+wDisp(lbWk).toFixed(1)+" "+wUnit()+" a week is over 1% of your weight. Faster than that, more of what you lose is muscle (Helms 2014). The −0.5 rate is gentler."});
+  }
   if(sum>0 && Math.abs(sum - tot) > tot*0.05)
     out.push({lvl:"warn", t:"Your macros add up to "+Math.round(sum).toLocaleString()+" kcal but your calorie goal is "+tot.toLocaleString()+" kcal. Meal plans and the day plan aim at the calorie goal, so the macro targets won't line up. Tap Calculate & Save to re-split them."});
   if(kg>0 && p>0){
     const gpk = p/kg, minP = ph==="maintain" ? 1.2 : 1.6;
     if(gpk < minP - 0.05) out.push({lvl:"warn", t:"Protein is "+gpk.toFixed(1)+" g/kg. For "+label.toLowerCase()+", aim for at least "+minP+" g/kg (about "+Math.round(minP*kg)+" g): "+
-      (ph==="maintain" ? "that keeps muscle for people who train." : "muscle gain levels off around 1.6 g/kg, so less than that leaves gains on the table.")});
+      (ph==="maintain" ? "that keeps muscle for people who train." : ph==="cut" ? "in a deficit, high protein is what keeps the weight you lose from being muscle." : "muscle gain levels off around 1.6 g/kg, so less than that leaves gains on the table.")});
     if(gpk > 3.0) out.push({lvl:"note", t:"Protein is "+gpk.toFixed(1)+" g/kg. Past about 2.2 g/kg it doesn't build more muscle; those calories could go to carbs for training."});
   }
   if(sum>0 && f>0){
@@ -4777,8 +4858,10 @@ function goalChecks(){
     out.push({lvl:"note", t:"Carbs are "+(c/kg).toFixed(1)+" g/kg. For training while gaining, 3–5 g/kg keeps workouts fueled."});
   const gw = +g.weight||0, cur = goalWeight().lb, wu = wUnit();
   if(gw>0 && cur>0){
-    if((ph==="bulk" || ph==="lean") && gw < cur - 1) out.push({lvl:"warn", t:"Your target weight ("+wDisp(gw)+" "+wu+") is below your weight now ("+wDisp(cur)+" "+wu+"), but your plan is a "+label.toLowerCase()+". The plan moves you away from your target."});
-    if(ph==="maintain" && Math.abs(gw - cur) > 3) out.push({lvl:"note", t:"Maintain holds your weight, so it won't move you toward your target of "+wDisp(gw)+" "+wu+". Pick a gain rate to get there."});
+    const w1 = v => wDisp(v).toFixed(1);
+    if((ph==="bulk" || ph==="lean") && gw < cur - 1) out.push({lvl:"warn", t:"Your target weight ("+w1(gw)+" "+wu+") is below your weight now ("+w1(cur)+" "+wu+"), but your plan is a "+label.toLowerCase()+". The plan moves you away from your target. Pick a loss rate to head down."});
+    if(ph==="cut" && gw > cur + 1) out.push({lvl:"warn", t:"Your target weight ("+w1(gw)+" "+wu+") is above your weight now ("+w1(cur)+" "+wu+"), but your plan is a cut. The plan moves you away from your target. Pick a gain rate to head up."});
+    if(ph==="maintain" && Math.abs(gw - cur) > 3) out.push({lvl:"note", t:"Maintain holds your weight, so it won't move you toward your target of "+w1(gw)+" "+wu+". Pick a "+(gw>cur ? "gain" : "loss")+" rate to get there."});
   }
   return out;
 }
@@ -4819,11 +4902,11 @@ function paintXWTgl(){ const c=document.getElementById("cXW"), b=document.getEle
 document.getElementById("cXWRow").onclick = ()=>{ const c=document.getElementById("cXW"); c.checked=!c.checked; paintXWTgl(); };
 document.querySelectorAll("#goalMode .chip").forEach(c=>c.onclick=()=>{
   commitGoalsInputs();
-  if(!(S.goals.maintenance>0)){ alert(profileReady() ? "Tap Calculate & Save first." : "Add your " + profileMissingText() + " on Profile › About you first — the gain rate builds on your maintenance."); return; }
+  if(!(S.goals.maintenance>0)){ alert(profileReady() ? "Tap Calculate & Save first." : "Add your " + profileMissingText() + " on Profile › About you first — the rate builds on your maintenance."); return; }
   const r = parseFloat(c.dataset.r);
   S.goals.gainRate = r;
   S.goals.surplusMode = "rate";
-  S.goals.mode = r<=0 ? "maintain" : (r<=0.5 ? "lean" : "bulk"); /* labels other pages read */
+  S.goals.mode = r<0 ? "cut" : r===0 ? "maintain" : (r<=0.5 ? "lean" : "bulk"); /* labels other pages read; 2026.12.04-c: below 0 is a cut */
   commitGoals("rate"); /* surplus (rate x 500) + macros re-derive atomically */
   renderGoals(); renderDiary();
 });
@@ -4866,10 +4949,11 @@ function renderSettings(){
   if(hg){
     hg.textContent = goalTotal()>0 ? Math.round(goalTotal()).toLocaleString() : "—";
     /* 2026.11.25-c: no surplus = maintaining, whatever the stored mode says */
-    const md = document.getElementById("pfHeroMode"); if(md) md.textContent = !(g.maintenance>0) ? "not set" : !(g.surplus>0) ? "Maintain" : (({lean:"Lean Bulk", bulk:"Bulk", maintain:"Maintain", custom:"Custom"})[g.mode] || ""); /* local map: renderSettings runs at boot, before MODE_LABEL's script */
+    const es = effSurplus(); /* 2026.12.04-c: a deficit reads as one */
+    const md = document.getElementById("pfHeroMode"); if(md) md.textContent = !(g.maintenance>0) ? "not set" : es<0 ? "Cut" : !(es>0) ? "Maintain" : (({lean:"Lean Bulk", bulk:"Bulk", maintain:"Maintain", custom:"Custom"})[g.mode] || ""); /* local map: renderSettings runs at boot, before MODE_LABEL's script */
     const hs = document.getElementById("pfHeroSub");
     if(hs) hs.textContent = g.maintenance > 0
-      ? Math.round(g.maintenance).toLocaleString() + " maintenance + " + Math.round(g.surplus).toLocaleString() + " surplus"
+      ? Math.round(g.maintenance).toLocaleString() + " maintenance " + (es<0 ? "− " + Math.abs(es).toLocaleString() + " deficit" : "+ " + Math.round(es).toLocaleString() + " surplus")
       : (profileReady() ? "Tap to calculate your goal" : "Add your " + profileMissingText() + " to calculate your goal" + (typeof hlCanFill==="function" && hlCanFill() ? " · Apple Health can fill some of these" : ""));
     const hp = document.getElementById("pfHeroP"); if(hp) hp.textContent = g.protein>0 ? g.protein + "g" : "—";
     const hc = document.getElementById("pfHeroC"); if(hc) hc.textContent = g.carbs>0 ? g.carbs + "g" : "—";
