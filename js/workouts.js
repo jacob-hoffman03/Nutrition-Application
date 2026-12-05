@@ -252,6 +252,7 @@ function woOnImport(prev, res){
   const names = add.slice(0,3).map(w=>woShortName(w.t)+" "+(w.km>0 ? woDistDisp(w.km/1.609344)+" "+woDistUnit() : (w.m||0)+" min")).join(", ")+(add.length>3 ? " +"+(add.length-3) : "");
   if(typeof showToast==="function") showToast("From Apple Health: "+names+" added to "+(one ? (day===today ? "today" : "yesterday") : "your diary"), "View", ()=>{
     dayOffset = Math.round((new Date(day+"T12:00:00")-new Date(today+"T12:00:00"))/864e5);
+    if(S.logFold && S.logFold.workout){ delete S.logFold.workout; save(); } /* "View" opens a folded Workout panel */
     showView("diary"); renderDiary();
     const c = document.getElementById("woCard"); if(c && c.scrollIntoView) c.scrollIntoView({behavior:"smooth", block:"center"});
   });
@@ -629,7 +630,8 @@ function woCardEl(ds){
   const rcs = rc && rc.score!=null ? rc.score : null, fa = woFuelAlert(ds);
   const head = n && gr ? {l:"growth", v:gr.score} : rcs!=null ? {l:"recovery", v:rcs} : gr ? {l:"growth", v:gr.score} : null;
   const kc = n+" workout"+(n===1 ? "" : "s")+(head ? ` · <b class="wosc ${woTone(head.v)}">${head.v}</b> ${head.l}` : "");
-  let html = `<div class="mrow noborder"><span class="mico" style="background:${WO_TINT}">${WK_ICON}</span><span class="mname">Workout</span><span class="mkcal">${kc}</span><button class="mcopy" data-wocopy="1" aria-label="Repeat a past workout">⧉</button><button class="madd" data-woadd="1" aria-label="Add a workout">+</button></div>`;
+  const top = `<span class="mico" style="background:${WO_TINT}">${WK_ICON}%BADGE%</span><span class="mname"><span class="mlbl">Workout</span>%FOLD%</span><span class="mkcal">${kc}</span><button class="mcopy" data-wocopy="1" aria-label="Repeat a past workout">⧉</button><button class="madd" data-woadd="1" aria-label="Add a workout">+</button>`;
+  let html = "";
   /* 2026.12.02-l: three small meters (score + bar) instead of a row of chips; fuel shows only
      when there's something to do now (protein due after, or eat before a planned session) */
   if(gr || rcs!=null || ad){
@@ -647,7 +649,9 @@ function woCardEl(ds){
     html += `<div class="wostrip wohint" data-woinfo="1" role="button" tabindex="0">Tap + to log a workout<span class="chev2">›</span></div>`;
   }
   html += rows.html;
-  card.innerHTML = html;
+  /* 2026.12.04-d: the panel folds like the meal sections (core.js logSecHTML); its header
+     already counts the workouts, and the fuel nudge also glows on the Gain or lose card */
+  card.innerHTML = logSecHTML("workout", top, html);
   const q = s => card.querySelectorAll(s);
   q("[data-woadd]").forEach(b=>b.onclick = ()=>woOpen({ds}));
   q("[data-wocopy]").forEach(b=>b.onclick = ()=>woOpen({ds, view:"repeat"}));
@@ -657,7 +661,7 @@ function woCardEl(ds){
     const box = document.getElementById("wOutlook"); if(!box) return;
     if(!box.classList.contains("open")){ const hd = box.querySelector(".dhead"); if(hd) hd.click(); }
     if(box.scrollIntoView) box.scrollIntoView({behavior:"smooth", block:"start"});
-  }; });
+  }; b.onkeydown = ev=>{ if(ev.key==="Enter"||ev.key===" "){ ev.preventDefault(); b.click(); } }; });
   q(".worow").forEach(r=>{
     r.onclick = ev=>{
       if(ev.target.closest(".logdel")) return;

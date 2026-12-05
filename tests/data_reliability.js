@@ -149,6 +149,17 @@ function boot(seed) {
   const tops = [...d.querySelectorAll("#aTop .ana-top")].map(r => r.textContent);
   ok(tops.filter(t => /Bagel/.test(t)).length === 1 && tops.some(t => /Bagel.*2 meals.*540/.test(t)), "one Bagel row for two meals, 540 kcal: " + tops.find(t => /Bagel/.test(t)));
 
+  console.log("a blank nutrient amount (2026.12.04-d)");
+  ev(`S.days[todayStr()].meals.snacks.push({id:"nb1", n:"Odd bar", s:"1 bar", qty:1, cal:"200", p:10, c:20, f:8,
+      nutrs:[{n:"Dietary Fiber", u:"g"}, {n:"Fiber", amt:3, u:"g"}, {n:"Sodium", u:"mg"}, {n:"Caffeine", amt:null, u:"mg"}]});
+    save(); showView("diary"); renderDiary();`);
+  const fib = ev(`fiberTotal(todayStr())`);
+  ok(Number.isFinite(fib) && !/NaN/.test($("valFiv").textContent), "a blank fiber row counts as 0, the Fiber tile stays a number: " + $("valFiv").textContent);
+  const mm = ev(`mealMacros(todayStr()).snacks`);
+  ok(mm && typeof mm.cal === "number" && Number.isFinite(mm.cal) && Number.isFinite(mm.sodium), "per-meal sums stay numbers even when an entry stores calories as text: " + JSON.stringify(mm && {cal: mm.cal, sodium: mm.sodium}));
+  ev(`showView("analysis"); renderAnalysis();`);
+  ok(!/NaN/.test($("nutrTable").textContent), "the nutrient table shows no NaN");
+
   ok(errors.length === 0, "no script errors (" + errors.join("; ") + ")");
   console.log("\n" + pass + " passed, " + fail + " failed");
   process.exit(fail ? 1 : 0);

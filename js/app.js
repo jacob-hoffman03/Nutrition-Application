@@ -4004,7 +4004,6 @@ function medalArt(md, earned, o){
     + `<circle class="m-sock" cx="24" cy="24" r="17.2"/>`
     + `<g class="m-gl" transform="translate(15.6 15.6) scale(.7)" fill="currentColor">${g}</g></svg>`;
 }
-function medalBadge(md, earned){ return medalArt(md, earned); } /* the old name, kept for anything that still calls it */
 /* a tiered medal's family ("On Target" 40% … 125%); a one-off medal is its own family */
 function mFam(md){ return md.fam || md.id; }
 function medalFamily(md){ const f = mFam(md); return MDEF.filter(m=>mFam(m)===f); }

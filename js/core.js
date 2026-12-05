@@ -248,7 +248,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.04-c";
+const APP_VERSION = "2026.12.04-d";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -1509,7 +1509,7 @@ function hyDay(ds){
   MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{
     if(m!=="supplements" && (+e.cal||0)>0) out.foodLogged = true;
     out.p += +e.p||0;
-    (e.nutrs||[]).forEach(x=>{ if(canonNutr(x.n)==="Sodium"){ const u = String(x.u||"").toLowerCase(); out.na += u==="g" ? x.amt*1000 : u==="mcg" ? x.amt/1000 : +x.amt||0; } });
+    (e.nutrs||[]).forEach(x=>{ if(canonNutr(x.n)==="Sodium"){ const u = String(x.u||"").toLowerCase(); out.na += u==="g" ? nAmt(x)*1000 : u==="mcg" ? nAmt(x)/1000 : nAmt(x); } });
     const ml = hyEntryMl(e);
     if(ml>0){ const oz = ml/HY_ML_OZ; out.drinks.push({n:e.n, oz, id:e.id}); out.drinkOz += oz; }
     if(HY_FIZZ_RE.test(e.n||"")) out.fizz.push(e.n);
@@ -1859,6 +1859,46 @@ function paintDiarySum(k, t, tCal, left, mg){
   }, {root: view, threshold: 0, rootMargin: "-56px 0px 0px 0px"}).observe(dial);
   bar.addEventListener("click", () => { if(view.scrollTo) view.scrollTo({top:0, behavior:"smooth"}); else view.scrollTop = 0; });
 })();
+/* 2026.12.04-d: every log section (Breakfast … Supplements, Workout) folds to its header.
+   Tap the header to fold or open it; S.logFold keeps the choice across days and launches.
+   A folded header still shows its kcal/protein, and a badge on its icon says how many entries
+   are tucked away (amber with the number due when supplements are due).
+   headInner holds two marks: %BADGE% inside the icon, %FOLD% after the name. */
+const _foldSeen = {ds:null, n:{}};
+const logFolded = k => !!(S.logFold && S.logFold[k]);
+function logSecHTML(k, headInner, body, o){
+  o = o || {};
+  const can = !!body, fold = can && logFolded(k);
+  if(_foldSeen.ds!==viewDate()){ _foldSeen.ds = viewDate(); _foldSeen.n = {}; }
+  const prev = _foldSeen.n[k];
+  const bump = fold && o.n!=null && prev!=null && o.n>prev; /* something was just logged into a folded section */
+  if(o.n!=null) _foldSeen.n[k] = o.n;
+  const badge = !can ? "" : o.due ? `<span class="mbadge due" aria-label="${o.due} due">${o.due}</span>` : o.n ? `<span class="mbadge" aria-label="${o.n} logged">${o.n}</span>` : "";
+  const chev = can ? `<svg class="mfold" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>` : "";
+  const head = headInner.replace("%BADGE%", badge).replace("%FOLD%", chev);
+  return `<div class="msec${can ? " canfold" : ""}${fold ? " folded" : ""}${bump ? " bump" : ""}" data-sec="${k}"><div class="mrow noborder">${head}</div>${can ? `<div class="mbody">${body}</div>` : ""}</div>`;
+}
+/* the whole header row is the tap target; the name is the button for VoiceOver and the keyboard,
+   so the + and copy buttons next to it stay their own controls */
+function bindLogFold(root){
+  root.querySelectorAll(".msec.canfold > .mrow").forEach(hd => {
+    const sec = hd.parentNode, k = sec.dataset.sec, nm = hd.querySelector(".mname");
+    const lbl = (hd.querySelector(".mlbl") || nm).textContent;
+    const mark = () => { const fold = sec.classList.contains("folded"); nm.setAttribute("aria-expanded", fold ? "false" : "true"); nm.setAttribute("aria-label", lbl+(fold ? ", folded" : "")); };
+    nm.setAttribute("role", "button"); nm.tabIndex = 0; mark();
+    const flip = () => {
+      const fold = sec.classList.toggle("folded");
+      sec.classList.remove("bump");
+      sec.classList.toggle("opening", !fold);
+      mark();
+      const F = S.logFold || (S.logFold = {});
+      if(fold) F[k] = 1; else delete F[k];
+      save();
+    };
+    hd.addEventListener("click", ev => { if(!ev.target.closest("button")) flip(); });
+    nm.addEventListener("keydown", ev => { if(ev.key==="Enter" || ev.key===" "){ ev.preventDefault(); flip(); } });
+  });
+}
 function renderDiary(){
   const k = viewDate(), d = S.days[k] || emptyDay(), g = S.goals, t = totals(k); /* 2026.12.02-ae: reading a day no longer adds an empty one to your data */
   renderProfileStrip();
@@ -1916,13 +1956,14 @@ function renderDiary(){
   [["breakfast","lunch","dinner"],["snacks","supplements"]].forEach(grp => {
   const card = document.createElement("div"); card.className = "card mealcard";
   mh.appendChild(card);
-  grp.forEach((m,mi) => {
+  grp.forEach(m => {
     const items = d.meals[m]||[];
     const mc = items.reduce((a,e)=>a+(+e.cal||0),0); /* 2026.10.21-e (audit): NaN guard, matches totals() */
     const mp = items.reduce((a,e)=>a+(e.p||0),0); /* per-meal protein subtotal (2026.09.24-u) */
-    let html = `<div class="mrow${mi===grp.length-1 && !items.length ? "" : " noborder"}"><span class="mico" style="background:${MEAL_TINT[m]}">${MEAL_ICON[m]}</span><span class="mname mname-${m}">${MEAL_LABEL[m]}</span><span class="mkcal">${Math.round(mc)} kcal${mp>0.5 ? " · "+Math.round(mp)+"g P" : ""}</span><button class="mcopy" data-copy="${m}" aria-label="Copy ${MEAL_LABEL[m]} from another day">⧉</button><button class="madd" data-add="${m}" aria-label="Add to ${MEAL_LABEL[m]}">+</button></div>`;
-    if(m==="supplements" && typeof suppDueHtml==="function") html += suppDueHtml(viewDate()); /* 2026.12.01-l */
-    html += items.length ? items.map(e=>{ const im = entryImg(e);
+    const head = `<span class="mico" style="background:${MEAL_TINT[m]}">${MEAL_ICON[m]}%BADGE%</span><span class="mname mname-${m}"><span class="mlbl">${MEAL_LABEL[m]}</span>%FOLD%</span><span class="mkcal">${Math.round(mc).toLocaleString()} kcal${mp>0.5 ? " · "+Math.round(mp)+"g P" : ""}</span><button class="mcopy" data-copy="${m}" aria-label="Copy ${MEAL_LABEL[m]} from another day">⧉</button><button class="madd" data-add="${m}" aria-label="Add to ${MEAL_LABEL[m]}">+</button>`;
+    const due = m==="supplements" && typeof suppDueHtml==="function" ? suppDueHtml(viewDate()) : ""; /* 2026.12.01-l */
+    const nDue = (due.match(/class="sn-chip"/g) || []).length;
+    const rows = items.map(e=>{ const im = entryImg(e);
       const eqty = (e.qty==null||isNaN(e.qty)) ? 1 : e.qty; /* 2026.10.09-f: old/seed entries may lack qty/s */
       const eserv = e.s || "1 serving";
       /* 2026.11.30-h: the amount in the food's own units ("6 oz", "1½ cups cooked"); a
@@ -1935,10 +1976,8 @@ function renderDiary(){
       const hasIng = Array.isArray(e.ing) && e.ing.length && typeof ingTagsHtml==="function";
       const ingT = hasIng ? ingTagsHtml(e.ing.map(x=>({n:x.n})), "ingrow") : "";
       return `<div class="logrow${hasIng ? " hasing" : ""}"${hasIng ? ` data-m="${m}" data-id="${esc(e.id)}" role="button" tabindex="0" aria-label="${esc(e.n)}: see what's in it"` : ""}>${im?`<span class="lthumb"${planFitAttr(findFood(e.n)||e)}><img src="${im}" alt=""></span>`:""}<span class="nm"><span class="nmt">${locPrefixHTML(entryLoc(e))}${esc(e.n)}</span><span class="nmline"><span class="nmsub">${sub}</span>${foodBadgeHTML(findFood(e.n)||e)}</span>${ingT}</span><span class="kc">${e.kind==="supp" && !(e.cal>0) ? "" : Math.round(e.cal)}</span><button class="logdel" data-m="${m}" data-id="${esc(e.id)}" aria-label="Remove ${esc(e.n)}">×</button></div>`;
-    }).join("") : "";
-    const wrap = document.createElement("div");
-    wrap.innerHTML = html;
-    while(wrap.firstChild) card.appendChild(wrap.firstChild);
+    }).join("");
+    card.insertAdjacentHTML("beforeend", logSecHTML(m, head, due + rows, {n:items.length, due:nDue}));
   });
   });
   mh.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>openSheet(b.dataset.add));
@@ -1964,6 +2003,7 @@ function renderDiary(){
     });
   });
   if(typeof woCardEl==="function") mh.appendChild(woCardEl(viewDate())); /* binds its own buttons */
+  bindLogFold(mh);
 
   const wtOz = waterTarget(viewDate())*8; /* target in oz; 0 = unset, logging still works */
   const oz = fluidOz(viewDate()); /* bottles + drinks from the food log (2026.12.02-h) */
@@ -2371,20 +2411,26 @@ function openCopySheet(meal){
     if(items && items.length) opts.push({k, items});
   }
   body.innerHTML = opts.length ? opts.map(o=>{
-    const kc = Math.round(o.items.reduce((a,e)=>a+e.cal,0));
+    const kc = Math.round(o.items.reduce((a,e)=>a+(+e.cal||0),0)).toLocaleString(); /* 2026.12.04-d: NaN guard, as the meal header */
     const pr = Math.round(o.items.reduce((a,e)=>a+(e.p||0),0));
     const lbl = new Date(o.k+"T12:00:00").toLocaleDateString(undefined,{weekday:"short", month:"short", day:"numeric"});
     return `<button class="copyrow" data-k="${o.k}"><span><span class="cd">${lbl}</span><br><span class="cs">${o.items.length} item${o.items.length>1?"s":""}${pr>0?" · "+pr+"g protein":""}</span></span><span class="ck">${kc} kcal</span></button>`;
   }).join("") : `<div class="rangenote">Nothing logged for ${MEAL_LABEL[meal].toLowerCase()} in the last 2 weeks.</div>`;
   body.querySelectorAll(".copyrow").forEach(b=>b.onclick=()=>{
     const src = (S.days[b.dataset.k].meals||{})[meal]||[];
-    const dd = day();
+    const dd = day(), k = viewDate(), ids = [];
     if(!dd.meals[meal]) dd.meals[meal] = [];
     src.forEach(e=>{ const ne={...e, id:"e"+Date.now()+Math.random().toString(36).slice(2,8)};
       if(dayOffset===0) ne.t = Date.now(); else delete ne.t; /* fresh stamp when copying into today; backdated copies stay untimed so the tired model and go-tos don't read stale hours (2026.09.24-x) */
-      dd.meals[meal].push(ne); });
+      ids.push(ne.id); dd.meals[meal].push(ne); });
     /* no recordMealTime here (2026.09.23-k): backfilling old days must not stamp "now" as his usual eat time */
     save(); renderDiary(); closeCopySheet();
+    /* 2026.12.04-d: one tap adds a whole meal, so it gets an Undo like a removed entry */
+    showToast("Copied "+ids.length+" item"+(ids.length===1 ? "" : "s")+" to "+MEAL_LABEL[meal], "Undo", ()=>{
+      const d2 = S.days[k]; if(!d2 || !d2.meals[meal]) return;
+      d2.meals[meal] = d2.meals[meal].filter(e=>!ids.includes(e.id));
+      save(); renderDiary();
+    });
   });
   document.getElementById("copySheet").classList.add("open");
 }
@@ -2627,10 +2673,10 @@ function mealMacros(ds){
   MEALS.forEach(m=>{
     const t = {cal:0,p:0,c:0,f:0,fiber:0,sugars:0,sodium:0,pot:0};
     (d.meals[m]||[]).forEach(e=>{
-      t.cal+=e.cal||0; t.p+=e.p||0; t.c+=e.c||0; t.f+=e.f||0;
+      t.cal+=+e.cal||0; t.p+=+e.p||0; t.c+=+e.c||0; t.f+=+e.f||0; /* 2026.12.04-d: numbers, as totals() reads them */
       (e.nutrs||[]).forEach(x=>{
         const n = canonNutr(x.n), u = String(x.u||"").toLowerCase();
-        const mg = u==="g" ? x.amt*1000 : u==="mcg" ? x.amt/1000 : x.amt;
+        const mg = u==="g" ? nAmt(x)*1000 : u==="mcg" ? nAmt(x)/1000 : nAmt(x);
         if(n==="Fiber") t.fiber += mg/1000;
         else if(n==="Sugars"||n==="Added Sugars") t.sugars += mg/1000;
         else if(n==="Sodium") t.sodium += mg;
@@ -2694,7 +2740,7 @@ function cafEntries(ds){
   MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{
     const n = String(e.n||"");
     if(!CAF_RE.test(n) || /decaf|caffeine.?free|herbal|chamomile|peppermint/i.test(n)) return;
-    let mg = 0; (e.nutrs||[]).forEach(x=>{ if(/caffeine/i.test(x.n||"")){ const u = String(x.u||"").toLowerCase(); mg += u==="g" ? x.amt*1000 : +x.amt||0; } });
+    let mg = 0; (e.nutrs||[]).forEach(x=>{ if(/caffeine/i.test(x.n||"")){ const u = String(x.u||"").toLowerCase(); mg += u==="g" ? nAmt(x)*1000 : nAmt(x); } });
     out.push({n, t:+e.t||0, mg: mg>0 ? Math.round(mg) : null});
   }));
   return out;
@@ -3278,6 +3324,9 @@ function canonNutr(name){
   return out;
 }
 const WT2MG = {g:1000, mg:1, mcg:0.001};
+/* 2026.12.04-d: a nutrient row's amount as a number; a blank or broken one counts as 0, so one
+   bad row can't turn the Fiber tile, the nutrient table or the sodium/caffeine checks into NaN */
+function nAmt(x){ const v = +(x && x.amt); return isFinite(v) ? v : 0; } /* hoisted: callers sit above it */
 const FIBER_DV = 28; /* FDA Daily Value, g — shown for reference in the nutrient sheet */
 /* Fiber target: his own custom target if set, else the research auto-target —
    14 g per 1,000 kcal of the daily calorie goal (FDA Daily Value 28 g @ 2,000 kcal;
@@ -3347,7 +3396,7 @@ function defaultNutrTarget(disp){
 function fiberTotal(k){
   const d = S.days[k]; let f = 0;
   if(d) MEALS.forEach(m=>(d.meals[m]||[]).forEach(e=>(e.nutrs||[]).forEach(x=>{
-    if(canonNutr(x.n)==="Fiber"){ const u=String(x.u||"").toLowerCase(); f += x.amt*(WT2MG[u]||1)/1000; }
+    if(canonNutr(x.n)==="Fiber"){ const u=String(x.u||"").toLowerCase(); f += nAmt(x)*(WT2MG[u]||1)/1000; }
   })));
   return f;
 }
@@ -3357,8 +3406,8 @@ function dayNutrients(k){
     const disp = canonNutr(x.n), u = String(x.u||"").toLowerCase();
     let cls = u==="iu" ? "iu" : u==="ml" ? "ml" : "wt", base;
     const cv = NUTR_DV[disp];
-    if(cls==="iu" && cv && cv.iu){ cls = "wt"; base = x.amt/cv.iu*(WT2MG[cv.unit]||1); } /* IU folds into the weight row (vitamin D: 40 IU = 1 mcg) */
-    else base = cls==="wt" ? x.amt*(WT2MG[u]||1) : x.amt;
+    if(cls==="iu" && cv && cv.iu){ cls = "wt"; base = nAmt(x)/cv.iu*(WT2MG[cv.unit]||1); } /* IU folds into the weight row (vitamin D: 40 IU = 1 mcg) */
+    else base = cls==="wt" ? nAmt(x)*(WT2MG[u]||1) : nAmt(x);
     const key = disp+"\x00"+cls;
     if(!map.has(key)) map.set(key, {disp, cls, base:0});
     map.get(key).base += base;
