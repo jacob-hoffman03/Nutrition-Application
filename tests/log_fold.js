@@ -100,7 +100,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   wh.querySelector(".mlbl").click();
   ok(wc.classList.contains("open") === !wOpen && ev(`S.diaryPanels.water`) === (wOpen ? 0 : 1) && wh.getAttribute("aria-expanded") === String(!wOpen), "tapping the header folds or opens it, saved, and VoiceOver hears the state");
   if(!wc.classList.contains("open")) wh.click();
-  ok(wc.classList.contains("open") && wc.querySelector(".ddetail #bottleRow"), "open, the bottles are there to tap");
+  ok(wc.classList.contains("open") && wc.querySelector(".ddetail #drinkStrip") && wc.querySelector(".ddetail #drinkList"), "open, the meters and what you drank are there");
   wh.click();
   ok(!wc.classList.contains("open") && ev(`S.diaryPanels.water`) === 0 && wh.getAttribute("aria-expanded") === "false", "folded, it's the header line alone");
   $("waterInfo").click();

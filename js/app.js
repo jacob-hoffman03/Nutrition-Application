@@ -481,9 +481,12 @@ function openDetail(f){
   document.getElementById("trayBar").style.display = "none";
   document.getElementById("sheetSearchWrap").style.display = "none";
   document.getElementById("sheetDetail").style.display = "";
-  document.getElementById("sheetTitle").textContent = "Log food";
+  /* 2026.12.04-g: a drink says so, and gives its size in mL rather than grams */
+  const isDk = f.kind==="drink" || (typeof drinkType==="function" && !!drinkType(f));
+  document.getElementById("sheetTitle").textContent = isDk ? "Log drink" : "Log food";
   document.getElementById("dName").innerHTML = locPrefixHTML(f.loc) + esc(f.n);
-  const gTxt = dGramPer>0 && !/\(\s*[\d.]+\s*g\s*\)/.test(f.s||"") && !/\bg\b/.test(f.s||"") ? " ("+trimNum(dGramPer)+" g)" : "";
+  const gTxt = isDk && foodMl(f)>0 ? (/\bml\b/i.test(f.s||"") ? "" : " ("+Math.round(foodMl(f))+" mL)")
+    : dGramPer>0 && !/\(\s*[\d.]+\s*g\s*\)/.test(f.s||"") && !/\bg\b/.test(f.s||"") ? " ("+trimNum(dGramPer)+" g)" : "";
   document.getElementById("dSub").textContent = Math.round(f.cal)+" kcal · "+f.s+gTxt+(f.wt && +f.yld>0 ? " · label is "+(f.wt==="raw" ? "raw" : "cooked")+" weight" : "");
   paintDThumb(f);
   const dm = document.getElementById("dMeals"); dm.innerHTML = "";
@@ -527,7 +530,9 @@ document.getElementById("dPhotoFile").onchange = function(){
 function paintDUnits(){
   const f = sheetFood, box = document.getElementById("dUnits"); box.innerHTML = "";
   const units = [{id:"serv", label:servUnitLabel(f)}];
-  const hh = f.kind!=="supp" ? foodHH(f) : null;
+  let hh = f.kind!=="supp" ? foodHH(f) : null;
+  /* 2026.12.04-g: "32 fl oz" served as both a household unit and the liquid fl oz: one chip, not two */
+  if(hh && hh.unit==="fl oz" && foodMl(f)>0){ hh = null; if(dUnit==="hh") dUnit = "floz"; }
   if(hh) units.push({id:"hh", label:hh.unit}); /* 2026.12.01-m: cup, tbsp… straight from the serving size */
   if(dGramPer>0) units.push({id:"g", label:f.wt && +f.yld>0 ? "g "+f.wt : "g"}, {id:"oz", label:f.wt && +f.yld>0 ? "oz "+f.wt : "oz"});
   /* liquids (2026.12.01-d): log in mL or fl oz of the label's own volume */
@@ -4991,8 +4996,10 @@ document.querySelectorAll("#pfSex .chip").forEach(c=>c.onclick=()=>{
   renderGoals(); renderDiary();
 });
 /* 2026.09.27-h: "Needs extra water" is a schedule-style switch row now */
-function paintXWTgl(){ const c=document.getElementById("cXW"), b=document.getElementById("cXWTgl"); if(c&&b) b.classList.toggle("on", c.checked); }
+function paintXWTgl(){ const c=document.getElementById("cXW"), b=document.getElementById("cXWTgl"), r=document.getElementById("cXWRow"); if(c&&b) b.classList.toggle("on", c.checked); if(c&&r) r.setAttribute("aria-checked", String(c.checked)); }
 document.getElementById("cXWRow").onclick = ()=>{ const c=document.getElementById("cXW"); c.checked=!c.checked; paintXWTgl(); };
+/* 2026.12.04-g: a switch VoiceOver reads and a keyboard flips, like the grocery switch */
+document.getElementById("cXWRow").onkeydown = e=>{ if(e.key==="Enter" || e.key===" "){ e.preventDefault(); e.currentTarget.click(); } };
 document.querySelectorAll("#goalMode .chip").forEach(c=>c.onclick=()=>{
   commitGoalsInputs();
   if(!(S.goals.maintenance>0)){ alert(profileReady() ? "Tap Calculate & Save first." : "Add your " + profileMissingText() + " on Profile › About you first — the rate builds on your maintenance."); return; }

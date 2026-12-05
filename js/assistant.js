@@ -885,6 +885,8 @@ function aiFinishLog(items, miss, meal, ds, verb){
   if(miss.length){ t += " I couldn't find “"+esc(miss.join("”, “"))+"”."; cards.push({type:"nofood", q:miss[0], meal, ds}); }
   return {t, cards};
 }
+/* 2026.12.04-g: your bottles are saved Water drinks now */
+const aiBottles = () => typeof waterBottles==="function" ? waterBottles() : [];
 function aiWaterOz(p){
   let m = p.match(/(\d+(?:\.\d+)?)\s*(oz|ml|l|liters?|litres?|cups?|glass(?:es)?|bottles?)\b/);
   if(m){
@@ -893,11 +895,11 @@ function aiWaterOz(p){
     if(u==="ml") return v/29.5735;
     if(u==="l" || /^lit/.test(u)) return v*33.814;
     if(/^cup|^glass/.test(u)) return v*8;
-    if(/^bottle/.test(u)){ const b = (S.bottles||[])[0]; return v*(b && b.oz>0 ? b.oz : 16.9); }
+    if(/^bottle/.test(u)){ const b = aiBottles()[0]; return v*(b && b.oz>0 ? b.oz : 16.9); }
   }
-  const nb = (S.bottles||[]).find(b=>b && b.name && p.indexOf(String(b.name).toLowerCase())>=0);
+  const nb = aiBottles().find(b=>b && b.name && p.indexOf(String(b.name).toLowerCase())>=0);
   if(nb) return nb.oz;
-  if(/\bbottle\b/.test(p)){ const b = (S.bottles||[])[0]; return b && b.oz>0 ? b.oz : 16.9; }
+  if(/\bbottle\b/.test(p)){ const b = aiBottles()[0]; return b && b.oz>0 ? b.oz : 16.9; }
   if(/\bglass\b|\bcup\b/.test(p)) return 8;
   return null;
 }

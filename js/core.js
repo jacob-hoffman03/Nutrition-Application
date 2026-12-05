@@ -4,12 +4,12 @@ const FOODS = []; /* 2026.11.01-b: the baked-in personal food library was remove
 /* 2026.12.01-b: the built-in "Verified" food database is gone too. Every food in Fuel is one you
    added yourself; logged entries carry their own numbers, so old days keep their totals. */
 
-/* 2026.12.04-f: "drinks" is the Drinks panel's slot: water bottles stay as bottles, every drink you
-   log (coffee, energy drinks, shakes, juice, beer, cocktails) lands here and counts in your totals */
+/* 2026.12.04-f: "drinks" is the Drinks panel's slot: every drink you log (water, coffee, energy
+   drinks, shakes, juice, beer, cocktails) lands here and counts in your totals.
+   2026.12.04-g: water bottles are saved drinks too (Water type), logged like any food. */
 const MEALS = ["breakfast","lunch","dinner","snacks","supplements","drinks"];
 /* Fresh-app defaults (2026.11.01-a): no personal data ships in the code — no name,
    no photos, no bottles, no backup. A new install starts completely blank. */
-const DEFAULT_BOTTLES = [{"id":"b0","name":"Glass","oz":8}];
 const DEFAULT_PROFILE = {name:"", img:"", theme:"#5b5bf0"};
 const MEAL_LABEL = {breakfast:"Breakfast", lunch:"Lunch", dinner:"Dinner", snacks:"Snacks", supplements:"Supplements", drinks:"Drinks"};
 const MEAL_ICON = {
@@ -251,7 +251,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.04-f";
+const APP_VERSION = "2026.12.04-g";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -347,8 +347,39 @@ function normalizeData(s){
   const isDate = k => typeof k==="string" && /^\d{4}-\d\d-\d\d$/.test(k);
   if(s.days && typeof s.days==="object") Object.keys(s.days).forEach(k => { if(!isDate(k)) delete s.days[k]; });
   ["weights","pmWeights"].forEach(key => { if(Array.isArray(s[key])) s[key] = s[key].filter(p => p && isDate(p.d) && +p.w > 0 && isFinite(+p.w)).map(p => { p.w = +p.w; return p; }); });
+  migrateBottles(s);
   cleanPhotos(s);
   return s;
+}
+/* 2026.12.04-g: bottles used to be their own list with their own row of buttons on the card.
+   They're saved drinks now (kind "drink", type Water, 0 kcal), so they log, show and edit like
+   any food: photo, name and amount in the Drinks list, one tap from the add sheet's Drinks tab.
+   Runs on every load and restore; a name you already have is left alone, so it never doubles.
+   The untouched starter "Glass" (8 oz, no photo) isn't carried over: a new install stays blank. */
+function migrateBottles(s){
+  if(!Array.isArray(s.bottles)){ s.bottles = []; return; }
+  if(!s.bottles.length) return;
+  const b0 = s.bottles[0], starter = s.bottles.length===1 && b0 && b0.id==="b0" && b0.name==="Glass" && +b0.oz===8 && !b0.img;
+  if(!starter){
+    if(!Array.isArray(s.customFoods)) s.customFoods = [];
+    const have = new Set(s.customFoods.map(f=>f && f.n)), met = ((s.goals||{}).profile||{}).units==="met", now = Date.now();
+    s.bottles.forEach((b, i)=>{
+      if(!b || !(+b.oz>0)) return;
+      let n = String(b.name||"").trim() || "Water bottle";
+      if(n==="Glass") n = "Glass of water";
+      if(have.has(n)) return;
+      const oz = Math.round(+b.oz*10)/10, ml = Math.round(oz*29.5735*10)/10;
+      const rec = {n, s: met ? Math.round(ml)+" mL" : oz+" fl oz", cal:0, p:0, c:0, f:0, kind:"drink", dt:"water",
+        g:ml, mlS:ml, dens:1, nutrs:[], groc:false, createdAt: now - i}; /* your first bottle stays first */
+      if(b.img) rec.img = b.img;
+      s.customFoods.push(rec); have.add(n);
+    });
+  }
+  s.bottles = [];
+}
+/* your saved water drinks (the old bottles), for "log a bottle" in the assistant */
+function waterBottles(){
+  return (S.customFoods||[]).filter(f=>f && f.kind==="drink" && f.dt==="water" && +f.mlS>0).map(f=>({name:f.n, oz:Math.round(f.mlS/29.5735*10)/10}));
 }
 function load(){
   let raw = null;
@@ -374,7 +405,7 @@ else { if(!/^#[0-9a-fA-F]{6}$/.test(s.profile.theme)) s.profile.theme = DEFAULT_
   if(!Array.isArray(s.profile.photos)) s.profile.photos = []; /* fresh app: photos start empty — nothing is seeded (2026.11.01-a) */
   /* Water 2.0: intake moves from glasses to fluid oz; bottles are user-defined */
   if(!s.waterV2){ for(const k in (s.days||{})){ const dd=s.days[k]; if(dd.waterOz===undefined) dd.waterOz=Math.round(((dd.water||0)*8)*10)/10; delete dd.water; } s.waterV2=1; }
-  if(!Array.isArray(s.bottles) || !s.bottles.length || (s.bottles.length===1 && s.bottles[0].id==="b0" && s.bottles[0].name==="Glass" && s.bottles[0].oz===8 && !s.bottles[0].img)) s.bottles = DEFAULT_BOTTLES.map(b=>({id:b.id, name:b.name, oz:b.oz, img:b.img})); /* default bottles 2026.09.21-h: untouched default -> Jay's 3 */
+  if(!Array.isArray(s.bottles)) s.bottles = []; /* 2026.12.04-g: bottles are saved drinks now (migrateBottles) */
   if(!Array.isArray(s.recipes)) s.recipes=[]; /* recipes added 2026-09-18 */
   if(!Array.isArray(s.groceries)) s.groceries=[]; /* weekly grocery list 2026.11.12-a */
   if(!flagGet().testPurge){ s.customFoods=(s.customFoods||[]).filter(f=>f.test!==1); flagSet("testPurge",1); } /* test-foods debug feature removed 2026.09.20-cq */
@@ -401,7 +432,7 @@ else { if(!/^#[0-9a-fA-F]{6}$/.test(s.profile.theme)) s.profile.theme = DEFAULT_
   if(raw && String(raw).trim() && String(raw).trim()!=="null" && !corruptBoot){ corruptBoot = true; corruptRaw = raw; } /* 2026.10.21-e (audit): valid JSON without goals is damage, not a fresh install — stash + snapshot-restore it like a parse failure */
   flagSet("zeroReset",1); /* fresh boot / unreadable state: nothing to reset, mark it done */
   freshBoot = true; /* fresh install: the blank state below is the whole story */
-  return {zeroResetDone:1, days:{}, customFoods:[], favorites:[], weights:[], pmWeights:[], goals:defGoals(), training:{sched:{}, done:{}, deloads:{}}, profile:{name:DEFAULT_PROFILE.name, img:DEFAULT_PROFILE.img, theme:DEFAULT_PROFILE.theme, photos:[]}, bottles:DEFAULT_BOTTLES.map(b=>({id:b.id, name:b.name, oz:b.oz, img:b.img})), waterV2:1, recipes:[], groceries:[], mealTimes:{breakfast:[], lunch:[], dinner:[], snacks:[]}};
+  return {zeroResetDone:1, days:{}, customFoods:[], favorites:[], weights:[], pmWeights:[], goals:defGoals(), training:{sched:{}, done:{}, deloads:{}}, profile:{name:DEFAULT_PROFILE.name, img:DEFAULT_PROFILE.img, theme:DEFAULT_PROFILE.theme, photos:[]}, bottles:[], waterV2:1, recipes:[], groceries:[], mealTimes:{breakfast:[], lunch:[], dinner:[], snacks:[]}};
 }
 let S = load();
 /* Streaks start empty on a fresh app (2026.11.01-a): no quit date is baked into
@@ -1586,22 +1617,20 @@ function waterCalc(ds){
     baseMl, baseOz: Math.round(baseMl/HY_ML_OZ), adds, hy};
 }
 function waterTarget(ds){ return waterCalc(ds).target; }
-/* Water card detail: where today's fluids came from, why the target is what it is, and
-   one tap to count the water a powder was mixed in. */
+/* Where today's fluids came from and why the target is what it is: rows for the Drinks ⓘ sheet
+   (2026.12.04-g: moved off the card, which now shows only what you logged). */
 function addWaterOz(dd, v){ dd.waterOz = Math.round(((dd.waterOz||0)+v)*10)/10; (dd.waterHist = dd.waterHist||[]).push(v); }
-function paintWaterBreak(){
-  const el = document.getElementById("waterFrom"); if(!el) return;
-  const ds = viewDate(), w = waterCalc(ds), hy = w.hy || hyDay(ds), d = S.days[ds] || {};
-  const rows = [];
-  const bottles = +d.waterOz||0;
-  if(hy.drinks.length){
-    const list = hy.drinks.map(x=>esc(x.n)+" "+waterFmt(Math.round(x.oz))).join(" · ");
-    rows.push('<div class="wb-row"><span class="wb-k">From your log</span><span class="wb-v">'+list+'</span></div>');
-    if(bottles>0) rows.push('<div class="wb-row"><span class="wb-k">Bottles</span><span class="wb-v">'+waterFmt(bottles)+'</span></div>');
+function waterBreakRows(ds){
+  const w = waterCalc(ds), hy = w.hy || hyDay(ds), d = S.days[ds] || {};
+  const rows = [], plain = +d.waterOz||0;
+  if(hy.drinks.length || plain>0){
+    const list = hy.drinks.map(x=>esc(x.n)+" "+waterFmt(Math.round(x.oz)));
+    if(plain>0) list.unshift("Water "+waterFmt(plain));
+    rows.push('<div class="wb-row"><span class="wb-k">From your log</span><span class="wb-v">'+list.join(" · ")+'</span></div>');
   }
   if(!w.unset){
-    const parts = ['<b>'+waterFmt(w.baseOz)+'</b> base ('+Math.round(w.tdee).toLocaleString()+' kcal · '+esc(w.tier)+')'];
-    w.adds.forEach(a=>parts.push('<b>+'+waterFmt(Math.round(a.ml/HY_ML_OZ))+'</b> '+esc(a.label)));
+    const parts = ['<strong>'+waterFmt(w.baseOz)+'</strong> base ('+Math.round(w.tdee).toLocaleString()+' kcal · '+esc(w.tier)+')'];
+    w.adds.forEach(a=>parts.push('<strong>+'+waterFmt(Math.round(a.ml/HY_ML_OZ))+'</strong> '+esc(a.label)));
     /* 2026.12.02-ae: the target is whole cups, so "Target 72 oz" next to "70 oz base" said where the 2 oz came from */
     const sumOz = w.baseOz + w.adds.reduce((t,a)=>t+Math.round(a.ml/HY_ML_OZ), 0);
     if(Math.abs(w.target*8 - sumOz) >= 1) parts.push('· rounded to '+w.target+' cups');
@@ -1610,15 +1639,30 @@ function paintWaterBreak(){
   }
   if(hy.drinks.some(x=>/coffee|latte|espresso|americano|cappuccino|cold brew|tea|matcha/i.test(x.n)))
     rows.push('<div class="wb-why">Coffee and tea count like water at normal amounts (Killer 2014).</div>');
+  return rows.join("");
+}
+/* On the card: one tap to count the water a powder was mixed in (creatine, protein, electrolytes) */
+function paintWaterBreak(){
+  const el = document.getElementById("waterFrom"); if(!el) return;
+  const ds = viewDate(), hy = (waterCalc(ds).hy) || hyDay(ds);
   const todo = hy.mixes.filter(m=>!m.done);
-  if(todo.length) rows.push('<div class="wb-mix">'+todo.map(m=>'<button class="chip wb-mixbtn" data-id="'+esc(m.id)+'" data-oz="'+m.oz+'">Mixed '+esc(m.n)+' in water? +'+waterFmt(m.oz)+'</button>').join("")+'</div>');
-  el.innerHTML = rows.join("");
-  el.style.display = rows.length ? "" : "none";
+  el.innerHTML = todo.length ? '<div class="wb-mix">'+todo.map(m=>'<button class="chip wb-mixbtn" data-id="'+esc(m.id)+'" data-oz="'+m.oz+'">Mixed '+esc(m.n)+' in water? +'+waterFmt(m.oz)+'</button>').join("")+'</div>' : "";
+  el.style.display = todo.length ? "" : "none";
   el.querySelectorAll(".wb-mixbtn").forEach(b=>b.onclick = ()=>{
-    const dd = day(); (dd.mixed = dd.mixed||{})[b.dataset.id] = +b.dataset.oz;
-    addWaterOz(dd, +b.dataset.oz); (dd.mixHist = dd.mixHist||[]).push({id:b.dataset.id, at:dd.waterHist.length-1});
-    save(); renderDiary();
+    const dd = day(), id = b.dataset.id, oz = +b.dataset.oz;
+    (dd.mixed = dd.mixed||{})[id] = oz;
+    addWaterOz(dd, oz); (dd.mixHist = dd.mixHist||[]).push({id, at:dd.waterHist.length-1});
+    save(); renderDiary(); haptic();
+    showToast("Added "+waterFmt(oz)+" of water", "Undo", ()=>{ waterUndoMix(ds, id, oz); });
   });
+}
+function waterUndoMix(ds, id, oz){
+  const dd = S.days[ds]; if(!dd || !(dd.mixed||{})[id]) return;
+  delete dd.mixed[id];
+  const h = dd.waterHist||[], i = h.lastIndexOf(oz); if(i>=0) h.splice(i,1);
+  dd.mixHist = (dd.mixHist||[]).filter(x=>x.id!==id);
+  dd.waterOz = Math.max(0, Math.round(((dd.waterOz||0)-oz)*10)/10);
+  save(); renderDiary();
 }
 
 /* ============ DIARY ============ */
@@ -1927,6 +1971,44 @@ function bindLogFold(root){
     nm.addEventListener("keydown", ev => { if(ev.key==="Enter" || ev.key===" "){ ev.preventDefault(); flip(); } });
   });
 }
+/* One logged item, drawn the same everywhere in the diary (2026.12.04-g: the Drinks list uses it
+   too): photo if there is one, the name, the amount in the food's own units, calories, and ×.
+   `note` adds to the amount line ("≈1.7 drinks", "200 mg caffeine"). */
+function logRowHTML(e, m, note){
+  const im = entryImg(e);
+  /* 2026.11.30-h: the amount in the food's own units ("6 oz", "1½ cups cooked"); a
+     supplement also lists what's in it; food entries no longer tack fiber/sodium on */
+  const amt = entryAmount(e); /* 2026.12.01-g: from the entry's own snapshot */
+  let sub = (e.kind==="supp" && e.nutrs && e.nutrs.length)
+    ? `${esc(amt)} · ${e.nutrs.map(x=>`${r1(x.amt)} ${esc(x.u)}`).join(" + ")}`
+    : esc(amt);
+  if(note) sub += " · "+esc(note);
+  /* 2026.12.02-ab: a food made of foods: its ingredients as small tags under the name; tap the row for the amounts */
+  const hasIng = Array.isArray(e.ing) && e.ing.length && typeof ingTagsHtml==="function";
+  const ingT = hasIng ? ingTagsHtml(e.ing.map(x=>({n:x.n})), "ingrow") : "";
+  /* a supplement or drink with no calories (water, black coffee) leaves the number off */
+  const kc = (e.kind==="supp" || e.kind==="drink" || m==="drinks") && !(e.cal>0) ? "" : Math.round(+e.cal||0);
+  return `<div class="logrow${hasIng ? " hasing" : ""}"${hasIng ? ` data-m="${m}" data-id="${esc(e.id)}" role="button" tabindex="0" aria-label="${esc(e.n)}: see what's in it"` : ""}>${im?`<span class="lthumb"${planFitAttr(findFood(e.n)||e)}><img src="${im}" alt=""></span>`:""}<span class="nm"><span class="nmt">${locPrefixHTML(entryLoc(e))}${esc(e.n)}</span><span class="nmline"><span class="nmsub">${sub}</span>${foodBadgeHTML(findFood(e.n)||e)}</span>${ingT}</span><span class="kc">${kc}</span><button class="logdel" data-m="${m}" data-id="${esc(e.id)}" aria-label="Remove ${esc(e.n)}">×</button></div>`;
+}
+/* × on a logged item. 2026.11.25-a: one tap removes the entry, so it gets an Undo — a mis-tap
+   on the small × no longer loses a logged food for good */
+function bindLogDel(root){
+  root.querySelectorAll(".logdel[data-m]").forEach(b=>b.onclick=ev=>{
+    ev.stopPropagation();
+    const k = viewDate(), m = b.dataset.m, dd = day(), arr = dd.meals[m] || [];
+    const ix = arr.findIndex(e=>e.id===b.dataset.id); if(ix<0) return;
+    const gone = arr[ix];
+    dd.meals[m] = arr.filter(e=>e.id!==b.dataset.id);
+    save(); renderDiary();
+    showToast("Removed "+gone.n, "Undo", ()=>{
+      const d2 = S.days[k]; if(!d2) return;
+      const a2 = d2.meals[m] || (d2.meals[m] = []);
+      if(a2.some(e=>e.id===gone.id)) return;
+      a2.splice(Math.min(ix, a2.length), 0, gone);
+      save(); renderDiary();
+    });
+  });
+}
 function renderDiary(){
   const k = viewDate(), d = S.days[k] || emptyDay(), g = S.goals, t = totals(k); /* 2026.12.02-ae: reading a day no longer adds an empty one to your data */
   renderProfileStrip();
@@ -1991,20 +2073,7 @@ function renderDiary(){
     const head = `<span class="mico" style="background:${MEAL_TINT[m]}">${MEAL_ICON[m]}%BADGE%</span><span class="mname mname-${m}"><span class="mlbl">${MEAL_LABEL[m]}</span>%FOLD%</span><span class="mkcal">${Math.round(mc).toLocaleString()} kcal${mp>0.5 ? " · "+Math.round(mp)+"g P" : ""}</span><button class="mcopy" data-copy="${m}" aria-label="Copy ${MEAL_LABEL[m]} from another day">⧉</button><button class="madd" data-add="${m}" aria-label="Add to ${MEAL_LABEL[m]}">+</button>`;
     const due = m==="supplements" && typeof suppDueHtml==="function" ? suppDueHtml(viewDate()) : ""; /* 2026.12.01-l */
     const nDue = (due.match(/class="sn-chip"/g) || []).length;
-    const rows = items.map(e=>{ const im = entryImg(e);
-      const eqty = (e.qty==null||isNaN(e.qty)) ? 1 : e.qty; /* 2026.10.09-f: old/seed entries may lack qty/s */
-      const eserv = e.s || "1 serving";
-      /* 2026.11.30-h: the amount in the food's own units ("6 oz", "1½ cups cooked"); a
-         supplement also lists what's in it; food entries no longer tack fiber/sodium on */
-      const amt = entryAmount(e); /* 2026.12.01-g: from the entry's own snapshot */
-      const sub = (e.kind==="supp" && e.nutrs && e.nutrs.length)
-        ? `${esc(amt)} · ${e.nutrs.map(x=>`${r1(x.amt)} ${esc(x.u)}`).join(" + ")}`
-        : esc(amt);
-      /* 2026.12.02-ab: a food made of foods: its ingredients as small tags under the name; tap the row for the amounts */
-      const hasIng = Array.isArray(e.ing) && e.ing.length && typeof ingTagsHtml==="function";
-      const ingT = hasIng ? ingTagsHtml(e.ing.map(x=>({n:x.n})), "ingrow") : "";
-      return `<div class="logrow${hasIng ? " hasing" : ""}"${hasIng ? ` data-m="${m}" data-id="${esc(e.id)}" role="button" tabindex="0" aria-label="${esc(e.n)}: see what's in it"` : ""}>${im?`<span class="lthumb"${planFitAttr(findFood(e.n)||e)}><img src="${im}" alt=""></span>`:""}<span class="nm"><span class="nmt">${locPrefixHTML(entryLoc(e))}${esc(e.n)}</span><span class="nmline"><span class="nmsub">${sub}</span>${foodBadgeHTML(findFood(e.n)||e)}</span>${ingT}</span><span class="kc">${e.kind==="supp" && !(e.cal>0) ? "" : Math.round(e.cal)}</span><button class="logdel" data-m="${m}" data-id="${esc(e.id)}" aria-label="Remove ${esc(e.n)}">×</button></div>`;
-    }).join("");
+    const rows = items.map(e=>logRowHTML(e, m)).join("");
     card.insertAdjacentHTML("beforeend", logSecHTML(m, head, due + rows, {n:items.length, due:nDue}));
   });
   });
@@ -2014,22 +2083,7 @@ function renderDiary(){
     haptic(); showToast("Logged "+b.dataset.sn, "Undo", ()=>{ unlogItems(rec); });
   });
   mh.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>openCopySheet(b.dataset.copy));
-  mh.querySelectorAll(".logdel").forEach(b=>b.onclick=()=>{
-    /* 2026.11.25-a: one tap removes the entry, so it gets an Undo — a mis-tap
-       on the small × no longer loses a logged food for good */
-    const k = viewDate(), m = b.dataset.m, dd = day(), arr = dd.meals[m] || [];
-    const ix = arr.findIndex(e=>e.id===b.dataset.id); if(ix<0) return;
-    const gone = arr[ix];
-    dd.meals[m] = arr.filter(e=>e.id!==b.dataset.id);
-    save(); renderDiary();
-    showToast("Removed "+gone.n, "Undo", ()=>{
-      const d2 = S.days[k]; if(!d2) return;
-      const a2 = d2.meals[m] || (d2.meals[m] = []);
-      if(a2.some(e=>e.id===gone.id)) return;
-      a2.splice(Math.min(ix, a2.length), 0, gone);
-      save(); renderDiary();
-    });
-  });
+  bindLogDel(mh);
   if(typeof woCardEl==="function") mh.appendChild(woCardEl(viewDate())); /* binds its own buttons */
   bindLogFold(mh);
 
@@ -2040,23 +2094,8 @@ function renderDiary(){
   const wN = v => waterMet() ? waterNum(v) : Math.round(+v||0);
   $("waterLabel").textContent = wtOz>0 ? wN(oz).toLocaleString()+" / "+wN(wtOz).toLocaleString()+" "+waterUnit() : wN(oz).toLocaleString()+" "+waterUnit();
   $("waterFill").style.width = (wtOz>0 ? Math.min(oz/wtOz,1)*100 : 0)+"%";
-  const br = $("bottleRow"); br.innerHTML = "";
-  (S.bottles||[]).forEach(b=>{
-    const btn = document.createElement("button");
-    btn.className = "bottle";
-    btn.innerHTML = safeImg(b.img)
-      ? '<img src="'+safeImg(b.img)+'" alt=""><span>'+esc(b.name)+" · "+waterFmt(b.oz)+'</span>'
-      : "<b>+"+waterFmt(b.oz)+"</b><span>"+esc(b.name)+"</span>";
-    btn.title = b.name+" — "+waterFmt(b.oz);
-    btn.onclick = ()=>{ const dd=day(); dd.waterOz=Math.round(((dd.waterOz||0)+b.oz)*10)/10; (dd.waterHist=dd.waterHist||[]).push(b.oz); save(); renderDiary(); };
-    br.appendChild(btn);
-  });
-  const un = $("waterUndo"), hist = d.waterHist||[];
-  un.style.display = hist.length ? "" : "none";
-  un.onclick = ()=>{ const dd=day(), h=dd.waterHist||[]; if(h.length){ const last=h.pop(); dd.waterOz=Math.max(0,Math.round(((dd.waterOz||0)-last)*10)/10);
-    const mh = dd.mixHist||[]; if(mh.length && mh[mh.length-1].at===h.length){ const x = mh.pop(); if(dd.mixed) delete dd.mixed[x.id]; } /* undoing a "mixed in water" tap brings its chip back */
-    save(); renderDiary(); } };
-  $("bottleMgr").onclick = openBottleSheet;
+  /* 2026.12.04-g: no bottle buttons, My bottles or Undo link on the card any more: bottles are saved
+     drinks, logged from + like any food, and every logged drink is a row with its own × and Undo */
   if(typeof paintDrinks==="function") paintDrinks(); /* 2026.12.04-f: caffeine, alcohol and your drinks (js/drinks.js) */
   const wn = $("waterNote");
   const wt = (!(S.goals.water>0) && !(wtOz>0)) ? "No water target yet — add your stats on Profile › About you and it sets itself automatically." : ""; /* 2026.10.21-e: water is always Auto now; the old text pointed at a removed manual control */
@@ -2536,10 +2575,9 @@ document.getElementById("closeX").onclick = closeCloseSheet;
 document.getElementById("closeScrim").onclick = closeCloseSheet;
 document.getElementById("closeDayBtn").onclick = ()=>{ if(viewDate()===todayStr()) openCloseSheet(); };
 
-/* ============ WATER BOTTLES ============ */
-/* Bottles are user-defined: name + size, logged with one tap. Intake is stored
-   in fluid oz (d.waterOz); the target stays in glasses internally and is shown
-   as oz (×8) so bottles and target speak the same unit. */
+/* ============ WATER UNITS ============ */
+/* Water is stored in fluid oz (d.waterOz holds what older versions logged with bottle taps and what
+   the assistant logs); the target stays in glasses internally and is shown as oz (×8). */
 const OZ_PER_ML = 0.033814;
 /* Water in your units (2026.12.01-l): stored in US fluid ounces (1 fl oz = 29.5735 mL);
    metric users see and type mL, rounded to the nearest 10 mL. */
@@ -2565,68 +2603,7 @@ function downscalePhoto(file, max, cb){
   img.src = url;
 }
 const CAM_SVG = '<svg viewBox="0 0 24 24" fill="none" style="stroke:var(--acc)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h3l2-2.5h6L17 8h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.2"/></svg>';
-function openBottleSheet(){
-  const body = document.getElementById("bottleBody");
-  const list = (S.bottles||[]).map(b=>
-    `<div class="botrow">${safeImg(b.img)?`<img class="bthumb" src="${safeImg(b.img)}" alt="">`:`<span class="bthumb"></span>`}<span class="bnm"><b>${esc(b.name)}</b><span>${waterMet() ? Math.round(b.oz/OZ_PER_ML)+" mL · "+b.oz+" oz" : b.oz+" oz · "+Math.round(b.oz/OZ_PER_ML)+" mL"}</span></span><button class="bphoto${b.img?" hasimg":""}" data-id="${esc(b.id)}" aria-label="Set bottle photo">${CAM_SVG}</button><button class="botdel" data-id="${esc(b.id)}" aria-label="Delete bottle">×</button></div>`
-  ).join("");
-  let bPhoto = "";
-  body.innerHTML =
-    `<div class="fhead"><span class="flabel">Quick add</span></div>
-     <div class="botform"><input id="qOz" type="number" inputmode="decimal" placeholder="${waterUnit()}" style="width:90px"><button class="chip" id="qAdd">Log</button></div>
-     <div class="fhead" style="margin-top:14px"><span class="flabel">My bottles</span></div>
-     ${list||'<div class="rangenote">No bottles yet.</div>'}
-     <div class="fhead" style="margin-top:14px"><span class="flabel">Add a bottle</span></div>
-     <div class="botform"><button class="bphoto" id="bPhotoBtn" aria-label="Add bottle photo" style="width:44px;height:44px">${CAM_SVG}</button><img class="bimgprev" id="bImgPrev" style="display:none" alt=""><input type="file" id="bPhotoFile" accept="image/*" style="display:none"><input id="bName" placeholder="Name (e.g. Gym bottle)" style="flex:1;min-width:120px"><input id="bSize" type="number" inputmode="decimal" placeholder="Size" style="width:80px">
-     <span class="unitseg" id="bUnit"><button data-u="oz"${waterMet() ? "" : ' class="sel"'}>oz</button><button data-u="ml"${waterMet() ? ' class="sel"' : ""}>mL</button></span>
-     <button class="chip" id="bAdd">Add</button></div>`;
-  let unit = waterMet() ? "ml" : "oz";
-  body.querySelectorAll("#bUnit button").forEach(x=>x.onclick=()=>{ unit=x.dataset.u; body.querySelectorAll("#bUnit button").forEach(y=>y.classList.toggle("sel",y===x)); });
-  body.querySelector("#qAdd").onclick = ()=>{
-    const v = Math.round(waterToOz(parseFloat(body.querySelector("#qOz").value))*10)/10; /* mL for metric users */
-    if(!(v>0)) return;
-    const dd = day(); dd.waterOz=Math.round(((dd.waterOz||0)+v)*10)/10; (dd.waterHist=dd.waterHist||[]).push(v);
-    save(); renderDiary(); closeBottleSheet();
-  };
-  body.querySelector("#bPhotoBtn").onclick = ()=>body.querySelector("#bPhotoFile").click();
-  body.querySelector("#bPhotoFile").onchange = e=>{
-    const file = e.target.files[0]; if(!file) return;
-    downscalePhoto(file, 160, url=>{ bPhoto = url;
-      const prev = body.querySelector("#bImgPrev"); prev.src = url; prev.style.display = "";
-      body.querySelector("#bPhotoBtn").classList.add("hasimg");
-    });
-  };
-  body.querySelector("#bAdd").onclick = ()=>{
-    const nm = body.querySelector("#bName").value.trim()||"Bottle";
-    const sz = parseFloat(body.querySelector("#bSize").value);
-    if(!(sz>0)) return;
-    const oz = unit==="ml" ? Math.round(sz*OZ_PER_ML*10)/10 : Math.round(sz*10)/10;
-    S.bottles.push({id:"b"+Date.now(), name:nm, oz, img:bPhoto||""});
-    save(); openBottleSheet(); renderDiary();
-  };
-  body.querySelectorAll(".bphoto[data-id]").forEach(x=>x.onclick=()=>{
-    const inp = document.createElement("input");
-    inp.type = "file"; inp.accept = "image/*";
-    inp.onchange = ()=>{
-      const file = inp.files[0]; if(!file) return;
-      downscalePhoto(file, 160, url=>{
-        const b = (S.bottles||[]).find(b=>b.id===x.dataset.id);
-        if(b){ b.img = url; save(); openBottleSheet(); renderDiary(); }
-      });
-    };
-    inp.click();
-  });
-  body.querySelectorAll(".botdel").forEach(x=>x.onclick=()=>{
-    if(!confirm("Delete this bottle?")) return;
-    S.bottles = S.bottles.filter(b=>b.id!==x.dataset.id);
-    if(!S.bottles.length) S.bottles=[{id:"b"+Date.now(),name:"Glass",oz:8}];
-    save(); openBottleSheet(); renderDiary();
-  });
-  document.getElementById("bottleSheet").classList.add("open");
-}
-function closeBottleSheet(){ document.getElementById("bottleSheet").classList.remove("open"); }
-document.getElementById("bottleX").onclick = closeBottleSheet;
-document.getElementById("bottleScrim").onclick = closeBottleSheet;
+/* 2026.12.04-g: the My bottles sheet is gone: a bottle is a saved drink (Drinks › + › Create new drink, type Water) */
 
 /* ============ ADHERENCE + FATIGUE SCORES ============ */
 /* Adherence: % of logged days (last 14) hitting calories within ±10% of goal and

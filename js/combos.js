@@ -361,8 +361,9 @@ function comboSave(){
 (function(){
   if(typeof document==="undefined" || !$c("cIngList")) return;
   /* a logged food made of foods opens its ingredients; Edit goes to the food */
-  const meals = $c("meals");
-  if(meals){
+  /* 2026.12.04-g: the Drinks list draws the same rows, so a shake made of foods opens there too */
+  [$c("meals"), $c("drinkList")].forEach(meals=>{
+    if(!meals) return;
     const open = ev=>{
       const row = ev.target.closest(".logrow.hasing"); if(!row || ev.target.closest(".logdel")) return;
       if(ev.type==="keydown"){ if(ev.key!=="Enter" && ev.key!==" ") return; ev.preventDefault(); }
@@ -371,7 +372,7 @@ function comboSave(){
     };
     meals.addEventListener("click", open);
     meals.addEventListener("keydown", open);
-  }
+  });
   const ib = $c("infoBody");
   if(ib) ib.addEventListener("click", ev=>{
     const b = ev.target.closest("[data-ingedit]"); if(!b) return;

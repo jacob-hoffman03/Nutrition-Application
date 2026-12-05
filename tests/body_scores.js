@@ -56,7 +56,9 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ok(ev(`hyDay(todayStr()).drinks.length`) === 2, "olive oil, marinara and beer don't count as water");
   ev(`day().waterOz = 16; save(); renderDiary();`);
   ok(Math.abs(ev(`fluidOz(todayStr())`) - 36.1) < 0.3 && /^36 \//.test($("waterLabel").textContent), "the water card shows bottles + drinks: " + $("waterLabel").textContent);
-  ok(/From your log/.test($("waterFrom").textContent) && /Whole milk/.test($("waterFrom").textContent) && /Killer 2014/.test($("waterFrom").textContent), "the card lists where it came from, and that coffee counts");
+  const wInfo = ev(`drinksInfo().b`);
+  ok(/From your log/.test(wInfo) && /Water 16 oz/.test(wInfo) && /Whole milk/.test(wInfo) && /Killer 2014/.test(wInfo), "the (i) sheet lists where it came from, and that coffee counts");
+  ok([...d.querySelectorAll("#drinkList > .logrow .nmt")].map(x => x.textContent).join(",") === "Water" && /Also counted: Whole milk \(Breakfast\), Coffee \(Breakfast\)/.test($("drinkList").textContent), "the card shows the water as a row and notes the milk and coffee");
   ok(Math.abs(ev(`dayTotals(todayStr()).waterRatio`) - ev(`fluidOz(todayStr())/(waterTarget(todayStr())*8)`)) < 1e-9, "everything that reads water (fatigue, medals, charts) sees the same total");
 
   console.log("water: what raises the target");
@@ -88,8 +90,9 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ok([...d.querySelectorAll("#waterFrom .wb-mixbtn")].some(b => /Creatine/.test(b.textContent)), "creatine powder too");
   chip().click();
   ok(ev(`S.days[todayStr()].waterOz`) === 8 && !chip(), "one tap adds 8 oz and the chip goes away");
-  $("waterUndo").click();
-  ok(ev(`S.days[todayStr()].waterOz`) === 0 && !!chip(), "undo takes the water back and the chip returns");
+  ok(/Added 8 oz of water/.test($("toastMsg").textContent), "a toast says what it added: " + $("toastMsg").textContent);
+  $("toastBtn").click();
+  ok(ev(`S.days[todayStr()].waterOz`) === 0 && !!chip(), "Undo takes the water back and the chip returns");
 
   console.log("fatigue: the day you're viewing, scaled to you");
   reset();

@@ -124,11 +124,11 @@ const near = (a, b, eps) => Math.abs(a - b) <= (eps == null ? 0.01 : eps);
   console.log("7. water in your units");
   ev(`S.goals.profile.units = "met"; save(); showView("diary"); renderDiary();`);
   ok(ev(`waterFmt(8)`) === "240 mL" && ev(`waterFmt(16.907)`) === "500 mL", "metric: 8 fl oz shows as 240 mL, 16.9 fl oz as 500 mL");
-  ev(`openBottleSheet()`);
-  ok(d.querySelector("#bUnit button.sel").dataset.u === "ml" && d.getElementById("qOz").placeholder === "mL", "the bottle sheet starts in mL");
-  ev(`(S.days[todayStr()] || (S.days[todayStr()] = emptyDay())).waterOz = 0; S.days[todayStr()].waterHist = []; save();`);
-  d.getElementById("qOz").value = "500"; d.getElementById("qAdd").click();
-  ok(near(ev(`S.days[todayStr()].waterOz`), 500 / 29.5735, 0.06) && /^500 /.test($("waterLabel").textContent) && /mL/.test($("waterLabel").textContent), "logging 500 mL stores 16.9 fl oz and the diary reads " + $("waterLabel").textContent);
+  /* 2026.12.04-g: bottles are saved Water drinks; a metric user's bottle is saved in mL */
+  ev(`S.bottles = [{id:"b9", name:"Nalgene", oz:16.907}]; normalizeData(S); save();`);
+  ok(ev(`(findFood("Nalgene")||{}).s`) === "500 mL" && ev(`drinkType(findFood("Nalgene"))`) === "water" && !ev(`S.bottles.length`), "an old bottle becomes a saved Water drink of 500 mL");
+  ev(`const dd = S.days[todayStr()] || (S.days[todayStr()] = emptyDay()); dd.waterOz = 0; dd.waterHist = []; dd.meals.drinks = [buildEntry(findFood("Nalgene"), 1)]; save(); renderDiary();`);
+  ok(near(ev(`fluidOz(todayStr())`), 500 / 29.5735, 0.06) && /^500 /.test($("waterLabel").textContent) && /mL/.test($("waterLabel").textContent), "logging it counts 16.9 fl oz and the diary reads " + $("waterLabel").textContent);
   ev(`showView("progress"); renderProgress();`);
   ok(/mL/.test($("stWater").textContent), "Progress water reads in mL: " + $("stWater").textContent);
   ok(/500 mL/.test(ev(`aiWaterQ("", null, todayStr()).t`)), "the helper answers in mL: " + ev(`aiWaterQ("", null, todayStr()).t`).replace(/<[^>]+>/g, ""));

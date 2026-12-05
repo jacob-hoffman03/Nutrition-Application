@@ -144,7 +144,7 @@ function health() {
     step(tag + "close day", `openCloseSheet()`);
     step(tag + "groceries tabs", `showView("groceries"); document.querySelectorAll("#view-groceries [data-gtab]").forEach(b=>b.click());`);
     step(tag + "photo box", `showView("progress"); typeof openPhotoBox==="function" && (renderPhotoStrip(), openPhotoBox(0))`);
-    step(tag + "bottle sheet", `openBottleSheet()`);
+    step(tag + "drinks info", `openDrinksInfo()`);
     step(tag + "workout list", `woOpen({ds: todayStr()})`);
     step(tag + "workout edit", `woOpen({ds: todayStr(), editId: S.days[todayStr()].workouts[0].id})`);
     step(tag + "workout repeat", `woOpen({ds: todayStr(), view: "repeat"})`);

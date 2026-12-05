@@ -279,19 +279,7 @@ function dkEntryNote(e){
   const c = drinkCaf(e); if(c) return (c.est ? "≈" : "")+c.mg+" mg caffeine";
   return "";
 }
-function dkQuickLog(f){
-  const k = viewDate(), d = day(), ls0 = S.lastServ && S.lastServ[f.n];
-  const e = buildEntry(f, round2(lastServServings(f, ls0)), ls0 && ls0.u!=="serv" ? {q:ls0.q, u:ls0.u} : null);
-  (d.meals.drinks || (d.meals.drinks = [])).push(e);
-  save(); renderDiary(); haptic();
-  const note = dkEntryNote(e);
-  showToast("Logged "+f.n+(note ? " · "+note : (e.cal>0 ? " · "+Math.round(e.cal)+" kcal" : "")), "Undo", ()=>{
-    const a2 = ((S.days[k]||{}).meals||{}).drinks || [], i = a2.findIndex(x=>x.id===e.id);
-    if(i>=0){ a2.splice(i,1); save(); renderDiary(); }
-  });
-}
-
-/* ---- the one line under the meters: the most useful thing to know right now ---- */
+/* ---- the most useful thing to know right now: the first line of the Drinks info sheet (2026.12.04-g: off the card) ---- */
 function dkNudge(ds, w, fl, c, a){
   const live = ds===todayStr(), now = Date.now(), hr = new Date().getHours(), woz = w.target*8;
   const who = a.sex==="m" ? "men" : a.sex==="f" ? "women" : "";
@@ -310,65 +298,55 @@ function dkNudge(ds, w, fl, c, a){
   return null;
 }
 
-/* ---- the Drinks card (the water bar and bottles are painted in renderDiary) ---- */
+/* ---- the Drinks card: three meters, then what you logged as ordinary log rows ----
+   2026.12.04-g (Apple HIG: one job per view, details on demand): the card shows the meters and
+   your drinks, photo, name, amount and calories like every meal. The nudge line, quick chips, type
+   groups and the water breakdown moved into the info sheet; + adds a drink, × removes one. */
 function paintDrinks(){
   const card = document.getElementById("waterCard"); if(!card) return;
   const ds = viewDate(), d = S.days[ds] || {}, live = ds===todayStr();
   const w = waterCalc(ds), fl = fluidOz(ds), woz = w.target*8, c = cafDay(ds), a = alcDay(ds);
-  const $$ = id => document.getElementById(id), set = (id, v) => { const el = $$(id); if(el) el.innerHTML = v; };
+  const byId = id => document.getElementById(id), set = (id, v) => { const el = byId(id); if(el) el.innerHTML = v; };
   const wN = v => waterMet() ? waterNum(v).toLocaleString() : Math.round(+v||0).toLocaleString();
   /* the three meters */
   set("dkWaterV", wN(fl)+(woz>0 ? '<small>/'+wN(woz)+' '+waterUnit()+'</small>' : '<small> '+waterUnit()+'</small>'));
   set("dkWaterS", woz>0 ? (fl>=woz ? "target reached" : esc(waterFmt(Math.round(woz-fl)))+" to go") : "no target yet");
   set("dkCafV", c.mg+'<small> mg</small>');
   set("dkCafS", c.mg>400 ? "over 400 mg" : live && c.mg>0 && Date.now()<c.coffeeBy ? "last by "+dkMsClock(c.coffeeBy) : c.late.length ? "late for bed" : "of 400 mg");
-  const cf = $$("dkCafFill"); if(cf){ cf.style.width = Math.min(100, c.mg/4)+"%"; cf.className = c.mg>400 ? "lo" : c.mg>300 ? "mid" : ""; }
+  const cf = byId("dkCafFill"); if(cf){ cf.style.width = Math.min(100, c.mg/4)+"%"; cf.className = c.mg>400 ? "lo" : c.mg>300 ? "mid" : ""; }
   set("dkAlcV", dkStdTxt(a.std)+'<small> drink'+(dkStdTxt(a.std)==="1" ? "" : "s")+'</small>');
   set("dkAlcS", a.week>0 ? "week "+dkStdTxt(a.week)+" of "+a.lim.week : "none this week");
-  const af = $$("dkAlcFill"); if(af){ af.style.width = Math.min(100, a.std/a.lim.binge*100)+"%"; af.className = a.std>=a.lim.binge ? "lo" : a.std>a.lim.day ? "mid" : ""; }
-  const strip = $$("drinkStrip");
+  const af = byId("dkAlcFill"); if(af){ af.style.width = Math.min(100, a.std/a.lim.binge*100)+"%"; af.className = a.std>=a.lim.binge ? "lo" : a.std>a.lim.day ? "mid" : ""; }
+  const strip = byId("drinkStrip");
   if(strip) strip.querySelectorAll("[data-dk]").forEach(b=>b.onclick = ()=>openDrinksInfo());
-  const nd = $$("drinkNudge"), nu = dkNudge(ds, w, fl, c, a);
-  if(nd){ nd.textContent = nu ? nu.t : ""; nd.className = "dknudge"+(nu && nu.c ? " "+nu.c : ""); nd.style.display = nu ? "" : "none"; }
-  /* one tap for the drinks you have most */
-  const qb = $$("drinkQuick");
-  if(qb){
-    const cnt = dkUseCounts(30), mine = dkSheetFoods().map((f,i)=>({f, i, c:cnt[f.n]||0})).sort((x,y)=>(y.c-x.c) || (x.i-y.i)).slice(0,6);
-    qb.innerHTML = mine.map(x=>'<button type="button" class="chip dkq" data-dkq="'+esc(x.f.n)+'"><i style="background:'+DK_TYPE[drinkType(x.f)].c+'"></i>'+esc(x.f.n)+'</button>').join("")
-      + '<button type="button" class="chip dkq dknew" id="dkAddBtn">'+(mine.length ? "+ More" : "+ Add a drink")+'</button>';
-    qb.querySelectorAll("[data-dkq]").forEach(b=>b.onclick = ()=>{ const f = findFood(b.dataset.dkq); if(f) dkQuickLog(f); });
-    $$("dkAddBtn").onclick = ()=>openSheet("drinks");
-  }
-  /* what you logged to Drinks, by type */
-  const lb = $$("drinkList");
+  /* what you logged, in the order you logged it, drawn exactly like a meal's rows */
+  const lb = byId("drinkList");
   if(lb){
-    const items = (d.meals||{}).drinks || [], groups = {};
-    items.forEach(e=>{ const t = drinkType(e) || "soft"; (groups[t] = groups[t] || []).push(e); });
-    let html = DK_TYPES.filter(t=>groups[t.k]).map(t=>{
-      const es = groups[t.k];
-      const tot = t.k==="alcohol" ? dkStdTxt(es.reduce((s,e)=>s+((drinkAlc(e)||{}).std||0), 0))+" drinks"
-        : (t.k==="coffee" || t.k==="energy") ? es.reduce((s,e)=>s+((drinkCaf(e)||{}).mg||0), 0)+" mg"
-        : waterFmt(Math.round(es.reduce((s,e)=>s+(typeof hyEntryMl==="function" ? hyEntryMl(e) : 0), 0)/HY_ML_OZ));
-      return '<div class="dkg"><div class="dkgh"><i style="background:'+t.c+'"></i>'+esc(t.lg)+'<span>'+esc(tot)+'</span></div>'+es.map(e=>{
-        const note = dkEntryNote(e), amt = typeof entryAmount==="function" ? entryAmount(e) : (e.s||"");
-        return '<div class="logrow dkrow"><span class="nm"><span class="nmt">'+esc(e.n)+'</span><span class="nmline"><span class="nmsub">'+esc(amt)+(note ? " · "+esc(note) : "")+'</span></span></span><span class="kc">'+Math.round(+e.cal||0)+'</span><button class="logdel" data-dkdel="'+esc(e.id)+'" aria-label="Remove '+esc(e.n)+'">×</button></div>';
-      }).join("")+'</div>';
-    }).join("");
+    const items = (d.meals||{}).drinks || [], plain = +d.waterOz||0;
+    let html = "";
+    /* water logged the older way (bottle taps, "mixed in water", the assistant) is one Water row */
+    if(plain>0) html += '<div class="logrow"><span class="nm"><span class="nmt">Water</span><span class="nmline"><span class="nmsub">'+esc(waterFmt(plain))+'</span></span></span><span class="kc"></span><button class="logdel" data-dkwater="1" aria-label="Remove '+esc(waterFmt(plain))+' of water">×</button></div>';
+    html += items.map(e=>logRowHTML(e, "drinks", dkEntryNote(e))).join("");
     const elsewhere = [];
-    MEALS.filter(m=>m!=="drinks" && m!=="supplements").forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{ if(drinkType(e)) elsewhere.push(esc(e.n)+" <span>("+esc(MEAL_LABEL[m])+")</span>"); }));
-    if(elsewhere.length) html += '<div class="dkelse">Also counted from your meals: '+elsewhere.join(", ")+'</div>';
-    lb.innerHTML = html; lb.style.display = html ? "" : "none";
-    lb.querySelectorAll("[data-dkdel]").forEach(b=>b.onclick = ev=>{
+    MEALS.filter(m=>m!=="drinks" && m!=="supplements").forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{ if(drinkType(e)) elsewhere.push(esc(e.n)+" ("+esc(MEAL_LABEL[m])+")"); }));
+    if(elsewhere.length) html += '<div class="dkelse">Also counted: '+elsewhere.join(", ")+'</div>';
+    if(!items.length && !(plain>0)) html = '<div class="dkempty">Tap + to log water, coffee or any drink.</div>'+html;
+    lb.innerHTML = html;
+    bindLogDel(lb);
+    const wx = lb.querySelector("[data-dkwater]");
+    if(wx) wx.onclick = ev=>{
       ev.stopPropagation();
-      const dd = S.days[ds]; if(!dd || !dd.meals) return;
-      const arr = dd.meals.drinks || [], ix = arr.findIndex(e=>e.id===b.dataset.dkdel); if(ix<0) return;
-      const gone = arr[ix]; arr.splice(ix, 1); save(); renderDiary();
-      showToast("Removed "+gone.n, "Undo", ()=>{ const d2 = S.days[ds]; if(!d2) return; const a2 = d2.meals.drinks || (d2.meals.drinks = []); if(a2.some(e=>e.id===gone.id)) return; a2.splice(Math.min(ix, a2.length), 0, gone); save(); renderDiary(); });
-    });
+      const dd = S.days[ds]; if(!dd) return;
+      const keep = {waterOz:dd.waterOz, waterHist:dd.waterHist, mixed:dd.mixed, mixHist:dd.mixHist};
+      const oz = +dd.waterOz||0;
+      dd.waterOz = 0; dd.waterHist = []; dd.mixed = {}; dd.mixHist = [];
+      save(); renderDiary();
+      showToast("Removed "+waterFmt(oz)+" of water", "Undo", ()=>{ const d2 = S.days[ds]; if(!d2) return; Object.keys(keep).forEach(k=>{ if(keep[k]!==undefined) d2[k] = keep[k]; }); save(); renderDiary(); });
+    };
   }
   /* the header: + adds a drink; folded, the icon counts what's logged */
-  const add = $$("drinkAdd"); if(add) add.onclick = ev=>{ ev.stopPropagation(); openSheet("drinks"); };
-  const bd = $$("drinkBadge"), nAll = ((d.meals||{}).drinks||[]).length;
+  const add = byId("drinkAdd"); if(add) add.onclick = ev=>{ ev.stopPropagation(); openSheet("drinks"); };
+  const bd = byId("drinkBadge"), nAll = ((d.meals||{}).drinks||[]).length + (+d.waterOz>0 ? 1 : 0);
   if(bd){ bd.textContent = nAll; bd.classList.toggle("on", nAll>0); }
 }
 
@@ -378,12 +356,14 @@ function drinksInfo(){
   const live = ds===todayStr(), bedT = dkHClock(c.bed.h);
   const bedSrc = c.bed.src==="health" ? "from Apple Health, the middle of your last "+c.bed.n+" nights" : c.bed.src==="you" ? "you set it" : "a default; set yours below or import Apple Health";
   const rows = [];
-  rows.push('<div class="irow">Water, caffeine and alcohol from everything you log, checked against your body, your sleep, your training and your goals. Save a drink once (+ on Drinks › Create new drink) and it’s one tap after that.</div>');
+  const nu = dkNudge(ds, w, fl, c, a);
+  if(nu) rows.push('<div class="irow dknow'+(nu.c ? ' '+nu.c : '')+'">'+esc(nu.t)+'</div>');
+  rows.push('<div class="irow">Water, caffeine and alcohol from everything you log, checked against your body, your sleep, your training and your goals. Save a drink once (+ on Drinks › Create new drink; a water bottle is a drink of type Water) and it’s one tap after that.</div>');
   /* water */
   const wo = drinkWorkoutMl(ds);
   rows.push('<div class="irow"><b>Water:</b> '+(woz>0 ? esc(waterFmt(fl))+' of '+esc(waterFmt(woz))+' so far. Your target starts from your burn ('+Math.round(w.tdee).toLocaleString()+' kcal, '+esc(w.tier)+')' : 'No target yet: add your stats on Profile and it sets itself')+
     ' and rises for fiber supplements, alcohol, a salty or high-protein day, a sick day'+(wo ? ' and today’s '+wo.mins+' min of training (+'+esc(waterFmt(Math.round(wo.ml/HY_ML_OZ)))+')' : ' and workouts')+
-    '. Coffee, tea, milk, shakes and juice count toward it; alcohol doesn’t. Open Drinks for today’s breakdown.</div>');
+    '. Coffee, tea, milk, shakes and juice count toward it; alcohol doesn’t.'+(typeof waterBreakRows==="function" ? '<div class="wbreak">'+waterBreakRows(ds)+'</div>' : '')+'</div>');
   /* caffeine */
   const pre = cafPreWorkout(ds, c);
   let cTxt = (c.mg>0 ? c.mg+' mg today'+(c.est ? ' (some are typical amounts: save the label’s number on the drink for exact ones)' : '') : 'None logged today')+'. Keep it to 400 mg a day and 200 mg at a time.';
