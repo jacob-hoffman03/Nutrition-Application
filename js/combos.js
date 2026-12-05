@@ -365,7 +365,10 @@ function comboSave(){
   [$c("meals"), $c("drinkList")].forEach(meals=>{
     if(!meals) return;
     const open = ev=>{
+      /* 2026.12.04-h: Drinks now draws inside #meals, so a tap there reaches both listeners: act once */
+      if(ev.__fuelCombo) return;
       const row = ev.target.closest(".logrow.hasing"); if(!row || ev.target.closest(".logdel")) return;
+      ev.__fuelCombo = true;
       if(ev.type==="keydown"){ if(ev.key!=="Enter" && ev.key!==" ") return; ev.preventDefault(); }
       const d = (S.days||{})[viewDate()] || {}, e = (((d.meals||{})[row.dataset.m])||[]).find(x=>x.id===row.dataset.id);
       if(e) comboOpenEntry(e);

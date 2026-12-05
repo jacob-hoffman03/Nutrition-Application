@@ -176,7 +176,7 @@ const near = (a, b, t) => Math.abs(a - b) <= (t == null ? 0.05 : t);
   ok(ev(`S.days[todayStr()].meals.drinks.length`) === 0 && /Removed Celsius/.test($("toastMsg").textContent), "× removes a drink, with Undo");
   $("toastBtn").click();
   ok(ev(`S.days[todayStr()].meals.drinks.length`) === 1, "…and Undo puts it back");
-  ok(d.querySelectorAll("#meals > .card.mealcard").length === 3 && !d.querySelector('#meals .msec[data-sec="drinks"]'), "the meal panels are unchanged: Drinks isn't a sixth meal section");
+  ok(d.querySelectorAll("#meals > .card.mealcard:not(#waterCard)").length === 3 && !d.querySelector('#meals .msec[data-sec="drinks"]'), "the meal panels are unchanged: Drinks isn't a sixth meal section");
   ok(near(ev(`totals(todayStr()).cal`), 10, 0.01), "a drink's calories count in the day");
   put(T, "breakfast", { n: "Coffee", s: "8 fl oz" });
   ev(`renderDiary()`);
@@ -234,6 +234,23 @@ const near = (a, b, t) => Math.abs(a - b) <= (t == null ? 0.05 : t);
   ok(ev(`S.days[todayStr()].waterOz`) === 16 && ev(`S.days[todayStr()].waterHist.length`) === 1, "…and Undo puts it back");
   ev(`S.days[todayStr()].meals.drinks = []; S.days[todayStr()].waterOz = 0; S.days[todayStr()].meals.breakfast = []; save(); renderDiary();`);
   ok(/Tap \+ to log water, coffee or any drink/.test($("drinkList").textContent), "with nothing logged, one line says what + does");
+
+  console.log("Drinks sits inside the meals, above Workout (2026.12.04-h)");
+  ev(`renderDiary(); renderDiary();`);
+  const order = [...d.querySelectorAll("#meals > .card")].map(c => c.id);
+  ok(order.indexOf("waterCard") >= 0 && order.indexOf("waterCard") === order.indexOf("woCard") - 1, "after two redraws Drinks is still there, right above Workout: " + order.join(","));
+  ev(`S.customFoods.push({n:"Milk", s:"1 cup (240 mL)", g:248, mlS:240, dens:1.03, cal:150, p:8, c:12, f:8, kind:"food"},
+      {n:"Choc shake", s:"1 shake", g:278, mlS:300, cal:270, p:32, c:15, f:9, kind:"drink", dt:"shake", ing:[{n:"Milk", q:1}]});
+      S.days[todayStr()].meals.drinks = [buildEntry(findFood("Choc shake"), 1)]; save(); renderDiary();
+      window.__combo = 0; comboOpenEntry = (function(o){ return function(e){ window.__combo++; return o(e); }; })(comboOpenEntry);`);
+  const shakeRow = d.querySelector("#drinkList .logrow.hasing");
+  shakeRow.querySelector(".nmt").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
+  ok(shakeRow.closest("#meals") && ev(`window.__combo`) === 1, "a drink made of foods opens its sheet once per tap, not twice: " + ev(`window.__combo`));
+  ev(`typeof comboClose==="function" ? comboClose() : 0; S.days[todayStr()].meals.drinks = []; save(); renderDiary();`);
+
+  console.log("deleted foods are listed once");
+  ev(`S.deletedFoods = ["Old bar", "Old bar", "Kale"]; normalizeData(S); markFoodDeleted("Kale"); markFoodDeleted("Tofu");`);
+  ok(J(ev(`S.deletedFoods`)) === J(["Old bar", "Kale", "Tofu"]), "duplicates are dropped on load and never added again: " + J(ev(`S.deletedFoods`)));
 
   console.log("the log sheet for a drink");
   ev(`openSheet("drinks"); openDetail(findFood("Desk bottle"));`);

@@ -89,7 +89,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ev(`woClose()`);
 
   console.log("no clash with the rest of the diary");
-  ok(d.querySelectorAll("#meals > .card.mealcard").length === 3, "still three panels");
+  ok(d.querySelectorAll("#meals > .card.mealcard:not(#waterCard)").length === 3, "still three panels (Drinks is a fourth, above Workout)");
   ok(d.querySelectorAll("#meals .msec").length === 6, "six sections: five meals and the workout");
 
   console.log("water folds like the log sections (2026.12.04-e)");

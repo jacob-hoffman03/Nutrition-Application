@@ -36,8 +36,8 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   const T = ev("todayStr()"), A = ev("addDays(todayStr(),-3)"), B = ev("addDays(todayStr(),-1)"), C = ev("addDays(todayStr(),-2)");
 
   console.log("three panels");
-  const cards = [...d.querySelectorAll("#meals > .card.mealcard")];
-  ok(cards.length === 3, "the diary shows three meal-style panels, got " + cards.length);
+  const cards = [...d.querySelectorAll("#meals > .card.mealcard:not(#waterCard)")]; /* Drinks is a fourth panel, above Workout (2026.12.04-h) */
+  ok(cards.length === 3 && [...d.querySelectorAll("#meals > .card.mealcard")].map(c=>c.id||"").indexOf("waterCard") < [...d.querySelectorAll("#meals > .card.mealcard")].map(c=>c.id||"").indexOf("woCard"), "the diary shows three meal-style panels, and Drinks sits above Workout, got " + cards.length);
   ok(cards[0] && /Breakfast/.test(cards[0].textContent) && /Lunch/.test(cards[0].textContent) && /Dinner/.test(cards[0].textContent) && !/Snacks/.test(cards[0].textContent), "panel 1: Breakfast, Lunch, Dinner");
   ok(cards[1] && /Snacks/.test(cards[1].textContent) && /Supplements/.test(cards[1].textContent) && !/Dinner/.test(cards[1].textContent), "panel 2: Snacks and Supplements");
   ok(cards[2] && cards[2].id === "woCard" && /Workout/.test(cards[2].textContent) && /0 workouts/.test(cards[2].querySelector(".mkcal").textContent), "panel 3: Workout, with a workout count where meals show kcal");

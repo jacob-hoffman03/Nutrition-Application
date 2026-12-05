@@ -657,6 +657,8 @@ function recentFoods(){
     .forEach(f=>seen.set(f.n, f));
   return [...seen.values()];
 }
+/* 2026.12.04-h: a name goes on the deleted list once, however often it is deleted again */
+function markFoodDeleted(n){ const g = S.deletedFoods || (S.deletedFoods = []); if(g.indexOf(n)<0) g.push(n); }
 function delDefaultFood(name){
   if(!confirm(`Remove "${name}" from the app? Your past log entries keep their data. You can restore built-in foods from the Foods tab.`)) return;
   /* bake the photo into past entries first, same as custom deletes */
@@ -667,7 +669,7 @@ function delDefaultFood(name){
       Object.keys(ms).forEach(m=>(ms[m]||[]).forEach(e=>{ if(e.n===name && !e.img) e.img = doomed.img; }));
     }
   }
-  (S.deletedFoods = S.deletedFoods || []).push(name);
+  markFoodDeleted(name);
   const fi = (S.favorites||[]).indexOf(name); if(fi>=0) S.favorites.splice(fi,1);
   save(); renderFoods();
 }
@@ -1124,7 +1126,7 @@ document.getElementById("cSave").onclick = ()=>{
   } else {
     S.customFoods.push(rec);
   }
-  if(cForkOf){ (S.deletedFoods = S.deletedFoods || []).push(cForkOf); cForkOf = null; }
+  if(cForkOf){ markFoodDeleted(cForkOf); cForkOf = null; }
   resetCustomForm();
   save(); renderFoods();
   if(typeof comboAfterSave==="function" && comboAfterSave(rec)) return; /* a new ingredient: back to the food it's going into */

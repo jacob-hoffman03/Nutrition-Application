@@ -251,7 +251,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.04-g";
+const APP_VERSION = "2026.12.04-h";
 
 /* ============ STATE ============ */
 /* Blank slate: every goal, nutrient target, and profile/setting starts at zero, like a
@@ -348,6 +348,8 @@ function normalizeData(s){
   if(s.days && typeof s.days==="object") Object.keys(s.days).forEach(k => { if(!isDate(k)) delete s.days[k]; });
   ["weights","pmWeights"].forEach(key => { if(Array.isArray(s[key])) s[key] = s[key].filter(p => p && isDate(p.d) && +p.w > 0 && isFinite(+p.w)).map(p => { p.w = +p.w; return p; }); });
   migrateBottles(s);
+  /* 2026.12.04-h: older versions could list a deleted food more than once */
+  if(Array.isArray(s.deletedFoods)) s.deletedFoods = [...new Set(s.deletedFoods.filter(n => typeof n==="string"))];
   cleanPhotos(s);
   return s;
 }
@@ -2062,7 +2064,8 @@ function renderDiary(){
 
   /* 2026.12.02-i: three panels that look alike — Breakfast to Dinner, then Snacks and
      Supplements, then Workout (js/workouts.js) */
-  const mh = $("meals"); mh.innerHTML = "";
+  const mh = $("meals"), dCard = document.getElementById("waterCard"); /* 2026.12.04-h: Drinks lives in #meals after a draw; keep a handle before the reset */
+  mh.innerHTML = "";
   [["breakfast","lunch","dinner"],["snacks","supplements"]].forEach(grp => {
   const card = document.createElement("div"); card.className = "card mealcard";
   mh.appendChild(card);
@@ -2084,6 +2087,9 @@ function renderDiary(){
   });
   mh.querySelectorAll("[data-copy]").forEach(b=>b.onclick=()=>openCopySheet(b.dataset.copy));
   bindLogDel(mh);
+  /* 2026.12.04-h: Drinks sits right under the meals, above Workout. It lives outside #meals in the
+     markup; moving it in each draw keeps its listeners and survives the innerHTML reset above. */
+  if(dCard) mh.appendChild(dCard);
   if(typeof woCardEl==="function") mh.appendChild(woCardEl(viewDate())); /* binds its own buttons */
   bindLogFold(mh);
 
