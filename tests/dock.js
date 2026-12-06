@@ -44,11 +44,24 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 60));
   ok(!/\.dock \.tab\.active::before\{display:none/.test(css), "the original accent dash marks the active tab");
   ok(/\.dock \.dock-foods::after\{content:""; position:absolute;[^}]*bottom:-4px;\}/.test(css), "Foods has a full-size tap target");
 
+  console.log("Diary and Progress fused (2026.12.06-f)");
+  const fuse = d.querySelector(".dock-fuse");
+  ok(fuse && fuse.getAttribute("aria-hidden") === "true" && fuse.querySelector(".df-base") && fuse.querySelector(".df-on"), "one fused shape under the two tabs, hidden from VoiceOver");
+  ok(/\.dock-fuse\{grid-column:1 \/ 3;[^}]*pointer-events:none/.test(css), "it spans both tabs and never takes taps");
+  for (const W of [106, 138, 167]) {
+    const p = JSON.parse(ev(`JSON.stringify(dockFusePaths(${W}, 62))`));
+    const arcs = (p.base.match(/A/g) || []).length, nums = p.base.match(/-?[\d.]+/g).map(Number);
+    ok(arcs === 10 && /A8 8 0 0 0/.test(p.base) && nums.every(v => isFinite(v) && v >= 0 && v <= W), W + "px: two lobes joined by a pinched waist (curved joins, all inside the bar)");
+    ok(p.shift === W / 2, W + "px: the solid lobe slides one tab over");
+  }
+  ok(/\.tabbar\.dock\{padding-bottom:max\(6px, calc\(env\(safe-area-inset-bottom\) - 14px\)\);\}/.test(css), "lower on iPhone, still clear of the home indicator");
+
   console.log("switching pages");
   for (const v of ["foods", "progress", "profile", "diary"]) {
     d.querySelector('.tab[data-v="' + v + '"]').click(); await tick();
     const lit = [...d.querySelectorAll(".tab.active")].map(t => t.dataset.v).join();
     ok(ev("curView") === v && lit === v, v + " opens and is the one lit");
+    ok(fuse.dataset.on === v, v + ": the fused shape knows (solid lobe only for Diary and Progress)");
   }
   ok(!$("sheet").classList.contains("open"), "the add sheet starts closed");
   $("tabFab").click(); await tick();

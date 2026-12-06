@@ -4972,6 +4972,50 @@ function avatarHTML(pr, px){
   const im = safeImg(pr.img);
   return im ? `<img src="${im}" alt="Profile photo">` : `<span>${esc(initial)}</span>`;
 }
+/* 2026.12.06-f: Diary and Progress fused into one shape, the way Foods loops around the +: a rounded lobe
+   under each tab, joined by a pinched waist whose curves are true circle fillets (radius f) tangent to
+   the lobes' corners. Drawn to the tabs' real width (it changes with the phone), redrawn on resize.
+   The page you're on gets a solid lobe that slides between the two. */
+function dockFusePaths(W, H){
+  const w = W/2, L = Math.max(30, Math.min(w-2, 78)), r = 22, f = 8, yT = 5, yB = H-5;
+  const c1 = w/2, c2 = w*1.5, x1 = c1-L/2, x2 = c1+L/2, x3 = c2-L/2, x4 = c2+L/2;
+  const ax = x2-r, bx = x3+r, cT = yT+r, cB = yB-r, half = (bx-ax)/2, R = r+f;
+  const n = v => Math.round(v*100)/100;
+  const lobeAt = a => `M${n(a+r)} ${yT}L${n(a+L-r)} ${yT}A${r} ${r} 0 0 1 ${n(a+L)} ${yT+r}L${n(a+L)} ${yB-r}A${r} ${r} 0 0 1 ${n(a+L-r)} ${yB}L${n(a+r)} ${yB}A${r} ${r} 0 0 1 ${n(a)} ${yB-r}L${n(a)} ${yT+r}A${r} ${r} 0 0 1 ${n(a+r)} ${yT}Z`;
+  const lobe = lobeAt(x1);
+  if(!(R > half)) return {base: lobe + lobeAt(x3), on: lobe, shift: w}; /* lobes too far apart to join (wider than any phone) */
+  const fx = ax+half, dy = Math.sqrt(R*R - half*half), fyT = cT-dy, fyB = cB+dy, k = r/R;
+  const t1 = [ax+(fx-ax)*k, cT+(fyT-cT)*k], t2 = [bx+(fx-bx)*k, cT+(fyT-cT)*k];
+  const b1 = [ax+(fx-ax)*k, cB+(fyB-cB)*k], b2 = [bx+(fx-bx)*k, cB+(fyB-cB)*k];
+  const base = `M${n(x1+r)} ${yT}L${n(ax)} ${yT}A${r} ${r} 0 0 1 ${n(t1[0])} ${n(t1[1])}A${f} ${f} 0 0 0 ${n(t2[0])} ${n(t2[1])}A${r} ${r} 0 0 1 ${n(bx)} ${yT}`
+    + `L${n(x4-r)} ${yT}A${r} ${r} 0 0 1 ${n(x4)} ${yT+r}L${n(x4)} ${yB-r}A${r} ${r} 0 0 1 ${n(x4-r)} ${yB}`
+    + `L${n(bx)} ${yB}A${r} ${r} 0 0 1 ${n(b2[0])} ${n(b2[1])}A${f} ${f} 0 0 0 ${n(b1[0])} ${n(b1[1])}A${r} ${r} 0 0 1 ${n(ax)} ${yB}`
+    + `L${n(x1+r)} ${yB}A${r} ${r} 0 0 1 ${n(x1)} ${yB-r}L${n(x1)} ${yT+r}A${r} ${r} 0 0 1 ${n(x1+r)} ${yT}Z`;
+  return {base, on: lobe, shift: w};
+}
+let dockFuseW = 0;
+function paintDockFuse(){
+  const svg = document.querySelector(".dock-fuse"); if(!svg) return;
+  const W = svg.clientWidth || 0, H = svg.clientHeight || 62;
+  if(W > 0 && W !== dockFuseW){
+    dockFuseW = W;
+    const p = dockFusePaths(W, H);
+    svg.setAttribute("viewBox", "0 0 "+W+" "+H);
+    svg.querySelector(".df-base").setAttribute("d", p.base);
+    svg.querySelector(".df-on").setAttribute("d", p.on);
+    svg.dataset.shift = p.shift;
+  }
+  const lit = document.querySelector(".dock .tab.active"), on = lit ? lit.dataset.v : "";
+  svg.dataset.on = on;
+  const sh = +svg.dataset.shift || 0;
+  if(on==="diary" || on==="progress") svg.querySelector(".df-on").style.transform = "translateX("+(on==="progress" ? sh : 0)+"px)";
+}
+(function(){
+  const svg = document.querySelector(".dock-fuse"); if(!svg) return;
+  if(typeof ResizeObserver==="function") new ResizeObserver(()=>paintDockFuse()).observe(svg);
+  else window.addEventListener("resize", paintDockFuse);
+  paintDockFuse();
+})();
 /* 2026.12.06-c: the dock's Profile button shows your photo once you've added one */
 const DOCK_PERSON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>';
 function paintDockAvatar(pr){
@@ -5862,7 +5906,7 @@ document.getElementById("wipeBtn").onclick = async ()=>{
 let curView = "diary";
 let viewReturn = "diary"; /* 2026.10.11-d: subview backs return to the tab you came from */
 const MAIN_TABS = ["diary","progress","foods","profile"];
-const SUB_VIEWS = ["quit","medals","info","goals","body","snaps","worksched","analysis","settings","groceries","health","hmetric"]; /* 2026.10.21-e (audit): "calendar" had no view section — a stray showView("calendar") would have blanked the screen */
+const SUB_VIEWS = ["social","quit","medals","info","goals","body","snaps","worksched","analysis","settings","groceries","health","hmetric"]; /* 2026.10.21-e (audit): "calendar" had no view section — a stray showView("calendar") would have blanked the screen */
 /* 2026.09.22-o: body no longer scrolls — the active .view owns the scroll, so
    scroll helpers target it instead of window. */
 function activeViewEl(){ return document.querySelector(".view.active"); }
@@ -5884,6 +5928,7 @@ function showView(v){
      Groceries, Goals… come from Profile) instead of always lighting Diary */
   const litTab = MAIN_TABS.indexOf(v)>=0 ? v : viewReturn;
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active", t.dataset.v===litTab));
+  paintDockFuse();
   if(v==="progress"){ weekOffset = 0; renderProgress(); } /* always open on the current 7 days 2026.09.21-j */
   if(v==="profile") renderProfile();
   if(v==="groceries"){ renderGroceries(); grocTabInit(); }
@@ -5894,6 +5939,7 @@ function showView(v){
   if(v==="worksched") renderWorkSched();
   if(v==="quit") renderQuit();
   if(v==="snaps") renderSnaps();
+  if(v==="social" && typeof renderSocial==="function") renderSocial();
   if(v==="info") renderInfo();
   if(v==="foods") renderFoods();
   if(v==="analysis") renderAnalysis();
