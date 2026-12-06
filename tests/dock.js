@@ -1,6 +1,6 @@
-/* The dock (2026.12.06-c): Diary and Progress share a glass capsule on the left, the + stays in the
-   middle with a Foods capsule under it, and Profile is its own round button on the right showing
-   your photo once you have one. Every button still switches pages and lights the way it did. */
+/* The tab bar (2026.12.06-d): the original flat look, laid out as Diary and Progress on the left, the +
+   in the middle with a thick Foods button cradled under it (its top cut in a curve around the +), and
+   Profile centred in the right half, showing your photo once you have one. */
 const fs = require("fs"), path = require("path");
 const { JSDOM } = require("jsdom");
 const H = require("./_harness"), html = H.appHtml();
@@ -25,17 +25,20 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 60));
 
   console.log("layout");
   ok(dock && dock.getAttribute("aria-label") === "Main", "one labelled dock");
-  const left = [...d.querySelectorAll(".dock-group > .tab")].map(t => t.dataset.v);
+  const left = [...d.querySelectorAll(".dock .inner > .tab")].map(t => t.dataset.v);
   ok(left.join() === "diary,progress", "Diary, then Progress, on the left: " + left.join());
   const center = d.querySelector(".dock-center");
   ok(center && center.children[0] === $("tabFab") && center.children[1].matches(".tab.dock-foods[data-v=foods]"), "the + in the middle with Foods under it");
-  ok(/Foods/.test(center.children[1].textContent), "the capsule says Foods");
+  ok(/Foods/.test(center.children[1].textContent), "the button says Foods");
   const right = [...d.querySelectorAll(".dock-solo > .tab")].map(t => t.dataset.v);
   ok(right.join() === "profile", "only Profile on the right");
   ok([...dock.querySelectorAll("button")].map(b => b.dataset.v || b.id).join() === "diary,progress,tabFab,foods,profile", "reading order: Diary, Progress, +, Foods, Profile");
-  ok(/grid-template-columns:minmax\(0,1fr\) auto minmax\(0,1fr\)/.test(css), "equal sides keep the + centred");
-  ok(/\.dock \.tabfab\{position:relative; z-index:2;/.test(css), "the + sits above the content fade");
-  ok(/\.dock \.dock-foods::after\{content:""; position:absolute; inset:-4px -2px;\}/.test(css), "Foods has a full-size tap target");
+  ok(/grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\) 96px minmax\(0,2fr\)/.test(css), "two tabs left, Profile's half right: the + stays centred");
+  ok(/\.dock-solo\{[^}]*justify-content:center/.test(css), "Profile is centred in its half");
+  ok(/\.dock \.tabfab\{position:absolute; z-index:2; left:50%; top:4px; margin:0 0 0 -27px;\}/.test(css), "the + keeps its raised spot, above Foods");
+  ok(/\.dock \.dock-foods\{[^}]*mask:radial-gradient\(circle at 50% -21px, transparent 32px/.test(css), "Foods is cut in a curve around the +");
+  ok(!/\.dock \.tab\.active::before\{display:none/.test(css), "the original accent dash marks the active tab");
+  ok(/\.dock \.dock-foods::after\{content:""; position:absolute;[^}]*bottom:-4px;\}/.test(css), "Foods has a full-size tap target");
 
   console.log("switching pages");
   for (const v of ["foods", "progress", "profile", "diary"]) {
