@@ -3229,23 +3229,29 @@ body:not(.reordering) #progOverview > .punit[data-pid="body"]:first-child > .pg-
 
 /* ============ TAB BAR LAYOUT (2026.12.06-d) ============
    The bar keeps its original look (flat bar, grey icons, accent dash over the active tab, raised +).
-   Left: Diary and Progress. Middle: the + with a thick Foods button cradled under it; the button's top
-   is cut in a curve that follows the +'s ring, so the two read as one piece. Right: Profile, centred
+   Left: Diary and Progress. Middle: the + with a thick Foods button under it whose shape loops up
+   around the +, so the + looks like it sits inside the button. Right: Profile, centred
    in the space the other half's two tabs take, so the + stays dead centre. */
 .tabbar.dock .inner{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) 96px minmax(0,2fr); align-items:stretch;} /* exact halves, so the + is dead centre */
 .dock .tab{min-width:0;}
 .dock-center{position:relative; min-width:0;}
 .dock .tabfab{position:absolute; z-index:2; left:50%; top:4px; margin:0 0 0 -27px;} /* same spot as before: the old translateY(-30px) still lifts it */
-.dock .dock-foods{position:absolute; left:0; right:0; top:22px; height:36px; flex-direction:row; gap:5px; padding:11px 0 0;
-  border-radius:18px; background:rgba(var(--acc-ink-rgb),.14); color:var(--acc-ink); font-size:13.5px; font-weight:800; letter-spacing:0;
-  /* the curved cut: a circle the size of the +'s ring (27px + 5px), centred where the + sits */
-  -webkit-mask:radial-gradient(circle at 50% -21px, transparent 32px, #000 32.5px); mask:radial-gradient(circle at 50% -21px, transparent 32px, #000 32.5px);
-  transition:background-color .18s ease, color .18s ease, transform .12s ease;}
+.dock .tabfab{box-shadow:0 0 0 2.5px light-dark(#fff, #1c1c1e), 0 6px 14px -4px rgba(var(--acc-rgb),.55);} /* a thin cut between the + and the loop */
+/* Foods: the button is the pill; the drawing behind it is the pill plus a ring that loops up around the +,
+   joined by small curves so it reads as one shape the + sits in. */
+.dock-loop{position:absolute; left:0; top:-32px; width:96px; height:90px; z-index:0; pointer-events:none; overflow:visible;
+  fill:light-dark(color-mix(in srgb, var(--acc) 20%, #fff), color-mix(in srgb, var(--acc) 30%, #1c1c1e));
+  filter:drop-shadow(0 -1px 4px light-dark(rgba(17,17,20,.06), rgba(0,0,0,.3))); transition:fill .18s ease;}
+.dock-loop.dl-n{display:none; width:88px;}
+.dock .dock-foods{position:absolute; z-index:1; left:0; right:0; top:22px; height:36px; flex-direction:row; gap:5px; padding:10px 0 0;
+  border-radius:18px; background:none; color:var(--acc-ink); font-size:13.5px; font-weight:800; letter-spacing:0;
+  transition:color .18s ease, transform .12s ease;}
 .dock .dock-foods svg{width:15px; height:15px; stroke-width:2.6;}
 .dock .dock-foods::before{display:none;}
 .dock .dock-foods::after{content:""; position:absolute; left:-2px; right:-2px; top:4px; bottom:-4px;} /* 44pt tall target */
-.dock .dock-foods.active{background:var(--acc); color:light-dark(#fff, #fff);}
-.dock .dock-foods:active{transform:scale(.96);}
+.dock .dock-foods.active{background:none; color:light-dark(#fff, #fff);}
+.dock .dock-foods.active ~ .dock-loop{fill:var(--acc);}
+.dock .dock-foods:active ~ .dock-loop{transform:scale(.97); transform-origin:50% 75%;}
 .dock-solo{min-width:0; display:flex; justify-content:center;}
 .dock .dock-profile{flex:none; width:50%;}
 .dock-av{display:flex; align-items:center; justify-content:center; width:23px; height:23px; border-radius:50%; overflow:hidden; flex:none;}
@@ -3253,6 +3259,6 @@ body:not(.reordering) #progOverview > .punit[data-pid="body"]:first-child > .pg-
 .dock-av.photo{box-shadow:0 0 0 1.5px light-dark(rgba(17,17,20,.12), rgba(255,255,255,.2));}
 .dock-av img{width:100%; height:100%; object-fit:cover; display:block;}
 .dock .dock-profile.active .dock-av.photo{box-shadow:0 0 0 2px var(--acc-ink);}
-@media (max-width:340px){ .tabbar.dock .inner{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 88px minmax(0,2fr);} .dock .dock-foods{font-size:12.5px;} }
-@media (prefers-reduced-motion: reduce){ .dock .dock-foods{transition:none;} }
+@media (max-width:340px){ .tabbar.dock .inner{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 88px minmax(0,2fr);} .dock .dock-foods{font-size:12.5px;} .dock-loop.dl-w{display:none;} .dock-loop.dl-n{display:block;} }
+@media (prefers-reduced-motion: reduce){ .dock .dock-foods, .dock-loop{transition:none;} }
 @media (max-width:350px){ .pf-met b{font-size:16px; white-space:nowrap;} } /* "124.0 lb" stays on one line on small phones */

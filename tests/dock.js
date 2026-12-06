@@ -1,5 +1,5 @@
 /* The tab bar (2026.12.06-d): the original flat look, laid out as Diary and Progress on the left, the +
-   in the middle with a thick Foods button cradled under it (its top cut in a curve around the +), and
+   in the middle with a thick Foods button under it whose shape loops up around the + (2026.12.06-e), and
    Profile centred in the right half, showing your photo once you have one. */
 const fs = require("fs"), path = require("path");
 const { JSDOM } = require("jsdom");
@@ -36,7 +36,11 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 60));
   ok(/grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\) 96px minmax\(0,2fr\)/.test(css), "two tabs left, Profile's half right: the + stays centred");
   ok(/\.dock-solo\{[^}]*justify-content:center/.test(css), "Profile is centred in its half");
   ok(/\.dock \.tabfab\{position:absolute; z-index:2; left:50%; top:4px; margin:0 0 0 -27px;\}/.test(css), "the + keeps its raised spot, above Foods");
-  ok(/\.dock \.dock-foods\{[^}]*mask:radial-gradient\(circle at 50% -21px, transparent 32px/.test(css), "Foods is cut in a curve around the +");
+  const loops = [...center.querySelectorAll("svg.dock-loop")];
+  ok(loops.length === 2 && loops.every(l => l.getAttribute("aria-hidden") === "true" && /A33 33 0 1 1/.test(l.querySelector("path").getAttribute("d"))), "Foods' shape loops around the + (a wide and a small-phone drawing, hidden from VoiceOver)");
+  ok(/\.dock-loop\{[^}]*pointer-events:none/.test(css), "the loop never steals taps from the +");
+  ok(/\.dock \.dock-foods\.active ~ \.dock-loop\{fill:var\(--acc\);\}/.test(css), "on Foods the loop fills with the theme colour");
+  ok(/max-width:340px\)\{[^\n]*\.dock-loop\.dl-w\{display:none;\} \.dock-loop\.dl-n\{display:block;\}/.test(css), "small phones get the narrower loop");
   ok(!/\.dock \.tab\.active::before\{display:none/.test(css), "the original accent dash marks the active tab");
   ok(/\.dock \.dock-foods::after\{content:""; position:absolute;[^}]*bottom:-4px;\}/.test(css), "Foods has a full-size tap target");
 
