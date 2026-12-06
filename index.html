@@ -26,8 +26,8 @@
 <link rel="preload" href="fonts/poppins-latin-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-700.woff2" as="font" type="font/woff2" crossorigin>
 <!-- 2026.12.04-j: Light / Dark / Auto, set before the page draws so a dark phone never flashes white -->
-<script src="js/theme.js?v=2026.12.06-b"></script>
-<link rel="stylesheet" href="styles.css?v=2026.12.06-b">
+<script src="js/theme.js?v=2026.12.06-c"></script>
+<link rel="stylesheet" href="styles.css?v=2026.12.06-c">
 </head>
 <body>
 <div id="app">
@@ -815,20 +815,29 @@
 
   <!-- NUTRITION CALENDAR (2026.09.27-i) -->
 
-  <nav class="tabbar"><div class="inner">
-    <button class="tab active" data-v="diary">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
-      Diary</button>
-    <button class="tab" data-v="foods">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>
-      Foods</button>
-    <button class="tabfab" id="tabFab" aria-label="Log food"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
-    <button class="tab" data-v="progress">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg>
-      Progress</button>
-    <button class="tab" data-v="profile">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>
-      Profile</button>
+  <!-- 2026.12.06-c: the dock (iOS 26 Liquid Glass style). Diary and Progress share a glass capsule on
+       the left; the + stays raised in the middle with a thick Foods button under it; Profile is its own
+       round glass button on the right, the way iOS sets Search apart from the tab group. -->
+  <nav class="tabbar dock" aria-label="Main"><div class="inner">
+    <div class="dock-group">
+      <button class="tab active" data-v="diary">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
+        Diary</button>
+      <button class="tab" data-v="progress">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg>
+        Progress</button>
+    </div>
+    <div class="dock-center">
+      <button class="tabfab" id="tabFab" aria-label="Log food"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
+      <button class="tab dock-foods" data-v="foods">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4-4"/></svg>
+        Foods</button>
+    </div>
+    <div class="dock-solo">
+      <button class="tab dock-profile" data-v="profile" aria-label="Profile">
+        <span class="dock-av" id="dockAvatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg></span>
+        Profile</button>
+    </div>
   </div></nav>
 </div>
 
@@ -1300,18 +1309,18 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.06-b"></script>
-<script src="js/app.js?v=2026.12.06-b"></script>
-<script src="js/gestures.js?v=2026.12.06-b"></script>
-<script src="js/autopilot.js?v=2026.12.06-b"></script>
-<script src="js/health.js?v=2026.12.06-b"></script>
-<script src="js/meals.js?v=2026.12.06-b"></script>
-<script src="js/combos.js?v=2026.12.06-b"></script>
-<script src="js/supps.js?v=2026.12.06-b"></script>
-<script src="js/workouts.js?v=2026.12.06-b"></script>
-<script src="js/drinks.js?v=2026.12.06-b"></script>
-<script src="js/assistant.js?v=2026.12.06-b"></script>
-<script src="js/talk.js?v=2026.12.06-b"></script>
-<script src="js/boot.js?v=2026.12.06-b"></script>
+<script src="js/core.js?v=2026.12.06-c"></script>
+<script src="js/app.js?v=2026.12.06-c"></script>
+<script src="js/gestures.js?v=2026.12.06-c"></script>
+<script src="js/autopilot.js?v=2026.12.06-c"></script>
+<script src="js/health.js?v=2026.12.06-c"></script>
+<script src="js/meals.js?v=2026.12.06-c"></script>
+<script src="js/combos.js?v=2026.12.06-c"></script>
+<script src="js/supps.js?v=2026.12.06-c"></script>
+<script src="js/workouts.js?v=2026.12.06-c"></script>
+<script src="js/drinks.js?v=2026.12.06-c"></script>
+<script src="js/assistant.js?v=2026.12.06-c"></script>
+<script src="js/talk.js?v=2026.12.06-c"></script>
+<script src="js/boot.js?v=2026.12.06-c"></script>
 </body>
 </html>

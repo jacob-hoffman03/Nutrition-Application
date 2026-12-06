@@ -3218,6 +3218,7 @@ body:not(.reordering) #progOverview > .punit[data-pid="body"]:first-child > .pg-
 .wt-tile b{display:block; margin-top:3px; color:#fff; font-size:15px; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
 .wt-tile span{display:block; margin-top:1px; color:rgba(255,255,255,.7); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
 @media (max-width:350px){ .wt2-top{gap:14px;} .bodycard .wtcircle.wtgauge{width:118px; height:118px;} .bodycard .wtgauge .wtc-num{font-size:27px;} .wt2-big b{font-size:24px;} }
+@media (max-width:350px){ .wt-tiles{gap:6px;} .wt-tile{padding:9px 6px 8px 11px;} .wt-tile em{letter-spacing:.03em;} .wt-tile b{font-size:14px;} .wt-tile b, .wt-tile span{white-space:normal;} } /* small phones: tiles wrap instead of cutting words off */
 @media (prefers-reduced-motion: reduce){ .wtwave{animation:none !important; transition:none;} .wtrack-fill, .wtrack-pin{transition:none;} }
 /* chart keys for the stems and the projection */
 .wlg-stem{display:inline-block; width:3px; height:11px; border-radius:2px; margin-right:5px; vertical-align:-1px;}
@@ -3225,3 +3226,50 @@ body:not(.reordering) #progOverview > .punit[data-pid="body"]:first-child > .pg-
 .wlg-stem.bad{background:light-dark(#e0566f, #ef8597);}
 .wlg-proj{display:inline-block; width:16px; height:2px; border-radius:1px; background:repeating-linear-gradient(90deg, var(--acc-ink) 0 4px, transparent 4px 7px); margin-right:5px; vertical-align:3px;}
 .wt-tile b small{font-size:11px; font-weight:700; color:rgba(255,255,255,.78); letter-spacing:0;}
+
+/* ============ DOCK (2026.12.06-c) ============
+   iOS 26 Liquid Glass layout: the bar floats as glass shapes instead of a full-width strip.
+   Left: Diary and Progress in one capsule, the active tab marked by a tinted capsule inside it.
+   Middle: the + (the app's one main action) stays raised, with a thick Foods capsule under it.
+   Right: Profile on its own round glass button, as iOS sets Search apart from the tab group;
+   it shows your photo once you've added one. Content fades out above the dock. */
+.tabbar.dock{position:relative; margin:0; border:none; border-radius:0; box-shadow:none; background:var(--bg);
+  -webkit-backdrop-filter:none; backdrop-filter:none; padding:2px 10px calc(6px + env(safe-area-inset-bottom));
+  --glass:light-dark(rgba(255,255,255,.9), rgba(40,40,43,.9));
+  --glass-edge:light-dark(rgba(17,17,20,.07), rgba(255,255,255,.1));
+  --glass-sh:0 10px 26px -12px light-dark(rgba(17,17,20,.32), rgba(0,0,0,.7)), 0 1px 2px light-dark(rgba(17,17,20,.06), rgba(0,0,0,.4));}
+.tabbar.dock::before{content:""; position:absolute; left:0; right:0; bottom:100%; height:22px; pointer-events:none;
+  background:linear-gradient(to top, var(--bg), light-dark(rgba(242,242,247,0), rgba(0,0,0,0)));}
+.tabbar.dock .inner{max-width:430px; height:auto; margin:0 auto; display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:end; column-gap:8px;}
+.dock-group, .dock .dock-profile, .dock .dock-foods{background-color:var(--glass); border:1px solid var(--glass-edge); box-shadow:var(--glass-sh);
+  -webkit-backdrop-filter:blur(20px) saturate(1.6); backdrop-filter:blur(20px) saturate(1.6);}
+.dock-group{display:flex; height:60px; padding:4px; gap:2px; border-radius:30px; min-width:0;}
+.dock .tab{flex:1; min-width:0; gap:2px; padding:0 2px; border-radius:26px; font-size:11px; font-weight:700; letter-spacing:.01em; color:light-dark(#6e6e76, #a5a5a8);
+  -webkit-tap-highlight-color:transparent; transition:background-color .2s ease, color .2s ease, transform .12s ease;}
+.dock .tab svg{width:22px; height:22px; stroke-width:1.8;}
+.dock .tab.active{color:var(--acc-ink); background-image:linear-gradient(rgba(var(--acc-ink-rgb),.15), rgba(var(--acc-ink-rgb),.15));}
+.dock .tab.active::before{display:none;}
+.dock .tab:active{transform:scale(.95);}
+.dock-solo{display:flex; justify-content:flex-end; min-width:0;}
+.dock .dock-profile{flex:none; width:60px; height:60px; border-radius:50%; padding:0;}
+.dock-av{display:flex; align-items:center; justify-content:center; width:24px; height:24px; border-radius:50%; overflow:hidden; flex:none;}
+.dock-av svg{width:22px; height:22px;}
+.dock-av.photo{box-shadow:0 0 0 1.5px light-dark(rgba(17,17,20,.12), rgba(255,255,255,.2));}
+.dock-av img{width:100%; height:100%; object-fit:cover; display:block;}
+.dock .dock-profile.active .dock-av.photo{box-shadow:0 0 0 2px var(--acc-ink);}
+.dock-center{display:flex; flex-direction:column; align-items:center; gap:7px; min-width:0;}
+.dock .tabfab{position:relative; z-index:2; width:56px; height:56px; margin:-28px 0 0; transform:none; align-self:center;} /* above the content fade */
+.dock .tabfab:active{transform:scale(.93);}
+.dock .dock-foods{flex:none; flex-direction:row; gap:5px; height:36px; padding:0 13px 0 11px; border-radius:18px; font-size:13.5px; font-weight:800; color:var(--ink);}
+.dock .dock-foods svg{width:16px; height:16px; stroke-width:2.4;}
+.dock .dock-foods::after{content:""; position:absolute; inset:-4px -2px;} /* a 44pt target around the capsule */
+.dock .dock-foods.active{background-color:var(--acc); border-color:transparent; color:light-dark(#fff, #fff); background-image:none; box-shadow:var(--sh-acc);}
+@media (max-width:360px){
+  .tabbar.dock{padding-left:8px; padding-right:8px;}
+  .tabbar.dock .inner{column-gap:6px;}
+  .dock .dock-foods{padding:0 11px 0 9px; font-size:12.5px;}
+  .dock-group{height:56px;} .dock .dock-profile{width:56px; height:56px;}
+}
+@media (max-width:340px){ .dock-group .tab{flex:1 1 auto;} } /* "Progress" gets the room "Diary" doesn't need */
+@media (prefers-reduced-motion: reduce){ .dock .tab, .dock .tabfab{transition:none;} }
+@media (max-width:350px){ .pf-met b{font-size:16px; white-space:nowrap;} } /* "124.0 lb" stays on one line on small phones */

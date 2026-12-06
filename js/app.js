@@ -4972,9 +4972,18 @@ function avatarHTML(pr, px){
   const im = safeImg(pr.img);
   return im ? `<img src="${im}" alt="Profile photo">` : `<span>${esc(initial)}</span>`;
 }
+/* 2026.12.06-c: the dock's Profile button shows your photo once you've added one */
+const DOCK_PERSON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg>';
+function paintDockAvatar(pr){
+  const el = document.getElementById("dockAvatar"); if(!el) return;
+  const im = safeImg((pr || {}).img);
+  el.classList.toggle("photo", !!im);
+  el.innerHTML = im ? `<img src="${im}" alt="">` : DOCK_PERSON;
+}
 function renderProfileStrip(){
   const pr = S.profile || {name:"", img:""};
   document.getElementById("pAvatar").innerHTML = avatarHTML(pr);
+  paintDockAvatar(pr);
   document.getElementById("pName").textContent = pr.name || "You";
   const pm = document.getElementById("pMedals");
   pm.innerHTML = medalRowHTML(todayStr());
