@@ -64,9 +64,9 @@ const has = s => css.indexOf(s) >= 0;
   ev(`renderProgress()`); await tick(); /* a weigh-in repaints Progress only */
   ok(look() === full, "a Progress-only repaint matches a full one: " + look());
   ok(!$("roadPill").querySelector(".neg"), "the plan pill never gets a chip inside it");
-  ok(!$("roadNetVal").querySelector(".neg") && /sgn-(pos|neg)/.test($("roadNetVal").className), "the net badge colours its whole reading");
-  ev(`document.getElementById("roadToGoVal").textContent = "+5.0 lb"`); await tick();
-  ok(!!$("roadToGoVal").querySelector(".sgn-pos"), "any later repaint gets its signed numbers coloured too");
+  ok(!$("roadNetVal").querySelector(".neg") && $("roadNetVal").closest(".nosign"), "the change tile colours itself (no chip inside it)");
+  ev(`document.getElementById("stAvgCal").textContent = "+5.0 lb"`); await tick();
+  ok(!!$("stAvgCal").querySelector(".sgn-pos"), "any later repaint gets its signed numbers coloured too");
   ev(`S.weights = []; save(); renderAll()`); await tick();
 
   console.log("Profile: your photo and name sit on the Your plan panel; About you tucks under it");

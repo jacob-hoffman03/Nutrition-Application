@@ -179,7 +179,8 @@ async function boot(o) {
       ok([...svg.querySelectorAll("text")].some(t => /^Goal 175\.0 lb$/.test(t.textContent)), "range " + (r || "All") + ": the goal line is labeled");
       const al = svg.getAttribute("aria-label") || "", m = al.match(/, (.+?) to (.+?), goal/);
       ok(m && m[1] !== m[2], "range " + (r || "All") + ": the dates span the range: " + (m ? m[1] + " to " + m[2] : al));
-      if (r === 365) ok(/\d{4} to .*\d{4}/.test(al), "a year's range names the years: " + al);
+      /* 2026.12.06-b: a range longer than your history starts near your first weigh-in, not a year back */
+      if (r === 365) ok(!/\d{4}/.test(al) && m && m[1] !== m[2], "a year's range with one weigh-in opens near it, not on empty months: " + al);
     }
   }
 

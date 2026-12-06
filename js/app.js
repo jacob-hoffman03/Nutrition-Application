@@ -2273,6 +2273,23 @@ function trendMA(ws){
     return {d:p.d, w:win.reduce((a,q)=>a+q.w,0)/win.length, n:win.length};
   });
 }
+/* 2026.12.06-b: the chart's trend line. An exponentially weighted average that knows about time
+   (Hacker's Diet / MacroFactor style): each day closes 15% of the gap to that day's weigh-in, so a
+   3-day gap moves it as far as 3 daily weigh-ins would, and the newest readings count most. It starts
+   from the average of your first three weigh-ins so one odd first morning doesn't bend the start.
+   The 7-day average (trendMA) still drives the rate and goal maths; this is what you look at. */
+const W_TREND_A = 0.15;
+function wTrendLine(ws){
+  if(!ws || !ws.length) return [];
+  const T = p => new Date(p.d+"T12:00:00").getTime()/864e5;
+  const k = Math.min(3, ws.length);
+  let tr = ws.slice(0, k).reduce((a, p) => a + p.w, 0)/k, prev = T(ws[0]) - 1;
+  return ws.map(p => {
+    const gap = Math.max(1, Math.round(T(p) - prev)); prev = T(p);
+    tr += (1 - Math.pow(1 - W_TREND_A, gap))*(p.w - tr);
+    return {d:p.d, w:tr, raw:p.w};
+  });
+}
 let wRange = 90; /* chart range in days; 0 = all */
 let wScrollEnd = false; /* when true, the All chart starts scrolled to the newest end */
 function halvesRate(pts){
@@ -2359,7 +2376,7 @@ function wChartTip(svg, e){
   let best = t.pts[0]; t.pts.forEach(p => { if(Math.abs(p.x - vx) < Math.abs(best.x - vx)) best = p; });
   if(svg._tipD === best.d){ svg._tipD = null; return; }
   svg._tipD = best.d;
-  const txt = new Date(best.d+"T12:00:00").toLocaleDateString(undefined,{weekday:"short", month:"short", day:"numeric"}) + " · " + wDisp(best.w).toFixed(1) + " " + t.wu;
+  const txt = new Date(best.d+"T12:00:00").toLocaleDateString(undefined,{weekday:"short", month:"short", day:"numeric"}) + " · " + wDisp(best.w).toFixed(1) + " " + t.wu + (best.tw!=null ? " · trend " + wDisp(best.tw).toFixed(1) : "");
   const bw = txt.length*6.3 + 18, bx = Math.min(Math.max(best.x - bw/2, 4), vb.width - bw - 4), by = Math.max(best.y - 36, 2);
   svg.insertAdjacentHTML("beforeend",
     `<g id="wTip" pointer-events="none"><line x1="${best.x.toFixed(1)}" y1="${t.PT}" x2="${best.x.toFixed(1)}" y2="${t.H - t.PB}" stroke="${THEME.ink}" stroke-width="1.2" stroke-dasharray="3,3" opacity="0.7"/>`+
@@ -2388,14 +2405,38 @@ function paintWeightChart(w){
   const pmAll = pmSorted();
   const tEnd = Math.max(T(ws[ws.length-1]), pmAll.length ? T(pmAll[pmAll.length-1]) : 0);
   /* All: from your first weigh-in, and never under two weeks (one weigh-in used to make a 3-day chart) */
-  const tStart = wRange>0 ? tEnd-wRange*86400000 : Math.min(T(ws[0])-2*86400000, tEnd-14*86400000);
+  /* 2026.12.06-b: a range longer than your history starts near your first weigh-in instead of drawing
+     empty months (5 weeks of weigh-ins used to fill only the right third of the 3M chart) */
+  const tFirst = Math.min(T(ws[0])-2*86400000, tEnd-14*86400000);
+  const tStart = wRange>0 ? Math.max(tEnd-wRange*86400000, tFirst) : tFirst;
   const pts = ws.filter(p=>T(p)>=tStart);
   const pmPts = pmAll.filter(p=>T(p)>=tStart && T(p)<=tEnd);
   /* flag: his set goal, else the auto milestone predicted from his data */
   let flag = null;
   if(S.goals.weight>0) flag = {v:S.goals.weight, auto:false};
   else { const ms = suggestedMilestone(); if(ms) flag = {v:ms.target, auto:true}; }
-  const vals = pts.map(p=>p.w).concat(pmPts.map(p=>p.w));
+  /* 2026.12.06-b: the trend line runs over your whole history (so it doesn't restart at the range's
+     left edge), and a projection carries it forward toward the goal: your measured pace with a cone
+     for how much that pace has wobbled, or the calorie plan's pace (no cone) while the trend builds. */
+  const tlAll = wTrendLine(goodWeights().good), tlMap = {};
+  tlAll.forEach(q => { tlMap[q.d] = q.w; });
+  const tl = tlAll.filter(q => T(q) >= tStart);
+  const gsC = weightGoalState(), pjC = goalProjection();
+  let proj = null;
+  if(tl.length && gsC.set && !gsC.reached){
+    const last = tl[tl.length-1], rc = pjC.ok ? rateConfidence() : null;
+    const rate = pjC.ok ? pjC.rateWk : gsC.planWeeks ? gsC.plan.rateWk : 0;
+    if(rate && Math.sign(rate) === Math.sign(gsC.g - last.w)){
+      const toGoal = Math.abs(gsC.g - last.w)/Math.abs(rate)*7;
+      const maxD = Math.max(5, Math.min(60, Math.round((tEnd-tStart)/864e5*0.3)));
+      const days = Math.max(1, Math.min(toGoal, maxD));
+      const m = rc ? Math.min(rc.margin, Math.abs(rate)) : 0;
+      proj = {t0:T(last), w0:last.w, rate, days, plan:!pjC.ok, hits: toGoal <= maxD,
+        w1: last.w + rate*days/7, lo: last.w + (rate-m)*days/7, hi: last.w + (rate+m)*days/7, eta: pjC.ok ? pjC.etaDate : gsC.planEta};
+    }
+  }
+  const tMax = proj ? Math.max(tEnd, proj.t0 + proj.days*864e5) : tEnd;
+  const vals = pts.map(p=>p.w).concat(pmPts.map(p=>p.w), tl.map(q=>q.w), proj ? [proj.w1, proj.lo, proj.hi] : []);
   let mn = Math.min(...vals), mx = Math.max(...vals);
   if(flag){ mn = Math.min(mn,flag.v); mx = Math.max(mx,flag.v); }
   if(mx-mn<0.5){ mn-=0.5; mx+=0.5; }
@@ -2412,8 +2453,8 @@ function paintWeightChart(w){
   const allMode = wRange===0;
   /* 2026.11.25-e: draw at the real on-screen width so dots and text are never squashed */
   const cw = (document.getElementById("wChartScroll")||{}).clientWidth || 0, baseW = cw>=200 ? cw : 340;
-  const W = allMode ? Math.max(baseW, Math.round((tEnd-tStart)/86400000*4)+PL+PR) : baseW; /* scrolls only when it needs to */
-  const X = t => PL + (t-tStart)/Math.max(1,(tEnd-tStart))*(W-PL-PR);
+  const W = allMode ? Math.max(baseW, Math.round((tMax-tStart)/86400000*4)+PL+PR) : baseW; /* scrolls only when it needs to */
+  const X = t => PL + (t-tStart)/Math.max(1,(tMax-tStart))*(W-PL-PR);
   const Y = v => PT + (1-(v-mn)/Math.max(0.001,(mx-mn)))*(H-PT-PB);
   const dFmtS = t => new Date(t).toLocaleDateString(undefined,{month:"short",day:"numeric"});
   /* the range in words carries the year when it spans one ("Dec 4, 2025 to Dec 4, 2026", not "Dec 4 to Dec 4") */
@@ -2430,18 +2471,18 @@ function paintWeightChart(w){
   /* x labels: month starts for long spans, day ticks for short ones.
      Crowded labels are thinned first, then a pixel-distance pass guarantees no two
      printed labels sit within 38px of each other (the later label wins). */
-  const spanD = (tEnd-tStart)/86400000, plotW = W-PL-PR;
+  const spanD = (tMax-tStart)/86400000, plotW = W-PL-PR;
   let xticks = [];
   if(spanD>62){ const d = new Date(tStart); d.setDate(1); d.setHours(12,0,0,0);
     if(d.getTime()<tStart) d.setMonth(d.getMonth()+1);
-    while(d.getTime()<=tEnd){ xticks.push({t:d.getTime(), l:d.toLocaleDateString(undefined,{month:"short"})}); d.setMonth(d.getMonth()+1); }
+    while(d.getTime()<=tMax){ xticks.push({t:d.getTime(), l:d.toLocaleDateString(undefined,{month:"short"})}); d.setMonth(d.getMonth()+1); }
     const maxN = Math.max(2, Math.floor(plotW/46));
     if(xticks.length>maxN){ const keep = Math.ceil(xticks.length/maxN); xticks = xticks.filter((_,i)=>i%keep===0); }
   } else {
     const step = Math.max(1, Math.ceil(spanD/3));
     const d0 = new Date(tStart); d0.setHours(12,0,0,0);
-    for(let t=d0.getTime(); t<=tEnd; t+=step*86400000) xticks.push({t, l:dFmtS(t)});
-    if(!xticks.length || xticks[xticks.length-1].t<tEnd-12*3600000) xticks.push({t:tEnd, l:dFmtS(tEnd)});
+    for(let t=d0.getTime(); t<=tMax; t+=step*86400000) xticks.push({t, l:dFmtS(t)});
+    if(!xticks.length || xticks[xticks.length-1].t<tMax-12*3600000) xticks.push({t:tMax, l:dFmtS(tMax)});
   }
   const kept = [];
   xticks.forEach(x=>{
@@ -2463,47 +2504,72 @@ function paintWeightChart(w){
     s += `<line x1="${PL}" y1="${gy.toFixed(1)}" x2="${W-PR+6}" y2="${gy.toFixed(1)}" stroke="${tc("#c9c9d4", "art")}" stroke-width="1.5" stroke-dasharray="6,5"/>`;
     goalLbl = `<text x="${(W-PR-6).toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="end" fill="${tc("#6b6b77")}" font-size="10" font-weight="700" stroke="${tc("#fff", "bg")}" stroke-width="3" stroke-linejoin="round" paint-order="stroke">${flag.auto ? "Milestone" : "Goal"} ${f1(flag.v)} ${wu}</text>`;
   }
-  /* Water-weight context (2026.10.18-c, Jay's ask): one small dot per weigh-in,
-     styled by what he ate the day BEFORE it — solid = fed day (near goal,
-     glycogen + water aboard), hollow = light day. Muted on purpose: the
-     trend line stays the headline, per the 2026.09.22 simplification.
-     Needs a goal on file; without one, no dots and no legend. */
+  /* the projection cone and today's divider sit under everything else */
+  const ink = THEME.ink;
+  if(proj){
+    const x0 = X(proj.t0), x1 = X(proj.t0 + proj.days*864e5);
+    if(proj.hi !== proj.lo) s += `<path d="M${x0.toFixed(1)},${Y(proj.w0).toFixed(1)}L${x1.toFixed(1)},${Y(proj.hi).toFixed(1)}L${x1.toFixed(1)},${Y(proj.lo).toFixed(1)}Z" fill="${ink}" opacity="0.10"/>`;
+    s += `<line x1="${x0.toFixed(1)}" y1="${PT}" x2="${x0.toFixed(1)}" y2="${H-PB}" stroke="${tc("#c9c9d4", "art")}" stroke-width="1" stroke-dasharray="2,4"/>`;
+  }
+  /* Sinkers and floaters (The Hacker's Diet): a thin stem from the trend to each weigh-in shows how far
+     that morning sat from your trend. Green when it sits on your goal's side, red when it's the other
+     way: water, salt and meal timing, not fat. */
+  const sdir = gsC.set && !gsC.reached ? gsC.dir : Math.sign((gsC.plan && gsC.plan.rateWk) || 0);
+  const cGood = tc("#12a46b"), cBad = tc("#e0566f"), cMid = tc("#b5b5c3", "art");
+  let stemsDrawn = false;
+  pts.forEach(p => {
+    const tv = tlMap[p.d]; if(tv == null || Math.abs(p.w - tv) < 0.05) return;
+    const x = X(T(p)).toFixed(1), off = Math.sign(p.w - tv);
+    s += `<line class="wstem" x1="${x}" y1="${Y(tv).toFixed(1)}" x2="${x}" y2="${Y(p.w).toFixed(1)}" stroke="${!sdir ? cMid : off===sdir ? cGood : cBad}" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/>`;
+    stemsDrawn = true;
+  });
+  /* Water-weight context (2026.10.18-c): every weigh-in is a dot, styled by what you ate the day BEFORE
+     it: solid = fed day, hollow = light day, faint = in between (2026.12.06-b: drawn even with no calorie
+     goal; they used to vanish without one) */
   const gt = goalTotal();
   let dotsDrawn = false;
-  if(pts.length>=2 && gt>0){
-    pts.forEach(p=>{
-      const prev = dayTotals(addDays(p.d,-1));
-      const fr = prev.foodLogged ? prev.cal/gt : -1;
-      const cx = X(T(p)).toFixed(1), cy = Y(p.w).toFixed(1);
-      if(fr>=0.85){ s += `<circle cx="${cx}" cy="${cy}" r="3.2" fill="${THEME.ink}"/>`; dotsDrawn = true; }
-      else if(fr>=0 && fr<=0.60){ s += `<circle cx="${cx}" cy="${cy}" r="3.2" fill="${tc("#fff", "bg")}" stroke="${tc("#a9a9ba", "art")}" stroke-width="1.4"/>`; dotsDrawn = true; }
-      else { s += `<circle cx="${cx}" cy="${cy}" r="2.6" fill="${THEME.ink}" opacity="0.30"/>`; }
-    });
-  }
-  /* night weights (2026.10.18-e): faint slate dots, no line — context only,
-     drawn under the trend line so the morning trend stays the headline. */
+  pts.forEach(p=>{
+    const prev = gt>0 ? dayTotals(addDays(p.d,-1)) : null;
+    const fr = prev && prev.foodLogged ? prev.cal/gt : -1;
+    const cx = X(T(p)).toFixed(1), cy = Y(p.w).toFixed(1);
+    if(fr>=0.85){ s += `<circle cx="${cx}" cy="${cy}" r="3.2" fill="${ink}"/>`; dotsDrawn = true; }
+    else if(fr>=0 && fr<=0.60){ s += `<circle cx="${cx}" cy="${cy}" r="3.2" fill="${tc("#fff", "bg")}" stroke="${tc("#a9a9ba", "art")}" stroke-width="1.4"/>`; dotsDrawn = true; }
+    else { s += `<circle cx="${cx}" cy="${cy}" r="2.8" fill="${ink}" opacity="0.38"/>`; }
+  });
+  /* night weights (2026.10.18-e): faint slate dots, no line — context only */
   let pmDrawn = false;
   pmPts.forEach(p=>{
     s += `<circle cx="${X(T(p)).toFixed(1)}" cy="${Y(p.w).toFixed(1)}" r="2.8" fill="#8383a8" opacity="0.55"/>`;
     pmDrawn = true;
   });
-  const ma = trendMA(pts);
-  const mxy = ma.map((m,i)=>[X(T(pts[i])), Y(m.w)]);
-  /* one clean trend line in the app theme with a soft fill beneath it.
-     Straight segments — the old Catmull-Rom spline looped over itself on dense
-     weigh-ins (e.g. 2026-03-26..29), which read as a broken line.
-     (2026.09.22: simplified per Jay — raw dots, milestone lines and the
-     goal-proximity segment colors were too much; the goal panel below the
-     chart carries the "to go" status now.) */
+  /* the trend: one line in the theme colour over a fading fill */
+  const mxy = tl.map(q => [X(T(q)), Y(q.w)]);
   if(mxy.length>=2){
     const straight = "M"+mxy.map(q=>q[0].toFixed(1)+","+q[1].toFixed(1)).join("L");
-    s += `<path d="${straight}L${mxy[mxy.length-1][0].toFixed(1)},${H-PB}L${mxy[0][0].toFixed(1)},${H-PB}Z" fill="${THEME.ink}" opacity="0.08"/>`;
-    s += `<path d="${straight}" fill="none" stroke="${THEME.ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
-    const ept = mxy[mxy.length-1];
-    s += `<circle cx="${ept[0].toFixed(1)}" cy="${ept[1].toFixed(1)}" r="4.5" fill="${THEME.ink}" stroke="${tc("#fff", "bg")}" stroke-width="1.5"/>`;
-  } else if(mxy.length===1){
-    s += `<circle cx="${mxy[0][0].toFixed(1)}" cy="${mxy[0][1].toFixed(1)}" r="4.5" fill="${THEME.ink}" stroke="${tc("#fff", "bg")}" stroke-width="1.5"/>`+
-      `<text x="${mxy[0][0].toFixed(1)}" y="${(flag && Y(flag.v) < mxy[0][1] && mxy[0][1]-Y(flag.v) < 26 ? mxy[0][1]+18 : mxy[0][1]-12).toFixed(1)}" text-anchor="${mxy[0][0] > W-PR-40 ? "end" : "middle"}" fill="${THEME.ink}" font-size="11" font-weight="700">${f1(pts[0].w)} ${wu}</text>`;
+    s += `<defs><linearGradient id="wtAreaG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ink}" stop-opacity="0.24"/><stop offset="1" stop-color="${ink}" stop-opacity="0"/></linearGradient></defs>`;
+    s += `<path d="${straight}L${mxy[mxy.length-1][0].toFixed(1)},${H-PB}L${mxy[0][0].toFixed(1)},${H-PB}Z" fill="url(#wtAreaG)"/>`;
+    s += `<path d="${straight}" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  if(proj){
+    const x1 = X(proj.t0 + proj.days*864e5), y1 = Y(proj.w1);
+    s += `<line x1="${X(proj.t0).toFixed(1)}" y1="${Y(proj.w0).toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="${ink}" stroke-width="2.2" stroke-dasharray="5,5" stroke-linecap="round" opacity="0.85"/>`;
+    if(proj.hits){
+      s += `<circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="5" fill="${tc("#fff", "bg")}" stroke="${ink}" stroke-width="2.2"/>`;
+      if(proj.eta){
+        const up = y1 - PT > 26;
+        goalLbl += `<text x="${Math.min(x1, W-PR-4).toFixed(1)}" y="${(up ? y1-11 : y1+18).toFixed(1)}" text-anchor="end" fill="${ink}" font-size="10" font-weight="800" stroke="${tc("#fff", "bg")}" stroke-width="3" stroke-linejoin="round" paint-order="stroke">≈${esc(proj.eta)}</text>`;
+      }
+    }
+  }
+  /* the newest trend point, with a soft halo */
+  if(mxy.length){
+    const e = mxy[mxy.length-1];
+    s += `<circle cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="9" fill="${ink}" opacity="0.16"/>`+
+         `<circle cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="4.5" fill="${ink}" stroke="${tc("#fff", "bg")}" stroke-width="1.5"/>`;
+  }
+  if(pts.length===1){
+    const x = X(T(pts[0])), y = Y(pts[0].w);
+    s += `<text x="${x.toFixed(1)}" y="${(flag && Y(flag.v) < y && y-Y(flag.v) < 26 ? y+18 : y-12).toFixed(1)}" text-anchor="${x > W-PR-40 ? "end" : "middle"}" fill="${ink}" font-size="11" font-weight="700">${f1(pts[0].w)} ${wu}</text>`;
   }
   svg.innerHTML = s + goalLbl; /* the goal's label on top of everything */
   svg.setAttribute("role","img");
@@ -2511,7 +2577,7 @@ function paintWeightChart(w){
   if(allMode){ svg.setAttribute("width", W); svg.setAttribute("viewBox", `0 0 ${W} ${H}`); }
   else { svg.setAttribute("width", "100%"); svg.setAttribute("viewBox", `0 0 ${W} ${H}`); }
   /* tap-to-read (2026.11.25-e): remember each morning weigh-in's position */
-  svg._tip = {pts: pts.map(p => ({x: X(T(p)), y: Y(p.w), d: p.d, w: p.w})), H, PT, PB, wu};
+  svg._tip = {pts: pts.map(p => ({x: X(T(p)), y: Y(p.w), d: p.d, w: p.w, tw: tlMap[p.d]})), H, PT, PB, wu};
   svg._tipD = null;
   if(!svg._wired){ svg._wired = true; svg.style.cursor = "pointer"; svg.addEventListener("click", e => wChartTip(svg, e)); }
   const wsc = document.getElementById("wChartScroll");
@@ -2521,7 +2587,9 @@ function paintWeightChart(w){
     const parts = [];
     if(dotsDrawn) parts.push('<span><i class="wlg-dot fed"></i>fed day before</span><span><i class="wlg-dot light"></i>light day before</span>');
     if(pmDrawn) parts.push('<span><i class="wlg-dot night"></i>night</span>');
-    if(pts.length) parts.push('<span class="wlg-note">'+(dotsDrawn ? "Water weight shows up in the dots first. " : "")+"Tap the graph to read any weigh-in.</span>");
+    if(stemsDrawn) parts.push('<span><i class="wlg-stem good"></i>toward your goal</span><span><i class="wlg-stem bad"></i>away from it</span>');
+    if(proj) parts.push('<span><i class="wlg-proj"></i>'+(proj.plan ? "plan's pace" : "your pace")+'</span>');
+    if(pts.length) parts.push('<span class="wlg-note">'+(dotsDrawn ? "Water weight shows up in the dots first. " : "")+(stemsDrawn ? "Stems show how far each morning sat from your trend. " : "")+"Tap the graph to read any weigh-in.</span>");
     if(parts.length){ wlg.innerHTML = parts.join(""); wlg.style.display = ""; }
     else wlg.style.display = "none";
   }
@@ -2807,8 +2875,9 @@ function renderProgress(){
     : "No weigh-ins yet";
   /* detail sheet hero: one smoothed trend number + one plain-language status
      line, so daily noise never reads as the headline */
-  const wma = trendMA(gwv.good.length ? gwv.good : w);
-  const trendW = wma.length && wma[wma.length-1].n>=2 ? wma[wma.length-1].w : (lastW ? lastW.w : 0);
+  /* 2026.12.06-b: the same trend the chart draws, so the headline is where the line ends */
+  const wtl = wTrendLine(gwv.good.length ? gwv.good : w);
+  const trendW = wtl.length>=2 ? wtl[wtl.length-1].w : (lastW ? lastW.w : 0);
   document.getElementById("wtTrendNum").textContent = lastW ? wDisp(trendW).toFixed(1) : "—";
   document.getElementById("wtTrendUnit").textContent = wu;
   document.getElementById("wtStatus").textContent = wtStatusText();
@@ -3131,27 +3200,27 @@ function paintTrajectory(){
     fill.style.width = pct.toFixed(1)+"%"; wrap.style.display = "";
   }
 
-  /* 2026.10.11: Milestone Roadmap update */
+  /* 2026.10.11: Milestone Roadmap update (2026.12.06-b: painted into the redesigned panel) */
   const rStartVal = $("roadStartVal"), rStartDate = $("roadStartDate");
   const rCurVal = $("roadCurVal"), rNetVal = $("roadNetVal");
   const rGoalVal = $("roadGoalVal"), rGoalEta = $("roadGoalEta");
   const rRateVal = $("roadRateVal"), rToGoVal = $("roadToGoVal");
-  const rAdhVal = $("roadAdhVal"), rSummary = $("roadSummary"); /* 2026.10.21-e (audit): roadLine element was removed when the ring replaced the bar — dead handle dropped */
+  const rAdhVal = $("roadAdhVal"), rSummary = $("roadSummary");
   const rPill = $("roadPill");
+  /* the badge names your actual calorie plan (a custom surplus used to read "Lean Bulk"); a cut shows its pace too */
+  if(rPill) rPill.textContent = gs.plan && gs.plan.label ? gs.plan.label + (gs.plan.rateWk ? " · " + fmtRate(gs.plan.rateWk) + " " + wu + "/wk" : "") : "";
 
   /* 2026.12.04-k: no weight (a new phone, or right after Erase data) clears every number. These used to
      be painted only when there was a weight, so Erase left the old start, current and target on screen,
      in the old units. */
   if(rStartVal && !(cur > 0)){
     rStartVal.textContent = "—"; rStartDate.textContent = "Baseline";
-    rCurVal.textContent = "—"; rNetVal.textContent = "—"; rNetVal.className = "road-cur-badge nosign";
+    rCurVal.textContent = "—"; rNetVal.textContent = "—"; rNetVal.className = "nosign";
     rGoalVal.textContent = g > 0 ? wDisp(g).toFixed(1) + " " + wu : "—";
     rGoalEta.textContent = g > 0 ? "Target set" : "Target Date";
     if(rRateVal) rRateVal.textContent = "—";
     if(rToGoVal) rToGoVal.textContent = "—";
     if(rAdhVal) rAdhVal.textContent = "—";
-    const wtRing0 = document.getElementById("wtRingFill"); if(wtRing0) wtRing0.style.strokeDashoffset = "289";
-    if(rPill) rPill.textContent = gs.plan && gs.plan.label ? gs.plan.label : "";
     if(rSummary) rSummary.textContent = "Log a weigh-in to see your start, pace and target.";
   }
   if(rStartVal && cur > 0){
@@ -3162,24 +3231,17 @@ function paintTrajectory(){
     rStartDate.textContent = gs.set ? (gs.startD ? fd(gs.startD) : "Goal start") : (ws.length ? fd(ws[0].d) : "Baseline");
     rCurVal.textContent = wDisp(cur).toFixed(1) + " " + wu;
     const net = cur - start;
-    /* 2026.12.06-a: the badge colours its whole reading (a chip inside the white badge only coloured the number) */
     const netR = +wDisp(Math.abs(net)).toFixed(1);
-    rNetVal.textContent = (net >= 0 ? "+" : "−") + netR.toFixed(1) + " " + wu;
-    rNetVal.className = "road-cur-badge nosign" + (netR > 0 ? (net > 0 ? " sgn-pos" : " sgn-neg") : "");
+    rNetVal.innerHTML = (net >= 0 ? "+" : "−") + netR.toFixed(1) + "<small> " + wu + "</small>";
     rGoalVal.textContent = g > 0 ? wDisp(g).toFixed(1) + " " + wu : "Set goal";
     rGoalEta.textContent = gs.reached ? "Reached ✓" : p.ok ? "≈" + p.etaDate : gs.planWeeks ? "Plan ≈" + gs.planEta : (g > 0 ? "Target set" : "No goal");
     /* the rate is your trend whether or not a goal is set */
-    if(rRateVal) rRateVal.textContent = gs.conf==="solid" && gs.rate!=null ? fmtRate(gs.rate) + " " + wu + "/wk" : "Building pace";
+    if(rRateVal) rRateVal.innerHTML = gs.conf==="solid" && gs.rate!=null ? esc(fmtRate(gs.rate)) + "<small> " + wu + "/wk</small>" : "Building";
     if(rToGoVal) rToGoVal.textContent = !(g > 0) ? "–" : gs.reached ? "Done" : wDisp(Math.abs(g - cur)).toFixed(1) + " " + wu;
-    
     /* 7-day adherence */
     const days = weekDays(0);
     const hits = days.filter(x => x.logged && dayGoal(x.k) > 0 && x.cal >= dayGoal(x.k) * 0.9).length;
     if(rAdhVal) rAdhVal.textContent = hits + " / 7 days";
-    var wtRing = document.getElementById("wtRingFill"); /* 2026.10.14-i: progress ring replaces the straight bar */
-    if(wtRing) wtRing.style.strokeDashoffset = (289 * (1 - Math.min(100, Math.max(0, pct)) / 100)).toFixed(1);
-    /* the badge names your actual calorie plan (a custom surplus used to read "Lean Bulk") */
-    if(rPill) rPill.textContent = gs.plan.label + (gs.plan.rateWk>0 ? " · +" + wDisp(gs.plan.rateWk).toFixed(1) + " " + wu + "/wk" : "");
     if(rSummary){
       if(!(g > 0)) rSummary.textContent = "Tap your weight circle to set a target weight goal.";
       else if(gs.reached) rSummary.textContent = "You reached " + wDisp(g).toFixed(1) + " " + wu + (gs.past>WG_AT ? " and you're " + wDisp(gs.past).toFixed(1) + " " + wu + " past it" : "") + ". Tap your weight circle to set a new goal.";
@@ -3187,6 +3249,109 @@ function paintTrajectory(){
       else rSummary.textContent = p.why;
     }
   }
+  paintWtHero(gs, p, cur, start, g, pct);
+}
+/* ============ WEIGHT PANEL (2026.12.06-b) ============
+   One status drives every colour on the panel, so the gauge, the chip, the track and the tiles
+   always agree: reached (gold), on pace (mint), too fast / too slow / holding (amber),
+   off course (coral), building (white: not enough weigh-ins to judge), none (no target). */
+function wtHeroStatus(gs, p){
+  if(!gs.set) return {k:"none", t:"No target"};
+  if(!(gs.cur > 0)) return {k:"building", t:"Log a weigh-in"};
+  if(gs.reached) return {k:"reached", t:"Goal reached"};
+  if(gs.status==="building") return {k:"building", t:"Building pace"};
+  if(gs.status==="flat") return {k:"warn", t:"Holding steady"};
+  if(gs.status==="away") return {k:"bad", t:"Off course"};
+  if(p && p.ok && p.paceWarn) return {k:"warn", t:/fast/i.test(p.paceWarn) ? "A bit fast" : "A bit slow"};
+  return {k:"good", t:"On pace"};
+}
+/* where the calorie plan says you'd be today, from the goal's start (null when the plan doesn't head to the goal) */
+function wtPlanToday(gs){
+  if(!gs.set || gs.reached || !gs.startD || !gs.dir || !(gs.plan && gs.plan.rateWk) || Math.sign(gs.plan.rateWk)!==gs.dir) return null;
+  const wks = Math.max(0, (new Date(todayStr()+"T12:00:00") - new Date(gs.startD+"T12:00:00"))/(7*864e5));
+  const exp = gs.start + gs.plan.rateWk*wks;
+  return gs.dir>0 ? Math.min(exp, gs.g) : Math.max(exp, gs.g);
+}
+function paintWtHero(gs, p, cur, start, g, pct){
+  const hero = document.getElementById("wtHero"); if(!hero) return;
+  const wu = wUnit(), st = wtHeroStatus(gs, p);
+  hero.setAttribute("data-st", st.k);
+  const chip = document.getElementById("roadStatus");
+  if(chip) chip.lastElementChild.textContent = st.t;
+  /* the gauge fills toward the target; a reached goal is full */
+  const lvl = gs.set && cur > 0 ? Math.round(gs.reached ? 100 : Math.max(0, Math.min(100, pct))) : 0;
+  const top = lvl >= 100 ? -14 : 100 - lvl;
+  ["wtFill", "wtFill2"].forEach(id => { const el = document.getElementById(id); if(el){ el.style.top = top + "%"; el.setAttribute("data-lvl", lvl); } });
+  const cp = document.getElementById("wtCirclePct");
+  if(cp) cp.textContent = gs.set && cur > 0 ? lvl + "% there" : cur > 0 ? "Tap to set a target" : "";
+  const tl = document.getElementById("roadToGoLbl");
+  if(tl) tl.textContent = !gs.set ? "no target yet" : gs.reached ? "" : gs.toGo < 0 ? "to lose" : "to gain";
+  /* this week's weigh-ins: one ring segment per day, Monday at the top */
+  const days = weekDays(0), have = {};
+  (S.weights||[]).forEach(w => { have[w.d] = 1; });
+  const wk = document.getElementById("wtWeek");
+  let n = 0;
+  if(wk){
+    const C = 2*Math.PI*47, seg = C/7, gap = 4.5;
+    wk.innerHTML = days.map((d, i) => {
+      const on = !!have[d.k]; if(on) n++;
+      const cls = on ? "on" : d.k===todayStr() ? "today" : d.k > todayStr() ? "future" : "";
+      return `<circle class="${cls}" cx="50" cy="50" r="47" stroke-dasharray="${(seg-gap).toFixed(2)} ${(C-seg+gap).toFixed(2)}" stroke-dashoffset="${(-(i*seg + gap/2)).toFixed(2)}"/>`;
+    }).join("");
+  } else days.forEach(d => { if(have[d.k]) n++; });
+  const wi = document.getElementById("roadWiVal"); if(wi) wi.textContent = n + "/7";
+  const wiT = document.getElementById("wtTileWi"); if(wiT) wiT.setAttribute("data-t", n >= 5 ? "good" : n >= 3 ? "warn" : "bad");
+  /* the track: start → target, your pin, milestone ticks, and where the plan says you'd be */
+  const fill = document.getElementById("roadTrackFill"), pin = document.getElementById("roadPin"), tick = document.getElementById("roadPlanTick"), note = document.getElementById("roadPlanNote");
+  const pos = Math.max(0, Math.min(100, lvl));
+  if(fill) fill.style.width = pos + "%";
+  if(pin) pin.style.left = pos + "%";
+  document.querySelectorAll("#roadTrack .wtrack-ms").forEach(m => m.classList.toggle("on", pos >= parseFloat(m.style.left)));
+  const plan = cur > 0 ? wtPlanToday(gs) : null;
+  if(tick){
+    if(plan != null){ tick.hidden = false; tick.style.left = Math.max(0, Math.min(100, (plan - start)/(g - start)*100)) + "%"; }
+    else tick.hidden = true;
+  }
+  if(note){
+    let t = "", k = "";
+    if(!gs.set) t = cur > 0 ? "Tap your weight to set a target and watch it fill." : "Log a weigh-in to start.";
+    else if(gs.reached) { t = "You made it. Set a new target to keep going."; k = "good"; }
+    else if(plan != null){
+      const ahead = (cur - plan)*gs.dir, a = wDisp(Math.abs(ahead)).toFixed(1);
+      if(Math.abs(ahead) < 0.2){ t = "Right where your plan expects"; k = "good"; }
+      else if(ahead > 0){ t = a + " " + wu + " ahead of plan"; k = "good"; }
+      else { t = a + " " + wu + " behind plan"; k = "warn"; }
+    } else if(gs.planNote) { t = gs.planNote.split(". ")[0] + "."; k = "warn"; }
+    note.textContent = t; note.setAttribute("data-t", k);
+  }
+  /* tiles: change and pace are coloured by whether they head toward the target */
+  const net = document.getElementById("roadNetVal"), dir = gs.set && !gs.reached ? gs.dir : 0;
+  const tone = v => !dir || Math.abs(v) < 0.05 ? "" : Math.sign(v) === dir ? "good" : "bad";
+  const tn = document.getElementById("wtTileNet"); if(tn) tn.setAttribute("data-t", cur > 0 ? tone(cur - start) : "");
+  if(net) net.className = "nosign";
+  const ns = document.getElementById("roadNetSub"); if(ns) ns.textContent = gs.set && gs.startD ? "since " + new Date(gs.startD+"T12:00:00").toLocaleDateString(undefined,{month:"short",day:"numeric"}) : "since start";
+  const tr = document.getElementById("wtTileRate"), rs = document.getElementById("roadRateSub");
+  const rate = gs.conf==="solid" && gs.rate!=null ? gs.rate : null;
+  if(tr) tr.setAttribute("data-t", rate==null ? "" : st.k==="warn" ? "warn" : tone(rate));
+  if(rs) rs.textContent = gs.plan && gs.plan.rateWk ? "plan " + fmtRate(gs.plan.rateWk) + "/wk" : "per week";
+  paintWtSpark();
+}
+/* 3 weeks of weigh-ins in the side column: faint dots, the trend line, the latest point lit */
+function paintWtSpark(){
+  const svg = document.getElementById("wtSpark"); if(!svg) return;
+  const all = goodWeights().good, from = addDays(todayStr(), -21);
+  const tl = wTrendLine(all).filter(p => p.d >= from), pts = all.filter(p => p.d >= from);
+  if(pts.length < 2){ svg.innerHTML = ""; svg.style.display = "none"; return; }
+  svg.style.display = "";
+  const T = d => new Date(d+"T12:00:00").getTime(), t0 = T(from), t1 = T(todayStr());
+  const vals = pts.map(p => p.w).concat(tl.map(p => p.w));
+  let mn = Math.min(...vals), mx = Math.max(...vals); if(mx - mn < 1){ const c = (mx+mn)/2; mn = c-0.5; mx = c+0.5; }
+  const X = d => 3 + (T(d)-t0)/Math.max(1, t1-t0)*144, Y = v => 30 - (v-mn)/(mx-mn)*26;
+  let s = pts.map(p => `<circle cx="${X(p.d).toFixed(1)}" cy="${Y(p.w).toFixed(1)}" r="1.6" class="sp-dot"/>`).join("");
+  if(tl.length >= 2) s += `<path class="sp-line" d="M${tl.map(p => X(p.d).toFixed(1)+","+Y(p.w).toFixed(1)).join("L")}"/>`;
+  const l = tl[tl.length-1] || pts[pts.length-1];
+  s += `<circle cx="${X(l.d).toFixed(1)}" cy="${Y(l.w).toFixed(1)}" r="3" class="sp-end"/>`;
+  svg.innerHTML = s;
 }
 /* Weight detail: Trend / Stats / History segmented views */
 document.querySelectorAll("#wtSeg button").forEach(b=>{

@@ -3140,3 +3140,88 @@ body:not(.reordering) #progOverview > .punit[data-pid="body"]:first-child > .pg-
 /* 2026.12.05-a: the same for Health workouts in the diary and their sheet (.woth): the icon was dark
    brown on a dark brown tile, so it all but disappeared */
 :root.dark .woth svg[stroke="#3a2508"], :root.dark .wodthumb svg[stroke="#3a2508"]{stroke:var(--m-workout);}
+
+/* ============ WEIGHT PANEL REDESIGN (2026.12.06-b) ============
+   A liquid gauge fills toward your target; the ring around it is this week's weigh-ins; the side
+   column carries status, what's left and a 3-week sparkline; the track runs start → target with
+   milestone ticks and where your plan says you'd be; three tiles hold change, pace and weigh-ins.
+   One status colour (--st) runs through all of it. The panel sits on the theme gradient, so every
+   colour here is a light tint that reads on it. */
+#wtHero{--st:light-dark(rgba(255,255,255,.88), rgba(255,255,255,.88)); --st-good:#5ff0b0; --st-warn:#ffd166; --st-bad:#ff8fa0;}
+#wtHero[data-st="good"]{--st:var(--st-good);}
+#wtHero[data-st="warn"]{--st:var(--st-warn);}
+#wtHero[data-st="bad"]{--st:var(--st-bad);}
+#wtHero[data-st="reached"]{--st:#ffe17a;}
+.bodycard .bodyhero.wt2{display:block; padding:2px 0 2px;}
+.wt2-top{display:flex; align-items:center; gap:20px; padding:2px 0 0;}
+.bodycard .wtcircle.wtgauge{width:134px; height:134px; flex:none; margin:14px 0 12px 12px; overflow:visible; isolation:isolate;
+  background:rgba(255,255,255,.10); border:1.5px solid rgba(255,255,255,.24);
+  box-shadow:inset 0 2px 12px rgba(0,0,0,.14), 0 12px 26px rgba(10,10,40,.24);}
+.wtgauge > .wtc-line, .wtgauge > .wtc-date, .wtgauge > .wtc-pct{position:relative; z-index:2;}
+.bodycard .wtgauge .wtc-num{font-size:31px; letter-spacing:-.8px; text-shadow:0 1px 8px rgba(0,0,0,.18);}
+.bodycard .wtgauge .wtc-unit{font-size:14px;}
+.bodycard .wtgauge .wtc-date{margin-top:3px; font-size:11.5px;}
+.wtc-pct{margin-top:6px; padding:2px 8px; border-radius:99px; background:light-dark(rgba(0,0,0,.2), rgba(0,0,0,.2)); color:#fff; font-size:11px; font-weight:800; letter-spacing:.02em; white-space:nowrap;}
+.wtc-pct:empty{display:none;}
+/* this week's weigh-ins: seven segments, Monday at the top */
+.wtweek{position:absolute; inset:-13px; width:calc(100% + 26px); height:calc(100% + 26px); transform:rotate(-90deg); pointer-events:none; overflow:visible; z-index:1;}
+.wtweek circle{fill:none; stroke:rgba(255,255,255,.22); stroke-width:3.4; stroke-linecap:round; transition:stroke .3s ease;}
+.wtweek circle.on{stroke:var(--st); filter:drop-shadow(0 0 3px rgba(255,255,255,.35));}
+.wtweek circle.today{stroke:rgba(255,255,255,.55);}
+.wtweek circle.future{stroke:rgba(255,255,255,.1);}
+/* the liquid: two slow-turning rounded squares make the wave on top of the fill */
+.wtliquid{position:absolute; inset:0; border-radius:50%; overflow:hidden; z-index:0; -webkit-mask-image:-webkit-radial-gradient(white, black);}
+.wtwave{position:absolute; left:50%; top:100%; width:240%; aspect-ratio:1; background:var(--st); transform:translateX(-50%);
+  transition:top 1.2s cubic-bezier(.25,.8,.3,1), background-color .4s ease;}
+.wtwave.w1{border-radius:41%; opacity:.42; animation:wtSpin 12s linear infinite;}
+.wtwave.w2{border-radius:44%; opacity:.24; animation:wtSpin 19s linear infinite reverse;}
+@keyframes wtSpin{from{transform:translateX(-50%) rotate(0deg);} to{transform:translateX(-50%) rotate(360deg);}}
+/* side column */
+.wt2-side{flex:1; min-width:0; display:flex; flex-direction:column; align-items:flex-start; gap:3px;}
+.wtchip{display:inline-flex; align-items:center; gap:7px; padding:4px 11px 4px 9px; border-radius:99px; background:light-dark(rgba(0,0,0,.2), rgba(0,0,0,.2)); color:#fff; font-size:12px; font-weight:800; margin-bottom:4px; white-space:nowrap;}
+.wtchip i{width:8px; height:8px; border-radius:50%; background:var(--st); box-shadow:0 0 0 3px rgba(255,255,255,.14), 0 0 8px var(--st); flex:none;}
+.wt2-big{display:flex; align-items:baseline; gap:6px; color:#fff; line-height:1.05;}
+.wt2-big b{font-size:28px; font-weight:800; letter-spacing:-.6px; font-variant-numeric:tabular-nums;}
+.wt2-big small{font-size:12px; font-weight:700; color:rgba(255,255,255,.75);}
+.wt2-eta{font-size:12px; font-weight:700; color:rgba(255,255,255,.82);}
+.wtspark{width:100%; max-width:168px; height:auto; aspect-ratio:150/34; margin-top:6px; overflow:visible;}
+.wtspark .sp-dot{fill:rgba(255,255,255,.42);}
+.wtspark .sp-line{fill:none; stroke:#fff; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round;}
+.wtspark .sp-end{fill:var(--st); stroke:#fff; stroke-width:1.5;}
+/* start → target track */
+.wtrack{margin-top:14px;}
+.wtrack-ends{display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:8px; font-size:12px; color:rgba(255,255,255,.75);}
+.wtrack-ends em{font-style:normal; font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase;}
+.wtrack-ends b{color:#fff; font-size:13px; font-weight:800; font-variant-numeric:tabular-nums;}
+.wtrack-ends i{font-style:normal; font-size:11px;}
+.wtrack-bar{position:relative; height:12px; border-radius:99px; background:light-dark(rgba(0,0,0,.2), rgba(0,0,0,.2)); box-shadow:inset 0 1px 2px rgba(0,0,0,.18);}
+.wtrack-fill{position:absolute; left:0; top:0; bottom:0; width:0; border-radius:99px; background:linear-gradient(90deg, light-dark(rgba(255,255,255,.5), rgba(255,255,255,.5)), var(--st)); transition:width 1.1s cubic-bezier(.25,.8,.3,1);}
+.wtrack-ms{position:absolute; top:50%; width:4px; height:4px; margin:-2px 0 0 -2px; border-radius:50%; background:rgba(255,255,255,.4);}
+.wtrack-ms.on{background:light-dark(rgba(0,0,0,.28), rgba(0,0,0,.28));}
+.wtrack-plan{position:absolute; top:-5px; bottom:-5px; width:3px; margin-left:-1.5px; border-radius:2px; background:light-dark(#fff, #fff); box-shadow:0 0 0 2px rgba(0,0,0,.16); opacity:.9;}
+.wtrack-plan[hidden]{display:none;}
+.wtrack-pin{position:absolute; top:50%; left:0; width:18px; height:18px; margin:-9px 0 0 -9px; border-radius:50%; background:light-dark(#fff, #fff); z-index:1;
+  box-shadow:0 0 0 4px rgba(255,255,255,.22), 0 0 12px var(--st), 0 2px 6px rgba(0,0,0,.25); transition:left 1.1s cubic-bezier(.25,.8,.3,1);}
+.wtrack-note{display:flex; align-items:center; gap:7px; margin-top:10px; font-size:12px; font-weight:700; color:rgba(255,255,255,.88);}
+.wtrack-note:empty{display:none;}
+.wtrack-note::before{content:""; width:7px; height:7px; border-radius:50%; flex:none; background:light-dark(rgba(255,255,255,.5), rgba(255,255,255,.5));}
+.wtrack-note[data-t="good"]::before{background:var(--st-good);}
+.wtrack-note[data-t="warn"]::before{background:var(--st-warn);}
+/* tiles: a colour stripe says toward (mint), off (coral) or watch (amber) */
+.wt-tiles{display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; margin-top:14px;}
+.wt-tile{position:relative; background:rgba(255,255,255,.12); border-radius:10px; padding:10px 8px 9px 13px; min-width:0; overflow:hidden;}
+.wt-tile::before{content:""; position:absolute; left:0; top:10px; bottom:10px; width:3px; border-radius:0 3px 3px 0; background:rgba(255,255,255,.32);}
+.wt-tile[data-t="good"]::before{background:var(--st-good);}
+.wt-tile[data-t="warn"]::before{background:var(--st-warn);}
+.wt-tile[data-t="bad"]::before{background:var(--st-bad);}
+.wt-tile em{display:block; font-style:normal; font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:rgba(255,255,255,.72);}
+.wt-tile b{display:block; margin-top:3px; color:#fff; font-size:15px; font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.wt-tile span{display:block; margin-top:1px; color:rgba(255,255,255,.7); font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+@media (max-width:350px){ .wt2-top{gap:14px;} .bodycard .wtcircle.wtgauge{width:118px; height:118px;} .bodycard .wtgauge .wtc-num{font-size:27px;} .wt2-big b{font-size:24px;} }
+@media (prefers-reduced-motion: reduce){ .wtwave{animation:none !important; transition:none;} .wtrack-fill, .wtrack-pin{transition:none;} }
+/* chart keys for the stems and the projection */
+.wlg-stem{display:inline-block; width:3px; height:11px; border-radius:2px; margin-right:5px; vertical-align:-1px;}
+.wlg-stem.good{background:light-dark(#12a46b, #4fd19a);}
+.wlg-stem.bad{background:light-dark(#e0566f, #ef8597);}
+.wlg-proj{display:inline-block; width:16px; height:2px; border-radius:1px; background:repeating-linear-gradient(90deg, var(--acc-ink) 0 4px, transparent 4px 7px); margin-right:5px; vertical-align:3px;}
+.wt-tile b small{font-size:11px; font-weight:700; color:rgba(255,255,255,.78); letter-spacing:0;}

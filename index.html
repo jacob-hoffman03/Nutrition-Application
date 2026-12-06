@@ -26,8 +26,8 @@
 <link rel="preload" href="fonts/poppins-latin-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-700.woff2" as="font" type="font/woff2" crossorigin>
 <!-- 2026.12.04-j: Light / Dark / Auto, set before the page draws so a dark phone never flashes white -->
-<script src="js/theme.js?v=2026.12.06-a"></script>
-<link rel="stylesheet" href="styles.css?v=2026.12.06-a">
+<script src="js/theme.js?v=2026.12.06-b"></script>
+<link rel="stylesheet" href="styles.css?v=2026.12.06-b">
 </head>
 <body>
 <div id="app">
@@ -402,52 +402,50 @@
       <div class="punit" data-pid="body">
         <div class="card bodycard">
           <div class="cardttl"><span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l2.2 13H3.8L6 7z"/><path d="M9 10.5V6a3 3 0 0 1 6 0v4.5"/></svg></span><b>Weight</b><span class="pill nosign" id="roadPill" style="margin-left:auto;font-size:11px;font-weight:700;">Lean Bulk</span></div>
-          <div class="bodyhero">
-            <button class="wtcircle" id="wtCircle" aria-label="Open weight details">
-              <svg class="wtring" viewBox="0 0 100 100" aria-hidden="true"><circle class="wtring-track" cx="50" cy="50" r="46"/><circle class="wtring-fill" id="wtRingFill" cx="50" cy="50" r="46"/></svg>
-              <span class="wtc-line"><span class="wtc-num" id="wtCircleNum">—</span><span class="wtc-unit" id="wtCircleUnit">lb</span></span>
-              <span class="wtc-date" id="wtCircleDate"></span>
-            </button>
-
-            <!-- SEAMLESS MODERN MILESTONE ROADMAP (2026.10.11) -->
-            <div class="road-flow" id="roadFlow">
-              <div class="road-stops">
-                <div class="road-stop">
-                  <span class="road-tag">Start</span>
-                  <b class="road-num" id="roadStartVal">—</b>
-                  <span class="road-subt" id="roadStartDate">Baseline</span>
-                </div>
-                <div class="road-stop">
-                  <span class="road-cur-badge nosign" id="roadNetVal">+0.0 lb</span>
-                  <b class="road-num" id="roadCurVal" style="margin-top:3px">—</b>
-                  <span class="road-subt">Current</span>
-                </div>
-                <div class="road-stop">
-                  <span class="road-tag">Target</span>
-                  <b class="road-num" id="roadGoalVal">—</b>
-                  <span class="road-subt" id="roadGoalEta">Target Date</span>
-                </div>
+          <!-- 2026.12.06-b: the weight panel redesign. A liquid gauge fills toward your target (its colour is
+               your status), the ring around it lights a segment for each day you weighed in this week, the
+               side column says how far is left with a 3-week sparkline, the track runs start → target with
+               milestone ticks and where your plan says you'd be today, and three tiles hold the numbers. -->
+          <div class="bodyhero wt2 nosign" id="wtHero" data-st="none">
+            <div class="wt2-top">
+              <button class="wtcircle wtgauge" id="wtCircle" aria-label="Open weight details">
+                <svg class="wtweek" id="wtWeek" viewBox="0 0 100 100" aria-hidden="true"></svg>
+                <span class="wtliquid" aria-hidden="true"><i class="wtwave w1" id="wtFill"></i><i class="wtwave w2" id="wtFill2"></i></span>
+                <span class="wtc-line"><span class="wtc-num" id="wtCircleNum">—</span><span class="wtc-unit" id="wtCircleUnit">lb</span></span>
+                <span class="wtc-date" id="wtCircleDate"></span>
+                <span class="wtc-pct" id="wtCirclePct"></span>
+              </button>
+              <div class="wt2-side">
+                <span class="wtchip" id="roadStatus"><i></i><span>No target</span></span>
+                <span class="wt2-big"><b id="roadToGoVal">—</b><small id="roadToGoLbl">to target</small></span>
+                <span class="wt2-eta" id="roadGoalEta">Target Date</span>
+                <svg class="wtspark" id="wtSpark" viewBox="0 0 150 34" aria-hidden="true"></svg>
               </div>
-              <div class="road-capsule">
-                <div class="road-cap-item">
-                  <b id="roadRateVal">—</b>
-                  <span>Pacing Rate</span>
-                </div>
-                <div class="road-cap-sep"></div>
-                <div class="road-cap-item">
-                  <b id="roadToGoVal">—</b>
-                  <span>To Target</span>
-                </div>
-                <div class="road-cap-sep"></div>
-                <div class="road-cap-item">
-                  <b id="roadAdhVal">—</b>
-                  <span>Surplus Streak</span>
-                </div>
-              </div>
-              <div class="road-status-note" id="roadSummary"></div>
             </div>
 
-            <div style="display:none">
+            <div class="wtrack" id="roadFlow">
+              <div class="wtrack-ends">
+                <span><em>Start</em> <b id="roadStartVal">—</b> <i id="roadStartDate">Baseline</i></span>
+                <span><em>Target</em> <b id="roadGoalVal">—</b></span>
+              </div>
+              <div class="wtrack-bar" id="roadTrack">
+                <i class="wtrack-fill" id="roadTrackFill"></i>
+                <i class="wtrack-ms" style="left:25%"></i><i class="wtrack-ms" style="left:50%"></i><i class="wtrack-ms" style="left:75%"></i>
+                <i class="wtrack-plan" id="roadPlanTick" hidden></i>
+                <i class="wtrack-pin" id="roadPin"></i>
+              </div>
+              <div class="wtrack-note" id="roadPlanNote"></div>
+            </div>
+
+            <div class="wt-tiles">
+              <div class="wt-tile" id="wtTileNet"><em>Change</em><b class="nosign" id="roadNetVal">—</b><span id="roadNetSub">since start</span></div>
+              <div class="wt-tile" id="wtTileRate"><em>Pace</em><b class="nosign" id="roadRateVal">—</b><span id="roadRateSub">per week</span></div>
+              <div class="wt-tile" id="wtTileWi"><em>Weigh-ins</em><b id="roadWiVal">—</b><span>this week</span></div>
+            </div>
+
+            <div hidden>
+              <b id="roadCurVal"></b><b id="roadAdhVal"></b>
+              <div id="roadSummary"></div>
               <div id="trajHead"></div>
               <div id="trajSub"></div>
               <div id="trajBarWrap"><i id="trajBarFill"></i></div>
@@ -1302,18 +1300,18 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.06-a"></script>
-<script src="js/app.js?v=2026.12.06-a"></script>
-<script src="js/gestures.js?v=2026.12.06-a"></script>
-<script src="js/autopilot.js?v=2026.12.06-a"></script>
-<script src="js/health.js?v=2026.12.06-a"></script>
-<script src="js/meals.js?v=2026.12.06-a"></script>
-<script src="js/combos.js?v=2026.12.06-a"></script>
-<script src="js/supps.js?v=2026.12.06-a"></script>
-<script src="js/workouts.js?v=2026.12.06-a"></script>
-<script src="js/drinks.js?v=2026.12.06-a"></script>
-<script src="js/assistant.js?v=2026.12.06-a"></script>
-<script src="js/talk.js?v=2026.12.06-a"></script>
-<script src="js/boot.js?v=2026.12.06-a"></script>
+<script src="js/core.js?v=2026.12.06-b"></script>
+<script src="js/app.js?v=2026.12.06-b"></script>
+<script src="js/gestures.js?v=2026.12.06-b"></script>
+<script src="js/autopilot.js?v=2026.12.06-b"></script>
+<script src="js/health.js?v=2026.12.06-b"></script>
+<script src="js/meals.js?v=2026.12.06-b"></script>
+<script src="js/combos.js?v=2026.12.06-b"></script>
+<script src="js/supps.js?v=2026.12.06-b"></script>
+<script src="js/workouts.js?v=2026.12.06-b"></script>
+<script src="js/drinks.js?v=2026.12.06-b"></script>
+<script src="js/assistant.js?v=2026.12.06-b"></script>
+<script src="js/talk.js?v=2026.12.06-b"></script>
+<script src="js/boot.js?v=2026.12.06-b"></script>
 </body>
 </html>

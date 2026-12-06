@@ -49,7 +49,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ok(/Reached/.test(t("roadGoalEta")) && t("roadToGoVal") === "Done" && /You reached 160\.0 lb/.test(t("roadSummary")), "the card says reached, not 'to go'");
   ok(t("trajHead") === "Goal reached" && !/away/.test(t("trajSub")) && !/away/.test(ev("wtStatusText()")), "nothing says 'trending away'");
   ok(/Goal reached · 2\.1 lb past it/.test(t("wtGoalProg")) && doc.querySelector(".wgoalbar.done") && /100%/.test(t("wtGoalProg")), "the sheet says how far past, with a full green bar");
-  ok(parseFloat(ev("document.getElementById('wtRingFill').style.strokeDashoffset")) === 0, "the ring is full"); /* jsdom normalizes "0.0" to "0" */
+  ok(doc.getElementById("wtFill").getAttribute("data-lvl") === "100" && doc.getElementById("wtHero").getAttribute("data-st") === "reached", "the gauge is full and gold"); /* 2026.12.06-b: the liquid gauge replaced the ring */
   ok(/Use as goal/.test(t("wtGoalProg")), "a reached goal offers a next goal");
   ev(`S.goals.weight = curBodyWeight(); S.goals.weightStart = 158; save(); renderProgress();`);
   ok(/At your goal/.test(ev("wtStatusText()")) && t("trajHead") === "Goal reached", "exactly at goal reads the same everywhere");
