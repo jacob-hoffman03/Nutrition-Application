@@ -57,13 +57,34 @@ const has = s => css.indexOf(s) >= 0;
   ok(d.body.classList.contains("reordering"), "Edit turns the clear title bar back to the normal one");
   ev(`setProgEdit(false)`); await tick();
 
+  console.log("signed numbers look the same however the page was drawn (2026.12.06-a)");
+  ev(`S.weights = [{d:"2026-11-01",w:150},{d:"2026-11-08",w:151.2}]; save(); showView("progress")`); await tick();
+  const look = () => [$("roadPill").innerHTML, $("roadNetVal").className, $("roadNetVal").innerHTML].join(" | ");
+  const full = look();
+  ev(`renderProgress()`); await tick(); /* a weigh-in repaints Progress only */
+  ok(look() === full, "a Progress-only repaint matches a full one: " + look());
+  ok(!$("roadPill").querySelector(".neg"), "the plan pill never gets a chip inside it");
+  ok(!$("roadNetVal").querySelector(".neg") && /sgn-(pos|neg)/.test($("roadNetVal").className), "the net badge colours its whole reading");
+  ev(`document.getElementById("roadToGoVal").textContent = "+5.0 lb"`); await tick();
+  ok(!!$("roadToGoVal").querySelector(".sgn-pos"), "any later repaint gets its signed numbers coloured too");
+  ev(`S.weights = []; save(); renderAll()`); await tick();
+
   console.log("Profile: your photo and name sit on the Your plan panel; About you tucks under it");
   const first = d.querySelector("#profPanels > .punit:first-child"), second = first.nextElementSibling;
   ok(first.getAttribute("data-pid") === "goals" && second.getAttribute("data-pid") === "body", "Your plan then About you by default");
   ok(has("#profPanels > .punit[data-pid=\"goals\"]:first-child{margin:calc(-1 * (var(--vtop) + 76px)) -14px 0;"), "the plan panel runs edge to edge under the header");
   ok(has("#profPanels > .punit[data-pid=\"goals\"]:first-child + .punit[data-pid=\"body\"]{position:relative; z-index:2; margin-top:calc(-1 * var(--hero-tuck));}"), "About you tucks up over its bottom edge");
   ok(has(":not(:has(#profReorderBtn.on)) > .pf-head{position:relative; z-index:2; height:58px;"), "the header turns white only when the plan panel is first and showing");
-  ev(`showView("profile"); profMove("goals", 1); setProfEdit(false)`); await tick();
+  /* 2026.12.06-a: Profile rearranges with the same drag list and ✓ as Progress */
+  ev(`showView("profile")`); $("profReorderBtn").click(); await tick();
+  const prow = d.querySelectorAll("#profReorder .pr-row");
+  ok(prow.length === 5 && prow[0].querySelector(".pr-handle") && !d.querySelector("#profReorder button"), "Profile's list is the drag-handle rows Progress uses, no ↑ / ↓ buttons");
+  ok($("profReorderBtn").classList.contains("psave") && $("profReorderBtn").querySelector("svg"), "Edit turns into the round ✓");
+  const kd = new w.KeyboardEvent("keydown", {key:"ArrowDown", bubbles:true});
+  prow[0].querySelector(".pr-handle").dispatchEvent(kd);
+  $("profReorderBtn").click(); await tick();
+  ok(!ev("profEditing") && $("profReorderBtn").textContent === "Edit", "✓ saves and closes");
+  ok(JSON.stringify(ev("S.profOrder")).indexOf('["body","goals"') === 0, "the order moved by the handle is the one saved");
   ok(d.querySelector("#profPanels > .punit:first-child").getAttribute("data-pid") === "body", "moving Your plan down takes it off the top (so it's an ordinary card)");
 
   console.log("Calorie Goal: the panel runs under the title bar");

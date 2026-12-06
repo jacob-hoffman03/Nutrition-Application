@@ -3144,7 +3144,7 @@ function paintTrajectory(){
      in the old units. */
   if(rStartVal && !(cur > 0)){
     rStartVal.textContent = "—"; rStartDate.textContent = "Baseline";
-    rCurVal.textContent = "—"; rNetVal.textContent = "—";
+    rCurVal.textContent = "—"; rNetVal.textContent = "—"; rNetVal.className = "road-cur-badge nosign";
     rGoalVal.textContent = g > 0 ? wDisp(g).toFixed(1) + " " + wu : "—";
     rGoalEta.textContent = g > 0 ? "Target set" : "Target Date";
     if(rRateVal) rRateVal.textContent = "—";
@@ -3162,7 +3162,10 @@ function paintTrajectory(){
     rStartDate.textContent = gs.set ? (gs.startD ? fd(gs.startD) : "Goal start") : (ws.length ? fd(ws[0].d) : "Baseline");
     rCurVal.textContent = wDisp(cur).toFixed(1) + " " + wu;
     const net = cur - start;
-    rNetVal.textContent = (net >= 0 ? "+" : "−") + wDisp(Math.abs(net)).toFixed(1) + " " + wu;
+    /* 2026.12.06-a: the badge colours its whole reading (a chip inside the white badge only coloured the number) */
+    const netR = +wDisp(Math.abs(net)).toFixed(1);
+    rNetVal.textContent = (net >= 0 ? "+" : "−") + netR.toFixed(1) + " " + wu;
+    rNetVal.className = "road-cur-badge nosign" + (netR > 0 ? (net > 0 ? " sgn-pos" : " sgn-neg") : "");
     rGoalVal.textContent = g > 0 ? wDisp(g).toFixed(1) + " " + wu : "Set goal";
     rGoalEta.textContent = gs.reached ? "Reached ✓" : p.ok ? "≈" + p.etaDate : gs.planWeeks ? "Plan ≈" + gs.planEta : (g > 0 ? "Target set" : "No goal");
     /* the rate is your trend whether or not a goal is set */
@@ -5696,6 +5699,10 @@ function showView(v){
   if(curView==="goals" && v!=="goals"){ commitGoalsInputs(); save(); }
   /* 2026.12.03: leaving About you keeps what was typed and the goal follows it */
   if(curView==="body" && v!=="body"){ commitGoalsInputs(); if(profileReady()) commitGoals("profile"); save(); }
+  /* 2026.12.06-a: leaving Progress or Profile mid-rearrange saves the order and closes the list
+     (it used to stay open, hiding the page, and the order was lost) */
+  if(curView!==v && document.body.classList.contains("reordering")) saveProgEdit();
+  if(curView!==v && profEditing) saveProfEdit();
   if(curView!==v && MAIN_TABS.indexOf(curView)>=0 && SUB_VIEWS.indexOf(v)>=0){ viewReturn = curView; }
   curView = v;
   document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active", x.id==="view-"+v));
@@ -5747,32 +5754,52 @@ function applyProgLayout(){
   const map = {}; progUnits().forEach(function(u){ map[u.getAttribute("data-pid")] = u; });
   progOrder().forEach(function(pid){ if(map[pid]) box.appendChild(map[pid]); });
 }
+/* 2026.12.06-a: one rearrange list for every page (Progress and Profile): a row per panel, a drag
+   handle on the right, and the page's ✓ saves. Profile used to have its own list of ↑ / ↓ buttons. */
+function buildReorderList(list, order, titles){
+  list.innerHTML = "";
+  order.forEach(function(pid){
+    const row = document.createElement("div");
+    row.className = "pr-row"; row.setAttribute("data-pid", pid);
+    const t = document.createElement("span"); t.className = "pr-title"; t.textContent = titles[pid] || pid;
+    const h = document.createElement("span"); h.className = "pr-handle"; h.setAttribute("role","button"); h.setAttribute("aria-label","Drag to reorder " + (titles[pid] || pid)); h.innerHTML = LINES_SVG;
+    h.tabIndex = 0;
+    h.addEventListener("pointerdown", prHandleDown);
+    /* arrow keys move the row (VoiceOver and keyboards can't drag) */
+    h.addEventListener("keydown", function(e){
+      const dir = e.key==="ArrowUp" ? -1 : e.key==="ArrowDown" ? 1 : 0; if(!dir) return;
+      e.preventDefault();
+      const sib = dir<0 ? row.previousElementSibling : row.nextElementSibling; if(!sib) return;
+      if(dir<0) list.insertBefore(row, sib); else list.insertBefore(sib, row);
+      h.focus();
+    });
+    row.appendChild(t); row.appendChild(h); list.appendChild(row);
+  });
+}
+function reorderListOrder(list){ return Array.prototype.map.call(list.children, function(r){ return r.getAttribute("data-pid"); }); }
+/* the Edit button turns into the round ✓ while a list is open, on every page */
+function setEditBtn(btn, on){
+  btn.classList.toggle("psave", on);
+  if(on){ btn.innerHTML = CHECK_SVG; btn.setAttribute("aria-label","Save order"); }
+  else { btn.textContent = "Edit"; btn.setAttribute("aria-label","Rearrange panels"); }
+}
 function setProgEdit(on){
   const btn = document.getElementById("progEditBtn"), box = document.getElementById("progOverview"), list = document.getElementById("progReorder");
   if(!btn || !box || !list) return;
   document.body.classList.toggle("reordering", on);
   if(on){
-    list.innerHTML = "";
-    progOrder().forEach(function(pid){
-      const row = document.createElement("div");
-      row.className = "pr-row"; row.setAttribute("data-pid", pid);
-      const t = document.createElement("span"); t.className = "pr-title"; t.textContent = PROG_TITLES[pid] || pid;
-      const h = document.createElement("span"); h.className = "pr-handle"; h.setAttribute("aria-label","Drag to reorder"); h.innerHTML = LINES_SVG;
-      h.addEventListener("pointerdown", prHandleDown);
-      row.appendChild(t); row.appendChild(h); list.appendChild(row);
-    });
+    buildReorderList(list, progOrder(), PROG_TITLES);
     box.style.display = "none"; list.hidden = false;
-    btn.classList.add("psave"); btn.innerHTML = CHECK_SVG; btn.setAttribute("aria-label","Save order");
   } else {
     box.style.display = ""; list.hidden = true; list.innerHTML = "";
-    btn.classList.remove("psave"); btn.textContent = "Edit"; btn.setAttribute("aria-label","Rearrange panels");
     applyProgLayout();
   }
+  setEditBtn(btn, on);
 }
 function prHandleDown(e){
   e.preventDefault();
-  const handle = e.currentTarget, list = document.getElementById("progReorder");
-  const row = handle ? handle.closest(".pr-row") : null;
+  const handle = e.currentTarget;
+  const row = handle ? handle.closest(".pr-row") : null, list = row ? row.parentNode : null;
   if(!row || !list) return;
   const rows = Array.prototype.slice.call(list.children);
   const H = row.offsetHeight + (parseFloat(getComputedStyle(row).marginBottom) || 0);
@@ -5925,13 +5952,15 @@ function renderProfile(){
 
   /* About you card: who the goal is for, the three numbers it runs on, and whether your data agrees */
   const bsP = bodyStats(), bmi = bsP.ok ? bsP.bmiR : 0; /* the same BMI as the Progress card (2026.12.01-h) */
-  const gwl = goalWeight().lb, maint = S.goals.maintenance>0 ? Math.round(S.goals.maintenance) : 0;
+  const gwP = goalWeight(), gwl = gwP.lb, maint = S.goals.maintenance>0 ? Math.round(S.goals.maintenance) : 0;
   const bs = document.getElementById("pfBodySub"); if(bs) bs.textContent = profileLine(true) || "Add your stats to set your goal"; /* the weight is the first tile */
   const mx = document.getElementById("pfMetrics");
   if(mx){
     const tile = function(v,l){ return '<div class="pf-met"><b>'+v+'</b><span>'+l+'</span></div>'; };
     mx.innerHTML =
-      tile(gwl>0 ? wDisp(gwl).toFixed(1)+" "+wu : "\u2013", "Weight") +
+      /* 2026.12.06-a: this is the 7-day average your goal runs on; Progress shows the latest weigh-in,
+         so the same label on two different numbers read as a mismatch */
+      tile(gwl>0 ? wDisp(gwl).toFixed(1)+" "+wu : "\u2013", gwP.n>=2 ? "7-day avg" : "Weight") +
       tile(bmi>0 ? bmi.toFixed(1) : "\u2013", "BMI") + /* same number, same weight as Progress */
       tile(maint>0 ? maint.toLocaleString() : "\u2013", "Maintenance");
   }
@@ -5939,45 +5968,36 @@ function renderProfile(){
   if(pm){ const st = bodyMatch().st; pm.className = "pf-match "+st.lvl; pm.innerHTML = '<i class="bm-dot"></i>'+esc(st.t)+(ws.length ? '<span>'+ws.length+' weigh-in'+(ws.length===1 ? "" : "s")+'</span>' : ""); }
   applyProfLayout();
 }
-let profEditing = false;
+var profEditing = false; /* var: showView reads it, and may run before this line at boot */
 function setProfEdit(on){
   profEditing = on;
   const btn = document.getElementById("profReorderBtn"), box = document.getElementById("profPanels"), list = document.getElementById("profReorder");
   if(!btn || !box || !list) return;
   btn.classList.toggle("on", on);
-  btn.setAttribute("aria-label", on?"Done rearranging":"Rearrange panels");
+  document.body.classList.toggle("prof-reordering", on);
   if(on){
-    list.innerHTML = "";
-    profOrder().forEach(function(pid){
-      const row = document.createElement("div"); row.className = "pf-rrow"; row.setAttribute("data-pid", pid);
-      const t = document.createElement("b"); t.textContent = PROF_TITLES[pid]||pid; row.appendChild(t);
-      const up = document.createElement("button"); up.textContent = "\u2191"; up.setAttribute("aria-label","Move up");
-      const dn = document.createElement("button"); dn.textContent = "\u2193"; dn.setAttribute("aria-label","Move down");
-      up.onclick = function(){ profMove(pid,-1); }; dn.onclick = function(){ profMove(pid,1); };
-      row.appendChild(up); row.appendChild(dn); list.appendChild(row);
-    });
+    buildReorderList(list, profOrder(), PROF_TITLES);
     box.style.display = "none"; list.hidden = false;
   }else{
     box.style.display = ""; list.hidden = true; list.innerHTML = "";
     applyProfLayout();
   }
+  setEditBtn(btn, on);
 }
-function profMove(pid, dir){
-  const o = profOrder(), i = o.indexOf(pid), j = i+dir;
-  if(i<0 || j<0 || j>=o.length) return;
-  const t = o[i]; o[i] = o[j]; o[j] = t;
-  S.profOrder = o; save(); setProfEdit(true); applyProfLayout();
+/* ✓ keeps the order on screen; leaving the page mid-edit keeps it too (nothing you dragged is lost) */
+function saveProfEdit(){
+  const list = document.getElementById("profReorder");
+  if(profEditing && list && list.children.length) S.profOrder = reorderListOrder(list);
+  save(); setProfEdit(false);
 }
-document.getElementById("profReorderBtn").onclick = function(){ setProfEdit(!profEditing); };
+function saveProgEdit(){
+  const list = document.getElementById("progReorder");
+  if(document.body.classList.contains("reordering") && list && list.children.length) S.progLayout = reorderListOrder(list);
+  save(); setProgEdit(false);
+}
+document.getElementById("profReorderBtn").onclick = function(){ if(profEditing) saveProfEdit(); else setProfEdit(true); };
 document.getElementById("pfAvatar").onclick = function(){ const f=document.getElementById("pPhotoFile"); if(f) f.click(); };
-document.getElementById("progEditBtn").onclick = function(){
-  if(document.body.classList.contains("reordering")){
-    const list = document.getElementById("progReorder");
-    if(list) S.progLayout = Array.prototype.map.call(list.children, function(r){ return r.getAttribute("data-pid"); });
-    save();
-    setProgEdit(false);
-  } else setProgEdit(true);
-};
+document.getElementById("progEditBtn").onclick = function(){ if(document.body.classList.contains("reordering")) saveProgEdit(); else setProgEdit(true); };
 /* 2026.09.24-l: expandable rows (BMI, Muscle, Target check). The week card's metric squares
    wire themselves in paintWeekTiles (2026.12.04). */
 document.querySelectorAll(".xrow").forEach(function(r){
@@ -6025,6 +6045,20 @@ function paintSigned(root){
     tn.parentNode.replaceChild(sp, tn);
   });
 }
+/* 2026.12.06-a: signed numbers looked different depending on how you reached a page. Only a full
+   render and a tab change ran paintSigned, so logging a weigh-in, flipping the week or Autopilot's
+   repaint left "+1.2 lb" plain, and the next tab change gave it a chip again. It now runs after any
+   change to the page, once per batch, before the browser paints. Its own wrapping changes nothing
+   the second time round, so it settles in one extra pass. */
+(function(){
+  if(typeof MutationObserver!=="function" || !document.body) return;
+  var queued = false;
+  function run(){ queued = false; try{ paintSigned(); }catch(e){} }
+  new MutationObserver(function(){
+    if(queued) return; queued = true;
+    Promise.resolve().then(run);
+  }).observe(document.body, {childList:true, subtree:true, characterData:true});
+})();
 /* 2026.11.25-a: Progress is ~3/4 of a full render (17 of 23 ms with 5 months
    of logs) and showView("progress") already re-renders it on open, so a full
    render only repaints it while it is the screen being looked at. */

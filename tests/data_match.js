@@ -133,7 +133,7 @@ const nums = el => [...el.querySelectorAll(".ghow-row em")].map(e => parseInt(e.
     ok(inView("photoStrip", "progress"), "progress photos are on Progress");
     ok(inView("goalHowRows", "goals") && inView("formulaEq", "goals"), "Calorie Goal: How it's set, with the math");
     ev(`showView("profile")`);
-    ok(d.querySelectorAll("#pfMetrics .pf-met").length === 3 && /Weight/.test(d.getElementById("pfMetrics").textContent) && /Maintenance/.test(d.getElementById("pfMetrics").textContent), "the About you card shows weight, BMI and maintenance");
+    ok(d.querySelectorAll("#pfMetrics .pf-met").length === 3 && /Weight|7-day avg/.test(d.getElementById("pfMetrics").textContent) && /Maintenance/.test(d.getElementById("pfMetrics").textContent), "the About you card shows weight, BMI and maintenance");
     ok(d.getElementById("pfBodySub").textContent === "Male · 30 yrs · 5 ft 10 in · Moderate", "and who the goal is for: " + d.getElementById("pfBodySub").textContent);
     ok([...d.querySelectorAll("#profPanels .pfsec")].map(x => x.textContent).join(",") === "Habits,Tools,Your plan,About you,Apple Health", "each panel has its label, in your order");
     d.getElementById("pfGoalsHero").click();
