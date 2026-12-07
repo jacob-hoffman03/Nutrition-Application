@@ -26,8 +26,8 @@
 <link rel="preload" href="fonts/poppins-latin-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-700.woff2" as="font" type="font/woff2" crossorigin>
 <!-- 2026.12.04-j: Light / Dark / Auto, set before the page draws so a dark phone never flashes white -->
-<script src="js/theme.js?v=2026.12.06-g"></script>
-<link rel="stylesheet" href="styles.css?v=2026.12.06-g">
+<script src="js/theme.js?v=2026.12.06-h"></script>
+<link rel="stylesheet" href="styles.css?v=2026.12.06-h">
 </head>
 <body>
 <div id="app">
@@ -820,8 +820,13 @@
   <!-- 2026.12.06-g: three fused buttons on the original flat bar. Middle: the + with Foods looped under it
        (unchanged). Left: Diary, a small version of the same shape; its circle is a ring showing today's
        calories against your goal. Right: Profile, the same shape with your photo in the circle.
-       Progress left the bar: the "Progress ›" arrow beside the Diary dial opens it. -->
-  <nav class="tabbar dock" aria-label="Main"><div class="inner">
+       Progress left the bar: the "Progress ›" arrow beside the Diary dial opens it.
+       2026.12.06-h: the bar's top edge curves down at the sides, behind the two small circles. -->
+  <nav class="tabbar dock" aria-label="Main">
+    <!-- 2026.12.06-h: the bar's background, drawn to fit (paintDockBg): flat under the + and Foods, then
+         easing down on each side so its edge runs behind the Diary and Profile circles too -->
+    <svg class="dock-bg" aria-hidden="true"><path class="db-fill"/><path class="db-edge"/></svg>
+    <div class="inner">
     <div class="dock-side">
       <button class="tab dock-mini active" data-v="diary" aria-label="Diary">
         <svg class="mini-loop" viewBox="0 -10 72 68" aria-hidden="true"><path d="M9.71 30A4 4 0 0 0 13.4 24.46A24.5 24.5 0 1 1 58.6 24.46A4 4 0 0 0 62.29 30L63 30A9 9 0 0 1 72 39L72 44A14 14 0 0 1 58 58L14 58A14 14 0 0 1 0 44L0 39A9 9 0 0 1 9 30Z"/></svg>
@@ -1315,18 +1320,18 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.06-g"></script>
-<script src="js/app.js?v=2026.12.06-g"></script>
-<script src="js/gestures.js?v=2026.12.06-g"></script>
-<script src="js/autopilot.js?v=2026.12.06-g"></script>
-<script src="js/health.js?v=2026.12.06-g"></script>
-<script src="js/meals.js?v=2026.12.06-g"></script>
-<script src="js/combos.js?v=2026.12.06-g"></script>
-<script src="js/supps.js?v=2026.12.06-g"></script>
-<script src="js/workouts.js?v=2026.12.06-g"></script>
-<script src="js/drinks.js?v=2026.12.06-g"></script>
-<script src="js/assistant.js?v=2026.12.06-g"></script>
-<script src="js/talk.js?v=2026.12.06-g"></script>
-<script src="js/boot.js?v=2026.12.06-g"></script>
+<script src="js/core.js?v=2026.12.06-h"></script>
+<script src="js/app.js?v=2026.12.06-h"></script>
+<script src="js/gestures.js?v=2026.12.06-h"></script>
+<script src="js/autopilot.js?v=2026.12.06-h"></script>
+<script src="js/health.js?v=2026.12.06-h"></script>
+<script src="js/meals.js?v=2026.12.06-h"></script>
+<script src="js/combos.js?v=2026.12.06-h"></script>
+<script src="js/supps.js?v=2026.12.06-h"></script>
+<script src="js/workouts.js?v=2026.12.06-h"></script>
+<script src="js/drinks.js?v=2026.12.06-h"></script>
+<script src="js/assistant.js?v=2026.12.06-h"></script>
+<script src="js/talk.js?v=2026.12.06-h"></script>
+<script src="js/boot.js?v=2026.12.06-h"></script>
 </body>
 </html>

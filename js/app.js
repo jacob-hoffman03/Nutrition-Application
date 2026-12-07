@@ -4972,6 +4972,39 @@ function avatarHTML(pr, px){
   const im = safeImg(pr.img);
   return im ? `<img src="${im}" alt="Profile photo">` : `<span>${esc(initial)}</span>`;
 }
+/* 2026.12.06-h: the bar's background. Its top edge is flat across the middle (under the + and Foods) and
+   eases DOCK_DIP pt down on each side with an S-curve (flat at both ends), reaching the bottom right at
+   the Diary and Profile circles' centres, so the edge passes behind them the way it does behind the +.
+   Measured from the real buttons, so it fits every phone width; redrawn when the bar resizes. */
+const DOCK_DIP = 14;
+function dockBgPath(W, H, cx, a, b){
+  const n = v => Math.round(v*100)/100, k = (b-a)/2, S = DOCK_DIP;
+  const top = `M0 ${S}L${n(cx-b)} ${S}C${n(cx-b+k)} ${S} ${n(cx-a-k)} 0 ${n(cx-a)} 0L${n(cx+a)} 0C${n(cx+a+k)} 0 ${n(cx+b-k)} ${S} ${n(cx+b)} ${S}L${n(W)} ${S}`;
+  return {edge: top, fill: top + `L${n(W)} ${n(H)}L0 ${n(H)}Z`};
+}
+let dockBgKey = "";
+function paintDockBg(){
+  const nav = document.querySelector(".tabbar.dock"), svg = nav && nav.querySelector(".dock-bg"); if(!svg) return;
+  const fab = document.getElementById("tabFab"), mini = nav.querySelector(".dock-mini .mini-circ"), ctr = nav.querySelector(".dock-center");
+  const nr = nav.getBoundingClientRect(), W = nr.width, H = nr.height;
+  if(!(W > 0) || !fab || !mini || !ctr) return;
+  const fr = fab.getBoundingClientRect(), mr = mini.getBoundingClientRect();
+  const cx = fr.left + fr.width/2 - nr.left;
+  const a = ctr.getBoundingClientRect().width/2 + 2;                       /* flat a little past the Foods button */
+  const b = Math.max(a + 24, cx - (mr.left + mr.width/2 - nr.left));       /* down by the small circles' centres */
+  const key = [W, H, cx, a, b].map(v => Math.round(v)).join();
+  if(key === dockBgKey) return; dockBgKey = key;
+  const p = dockBgPath(W, H, cx, a, b);
+  svg.setAttribute("viewBox", "0 0 "+W+" "+H);
+  svg.querySelector(".db-fill").setAttribute("d", p.fill);
+  svg.querySelector(".db-edge").setAttribute("d", p.edge);
+}
+(function(){
+  const nav = document.querySelector(".tabbar.dock"); if(!nav) return;
+  if(typeof ResizeObserver==="function") new ResizeObserver(()=>paintDockBg()).observe(nav);
+  else window.addEventListener("resize", paintDockBg);
+  paintDockBg();
+})();
 /* 2026.12.06-g: the Diary button's circle is a ring of today's calories against today's goal (full at the
    goal; past it the ring stays full). VoiceOver hears it as part of the button's name. */
 function paintDockRing(){

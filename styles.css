@@ -3291,6 +3291,16 @@ body:not(.reordering) #progOverview > .punit[data-pid="body"]:first-child > .pg-
 /* Profile: your photo, or the person icon */
 .dock .dock-av svg{width:20px; height:20px; stroke-width:2;}
 .dock .dock-av img{width:100%; height:100%; object-fit:cover; display:block;}
+/* 2026.12.06-h: the bar's top edge curves down at the sides. The bar's own background, line, shadow and
+   blur give way to .dock-bg, a drawing paintDockBg() fits to the bar: flat under the + and Foods, easing
+   14pt down on each side so the edge passes behind the Diary and Profile circles the way it passes behind
+   the +. The page runs 14pt further down behind the bar so it shows through the curve, not a gap. */
+.tabbar.dock{position:relative; margin-top:-14px; background:none; border-top:none; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none;}
+.tabbar.dock .inner{position:relative; z-index:1;}
+.dock-bg{position:absolute; left:0; top:0; width:100%; height:100%; z-index:0; pointer-events:none; overflow:visible;
+  filter:drop-shadow(0 -3px 7px light-dark(rgba(17,17,20,.07), rgba(0,0,0,.45)));}
+.dock-bg .db-fill{fill:light-dark(#fff, #1c1c1e);}  /* the same colour as the thin cut round each circle */
+.dock-bg .db-edge{fill:none; stroke:var(--line); stroke-width:1;}
 @media (max-width:340px){ .tabbar.dock .inner{grid-template-columns:minmax(0,1fr) 88px minmax(0,1fr);} .dock .dock-foods{font-size:12.5px;} .dock-loop.dl-w{display:none;} .dock-loop.dl-n{display:block;} }
 @media (prefers-reduced-motion: reduce){ .dock .dock-foods, .dock-loop, .dock .dock-mini, .dock .mini-loop, .dock .dr-fill{transition:none;} }
 @media (max-width:350px){ .pf-met b{font-size:16px; white-space:nowrap;} } /* "124.0 lb" stays on one line on small phones */

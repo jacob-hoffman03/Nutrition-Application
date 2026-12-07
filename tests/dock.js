@@ -43,6 +43,19 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 60));
   ok(/\.dock \.dock-foods::after\{content:""; position:absolute;[^}]*bottom:-4px;\}/.test(css), "Foods has a full-size tap target");
   ok(/\.tabbar\.dock\{padding-bottom:max\(6px, calc\(env\(safe-area-inset-bottom\) - 14px\)\);\}/.test(css), "lower on iPhone, still clear of the home indicator");
 
+  console.log("the bar's curved edge (2026.12.06-h)");
+  const bg = d.querySelector(".tabbar.dock > svg.dock-bg");
+  ok(bg && bg.getAttribute("aria-hidden") === "true" && bg.querySelector(".db-fill") && bg.querySelector(".db-edge"), "the bar's background is a drawing (fill + edge line), hidden from VoiceOver");
+  ok(/\.dock-bg\{[^}]*pointer-events:none/.test(css) && /\.tabbar\.dock \.inner\{position:relative; z-index:1;\}/.test(css), "it sits behind the buttons and never takes taps");
+  ok(/\.tabbar\.dock\{position:relative; margin-top:-14px; background:none; border-top:none; box-shadow:none; -webkit-backdrop-filter:none; backdrop-filter:none;\}/.test(css), "the page runs 14pt behind the bar (shows through the curve), no flat bar or blur left");
+  for (const [W, cx, a, b] of [[390, 195, 50, 116.5], [320, 160, 46, 97]]) {
+    const p = JSON.parse(ev(`JSON.stringify(dockBgPath(${W}, 75, ${cx}, ${a}, ${b}))`));
+    const nums = p.edge.match(/-?[\d.]+/g).map(Number), ys = nums.filter((v, i) => i % 2 === 1);
+    ok(p.edge.startsWith("M0 14L") && p.edge.endsWith("L" + W + " 14") && p.edge.includes("L" + (cx + a) + " 0") && Math.min(...ys) === 0 && Math.max(...ys) === 14, W + "px: flat in the middle, 14pt lower at the sides");
+    ok((p.edge.match(/C/g) || []).length === 2 && new RegExp("L" + (cx - b) + " 14C").test(p.edge), W + "px: an S-curve each side, reaching the bottom at the small circles' centres");
+    ok(p.fill.startsWith(p.edge) && p.fill.endsWith("L" + W + " 75L0 75Z"), W + "px: filled down to the bottom");
+  }
+
   console.log("the small fused buttons");
   for (const v of ["diary", "profile"]) {
     const b = d.querySelector(".dock-mini[data-v=" + v + "]"), loop = b.querySelector("svg.mini-loop");
