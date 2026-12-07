@@ -114,7 +114,7 @@ function paintHeatmap(){
   }
   grid.innerHTML = html;
   var sum = document.getElementById("hmSum");
-  if(sum) sum.textContent = logged ? Math.round(inZone / logged * 100) + "% in zone" : "";
+  if(sum) sum.textContent = logged ? Math.round(inZone / logged * 100) + "% on goal" : "";
   grid.querySelectorAll("[data-hm]").forEach(function(b){ b.onclick = function(){
     var now = new Date(todayStr() + "T12:00:00");
     dayOffset = Math.round((new Date(b.getAttribute("data-hm") + "T12:00:00") - now) / 864e5);

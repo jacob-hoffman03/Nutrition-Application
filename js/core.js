@@ -278,7 +278,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.06-n";
+const APP_VERSION = "2026.12.06-o";
 
 /* ============ ASK SHEET (2026.12.04-k) ============
    The app's own question and notice, as a bottom sheet, in place of the browser's confirm(),
@@ -601,7 +601,7 @@ function renderWorkSched(){
        the switch did nothing); the row below shows the day you last touched */
     b.setAttribute("role", "switch"); b.setAttribute("aria-checked", on ? "true" : "false");
     b.setAttribute("aria-label", WD_NAMES[d]+" is a work day");
-    b.innerHTML = `<span class="wn">${WD_SHORT[d]}</span><span class="wl">${WD_LET[d]}</span><span class="wdot"></span>`;
+    b.innerHTML = `<span class="wn">${WD_SHORT[d]}</span><span class="wst">${on ? "Work" : "Off"}</span>`; /* 2026.12.06-o: one name per day and its state in words ("Mon" over "M", and a purple circle that read like "work day", were confusing) */
     b.onclick = ()=>{ wsSel = d; setWorkDay(d, !on); };
     strip.appendChild(b);
   });
@@ -1323,12 +1323,14 @@ function foodBadges(f){
   var fib=0; (f.nutrs||[]).forEach(function(n){ if(/fiber/i.test(n.n||"")) fib += n.amt||0; });
   return {bulk:bulk, lean:lean, fiber:fib>=3};
 }
+/* 2026.12.06-o: small word tags, only the ones that apply. Three dots, lit or grey, needed the
+   Food badges sheet to read, and a theme pass had turned all three colours grey. */
 function foodBadgeHTML(f){
-  var b = foodBadges(f);
-  return '<span class="fbadges" aria-hidden="true">'
-    +'<i class="fb'+(b.bulk?' b-bulk':'')+'" title="Bulk-friendly"></i>'
-    +'<i class="fb'+(b.lean?' b-lean':'')+'" title="Lean protein"></i>'
-    +'<i class="fb'+(b.fiber?' b-fiber':'')+'" title="High fiber"></i></span>';
+  var b = foodBadges(f), t = [];
+  if(b.bulk) t.push('<i class="fb b-bulk">Bulk</i>');
+  if(b.lean) t.push('<i class="fb b-lean">Lean</i>');
+  if(b.fiber) t.push('<i class="fb b-fiber">Fiber</i>');
+  return t.length ? '<span class="fbadges">'+t.join("")+'</span>' : '';
 }
 /* ============ GOAL-FIT FOOD SCORES (2026.12.01-b) ============
    One place that says how well one serving of a food suits a goal. The Foods page
@@ -2154,7 +2156,7 @@ function logRowHTML(e, m, note){
   const hasIng = Array.isArray(e.ing) && e.ing.length && typeof ingTagsHtml==="function";
   const ingT = hasIng ? ingTagsHtml(e.ing.map(x=>({n:x.n})), "ingrow") : "";
   /* a supplement or drink with no calories (water, black coffee) leaves the number off */
-  const kc = (e.kind==="supp" || e.kind==="drink" || m==="drinks") && !(e.cal>0) ? "" : Math.round(+e.cal||0);
+  const kc = (e.kind==="supp" || e.kind==="drink" || m==="drinks") && !(e.cal>0) ? "" : Math.round(+e.cal||0).toLocaleString(); /* 2026.12.06-o: "1,335", like the meal header */
   return `<div class="logrow${hasIng ? " hasing" : ""}"${hasIng ? ` data-m="${m}" data-id="${esc(e.id)}" role="button" tabindex="0" aria-label="${esc(e.n)}: see what's in it"` : ""}>${im?`<span class="lthumb"${planFitAttr(findFood(e.n)||e)}><img src="${im}" alt=""></span>`:""}<span class="nm"><span class="nmt">${locPrefixHTML(entryLoc(e))}${esc(e.n)}</span><span class="nmline"><span class="nmsub">${sub}</span>${foodBadgeHTML(findFood(e.n)||e)}</span>${ingT}</span><span class="kc">${kc}</span><button class="logdel" data-m="${m}" data-id="${esc(e.id)}" aria-label="Remove ${esc(e.n)}">×</button></div>`;
 }
 /* × on a logged item. 2026.11.25-a: one tap removes the entry, so it gets an Undo — a mis-tap
@@ -2721,25 +2723,30 @@ function openCloseSheet(){
       (diff===0 ? "right on" : diff>0 ? "<b>"+diff.toLocaleString()+" over</b>" : "<b>"+(-diff).toLocaleString()+" under</b>")+
       " your "+Math.round(tCal).toLocaleString()+" target.";
   } else hi = "Log a few more days and this space will read your week back to you.";
-  const stat = (v,tg)=> v>=tg ? ["Met","met"] : v>=tg*0.9 ? ["Close","close"] : ["Short",""];
+  /* 2026.12.06-o: calories are judged by the one shared on-goal band (goalBand), like the dial, the
+     week squares and the weekly review; it had its own 90% rule. A day still open says what's left
+     ("135 to go") instead of "Close", which read like the Close day button under it. */
   const xwC = dg.xw; /* 2026.12.02-ad */
-  /* 2026.12.04-c: on a cut the target is a ceiling: inside it (75–110%) is Met, past 110% is Over */
-  const cutStat = (v,tg)=> v>tg*1.1 ? ["Over",""] : v>=tg*0.75 ? ["Met","met"] : ["Well under",""];
-  const cs = tCal>0 ? (dg.def>0 ? cutStat(t.cal, tCal+xwC) : stat(t.cal, tCal+xwC)) : ["—",""];
-  const ps = pT>0 ? stat(t.p, pT) : ["—",""];
-  /* 5-week pace: your measured weight trend first, else your recent eating average.
-     Never today's partial log — an empty morning once projected −25 lb. */
+  const band = typeof goalBand==="function" ? goalBand(k) : null, f0 = v => Math.round(v).toLocaleString();
+  const cs = !(tCal>0) || !band ? ["—",""]
+    : t.cal > band.hi ? ["Over",""]
+    : t.cal >= band.lo ? ["On goal","met"]
+    : band.kind==="cut" ? ["Well under",""]
+    : [f0(band.lo - t.cal)+" to go","close"];
+  const ps = !(pT>0) ? ["—",""] : t.p >= pT*0.9 ? ["Met","met"] : [Math.round(pT*0.9 - t.p)+" g to go","close"];
+  /* where five more weeks like this lead: your weigh-ins' 4-week trend (the same one Progress shows),
+     else your recent eating. Never today's partial log: an empty morning once projected −25 lb. */
   let proj = "";
-  const ad = g.adaptive;
-  if(ad && ad.ok && !ad.stale && typeof ad.rateWk === "number"){
-    const lb5 = ad.rateWk*5, sgn = lb5>=0 ? "+" : "−";
+  const tr = typeof trendState==="function" ? trendState() : null;
+  if(tr && tr.conf==="solid" && tr.rateWk!=null){
+    const lb5 = tr.rateWk*5, sgn = lb5>=0 ? "+" : "−";
     const disp = Math.abs(lb5) < 0.05 ? "~0" : sgn+Math.abs(r1(lb5));
-    proj = '<div class="closerow"><span>5-week pace (your trend)</span><b>'+disp+' lb</b></div>'+
-      '<div class="rangenote">From your actual weigh-ins — you\'re running '+sgn+Math.abs(r1(ad.rateWk))+' lb/week lately.</div>';
+    proj = '<div class="closerow"><span>In 5 weeks<small> at your weigh-ins\u2019 pace</small></span><b>'+disp+' lb</b></div>'+
+      '<div class="rangenote">Your weight has moved '+(tr.rateWk>=0 ? "+" : "−")+Math.abs(r1(tr.rateWk))+' lb a week over the last 4 weeks.</div>';
   } else if(mCal>0 && n>=2){
     const sur = Math.round(avg - (dg.maint || mCal)), lb5 = sur*35/3500, sgn = sur>=0 ? "+" : "−"; /* 2026.12.04-c: against maintenance, not a cut's goal */
-    proj = '<div class="closerow"><span>5-week pace (recent eating)</span><b>'+sgn+Math.abs(r1(lb5))+' lb</b></div>'+
-      '<div class="rangenote">If every day looked like your recent average ('+sgn+Math.abs(sur).toLocaleString()+' vs maintenance), that\'s about '+sgn+Math.abs(r1(lb5))+' lb in 5 weeks.</div>';
+    proj = '<div class="closerow"><span>In 5 weeks<small> eating like this</small></span><b>'+sgn+Math.abs(r1(lb5))+' lb</b></div>'+
+      '<div class="rangenote">Your recent days average '+sgn+Math.abs(sur).toLocaleString()+' kcal against maintenance.</div>';
   }
   document.getElementById("closeBody").innerHTML =
     '<div class="closehi">'+hi+'</div>'+
@@ -3682,7 +3689,7 @@ function paintNutrients(k){
       const rs = groups[c], collapsed = ncatCollapsed[c]!==false;
       const tracked = rs.filter(r=>r.pct!=null), met = tracked.filter(nutrMet).length;
       return `<div class="ncat" data-c="${esc(c)}"><span class="ncat-t">${esc(c)}</span>`
-        + `<span class="ncat-sub">${met}/${tracked.length}</span>`
+        + `<span class="ncat-sub">${met} of ${tracked.length} met</span>` /* 2026.12.06-o: words, not "0/13" */
         + `<span class="ncat-chev">${collapsed?"›":"⌄"}</span></div>`
         + (collapsed ? "" : `<div class="ncat-body">${rs.map(nutrRowHtml).join("")}</div>`);
     }).join("");
@@ -3779,11 +3786,16 @@ function renderAnalysis(){
   const gk = {p:(mg.p||0)*4, c:(mg.c||0)*4, f:(mg.f||0)*9}, gsum = gk.p + gk.c + gk.f;
   const pct = (o, s, x)=> s>0 ? Math.round(o[x]/s*100) : 0;
   $("aMacSub").textContent = sum>0 ? Math.round(sum).toLocaleString()+" kcal from macros" : "";
-  const splitBar = (o, s)=> ["p","c","f"].map(x=>'<i style="flex:0 0 '+(s>0 ? o[x]/s*100 : 0).toFixed(2)+'%;background:'+MAC_COLOR[x]+'"></i>').join("");
+  /* 2026.12.06-o: one row per macro: the bar is today's share of calories, the tick your goal's share,
+     and the words say over or under. A stacked bar of three greys needed its legend to read. */
+  const splitRow = x => { const v = pct(kc, sum, x), gv = gsum>0 ? pct(gk, gsum, x) : null, dlt = gv==null ? 0 : v - gv;
+    const say = gv==null ? "" : Math.abs(dlt) <= 5 ? "on goal" : dlt > 0 ? dlt+" pts over" : (-dlt)+" pts under";
+    return '<div class="ana-sp"><span class="ana-spl">'+({p:"Protein", c:"Carbs", f:"Fat"})[x]+'</span>'+
+      '<span class="ana-spt"><i style="width:'+Math.min(100, v)+'%"></i>'+(gv!=null ? '<em style="left:'+Math.min(100, gv)+'%" aria-hidden="true"></em>' : '')+'</span>'+
+      '<span class="ana-spv"><b>'+v+'%</b>'+(gv!=null ? '<small class="'+(Math.abs(dlt) <= 5 ? "ok" : "")+'">'+say+'</small>' : '')+'</span></div>'; };
   $("aSplit").innerHTML = sum>0 ? '<div class="ana-k2">Where '+(isT ? "today\'s" : "the day\'s")+' calories came from</div>'+
-      '<div class="ana-srow"><span class="ana-slbl">'+(isT ? "Today" : "Day")+'</span><div class="ana-bar ana-bar-sm">'+splitBar(kc, sum)+'</div></div>'+
-      (gsum>0 ? '<div class="ana-srow"><span class="ana-slbl">Goal</span><div class="ana-bar ana-bar-sm ana-bar-goal">'+splitBar(gk, gsum)+'</div></div>' : '')+
-      '<div class="ana-skey">'+[["p","Protein"],["c","Carbs"],["f","Fat"]].map(x=>'<span><span class="ana-dot" style="background:'+MAC_COLOR[x[0]]+'"></span>'+x[1]+' <b>'+pct(kc, sum, x[0])+'%</b>'+(gsum>0 ? ' <small>goal '+pct(gk, gsum, x[0])+'%</small>' : '')+'</span>').join("")+'</div>'
+      ["p","c","f"].map(splitRow).join("")+
+      (gsum>0 ? '<div class="ana-spkey"><i></i> your goal\u2019s share</div>' : '')
     : '';
   const fib = fiberTotal(k), ft = fiberTarget();
   $("aFiber").innerHTML = '<div class="ana-frow"><span class="ana-ln">Fiber</span><div class="ana-ftrack"><i style="width:'+(ft>0 ? Math.min(100, fib/ft*100) : 0)+'%;background:'+MAC_COLOR.fi+'"></i></div>'+

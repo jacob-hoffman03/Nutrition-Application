@@ -42,7 +42,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   const cols = ev("Object.values(MEAL_SEG)");
   ok(new Set(cols).size === 6 && !cols.includes("#ffab3d") && cols.includes("#5aa2ff"), "six distinct colours: five meals plus Drinks in the water blue (the old four oranges are gone)");
   ok(doc.querySelectorAll("#aMacros .ana-mac").length === 3 && /Protein/.test(doc.getElementById("aMacros").textContent), "three macro rings");
-  ok(doc.querySelectorAll("#aSplit .ana-srow").length === 2 && /Where today's calories came from/.test(doc.getElementById("aSplit").textContent), "today's calorie split against the goal split");
+  ok(doc.querySelectorAll("#aSplit .ana-sp").length === 3 && /Where today's calories came from/.test(doc.getElementById("aSplit").textContent), "today's calorie split against the goal split");
   const tops = [...doc.querySelectorAll("#aTop .ana-top b")].map(b => b.textContent).filter((x, i) => i % 2 === 0);
   ok(tops[0] === "Chicken breast" && tops.length === 3, "biggest contributors, largest first: " + tops.join(", "));
   ok(/8 oz/.test(doc.getElementById("aTop").textContent) && /1½ cups cooked/.test(doc.getElementById("aTop").textContent) && /3 large/.test(doc.getElementById("aTop").textContent), "amounts in each food's units");

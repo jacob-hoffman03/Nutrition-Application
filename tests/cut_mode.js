@@ -121,7 +121,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
 
   console.log("Calorie Check and Auto-tune move the deficit");
   ev(`S.goals.calib = false; S.goals.lastAutoTune = ""; flatW = 0; S.weights = []; for(let i=27;i>=0;i--) S.weights.push({d:addDays(todayStr(),-i), w:180}); commitGoals("test"); paintCalCheck();`);
-  ok(/Above target/.test(d.getElementById("calCheckOut").textContent) && d.getElementById("calCheckApply").style.display !== "none", "flat for 4 weeks on a −1 lb/wk cut -> Above target, with Apply");
+  ok(/Slower than plan/.test(d.getElementById("calCheckOut").textContent) && d.getElementById("calCheckApply").style.display !== "none", "flat for 4 weeks on a −1 lb/wk cut -> Slower than plan, with Apply");
   d.getElementById("calApplyBtn").click();
   ok(ev("S.goals.surplus") === -650 && ev("S.goals.mode") === "cut" && ev("goalTotal()") === m - 650, "Apply grows the deficit to 650 (it used to stop at 0)");
   ev(`S.goals.surplus = -500; S.goals.mode = "cut"; S.auto = {}; commitGoals("test");

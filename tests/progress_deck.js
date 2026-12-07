@@ -57,7 +57,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   const wr = ev(`weeklyReviewData()`);
   ok(wr.ok && wr.n === 7 && wr.adh === Math.round(want(7) / 7 * 100), "the weekly review: " + wr.adh + "% on goal over the last 7 days");
   ev(`paintHeatmap()`);
-  ok($("hmSum").textContent === Math.round(want(21) / 21 * 100) + "% in zone", "the Consistency heatmap: " + $("hmSum").textContent);
+  ok($("hmSum").textContent === Math.round(want(21) / 21 * 100) + "% on goal", "the Consistency heatmap: " + $("hmSum").textContent);
   ev(`weekOffset = 1; paintWeek();`); await tick();
   const days = ev(`weekDays(1)`), tots = days.map(x => ev(`dayTotals("${x.k}")`));
   w.__days = days; w.__tots = tots;

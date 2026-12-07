@@ -295,6 +295,7 @@ function renderSheetResults(q0){
   const isDk = sheetTab==="drinks";
   box.innerHTML = verHtml + (isDk && !q && sheetSort==="time" && typeof dkSheetHtml==="function" ? dkSheetHtml(list, rowOf) : list.map(rowOf).join("")) ||
     (isDk && !q ? '<div class="empty">No drinks yet. Save your coffee, energy drinks, shakes, water bottles, beer and cocktails once, and they’re one tap from here and on Drinks.<br><button class="ghostbtn" id="emptyCreate" style="margin-top:10px">+ Create new drink</button></div>'
+    : !q ? '<div class="empty">'+(sheetTab==="favorites" ? "No favorites yet. Tap the star on a food to keep it here." : sheetTab==="supps" ? "No supplements yet." : "Foods you log show up here. Search above, or create one with the button.")+'</div>' /* 2026.12.06-o: no search yet: no "No matches for \u201c\u201d" and no "Create \u201c\u201d" */
     : '<div class="empty">No matches for &ldquo;'+esc(rawQ)+'&rdquo;.<br><button class="ghostbtn" id="emptyCreate" style="margin-top:10px">Create &ldquo;'+esc(rawQ)+'&rdquo; as new '+(isDk ? "drink" : "food")+'</button></div>');
   const sc = document.getElementById("sheetCreate"); if(sc) sc.textContent = isDk ? "+ Create new drink" : "+ Create new food";
   const ec = document.getElementById("emptyCreate");
@@ -798,6 +799,8 @@ function paintFoodSortChips(){
 }
 function renderFoods(){
   paintFoodSortChips();
+  /* 2026.12.06-o: nothing to sort until there are two foods: the chip row was noise on an empty list */
+  document.getElementById("foodSortChips").hidden = (S.customFoods||[]).length < 2;
   const q = document.getElementById("foodSearch").value.trim().toLowerCase();
   let list = S.customFoods.slice().reverse();
   if(q) list = list.filter(f => f.n.toLowerCase().includes(q) || (f.loc || "").toLowerCase().includes(q));
@@ -2158,10 +2161,15 @@ function paintCalCheck(){
   const wu = wUnit();
   const f2 = v => (v>=0?"+":"")+v.toFixed(2);
   const f2w = v => (v>=0?"+":"−")+wDisp(Math.abs(v)).toFixed(2); /* weight rate in display units */
-  let msg = "Actual: "+f2w(rate)+" "+wu+"/wk ("+f2(pct)+"%/wk). Target: "+bd[0].toFixed(2)+" to "+bd[1].toFixed(2)+"%/wk. ";
+  let msg = "Actual: "+f2w(rate)+" "+wu+"/wk ("+f2(pct)+"%/wk). Your plan: "+bd[0].toFixed(2)+" to "+bd[1].toFixed(2)+"%/wk. ";
   let suggest = 0;
   if(pct < bd[0]-0.05) suggest = 150;
   else if(pct > bd[1]+0.05) suggest = -150;
+  /* 2026.12.06-o: "Pace check" in plain words. It used to say "On target", which read like the
+     target weight and could sit right under an "Off course" badge. A cut's band is below zero, so
+     under it is losing faster; a gain's is above zero, so under it is gaining slower. */
+  const paceV = !suggest ? "On pace" : bd[1] <= 0 ? (suggest>0 ? "Faster than plan" : "Slower than plan")
+    : bd[0] >= 0 ? (suggest>0 ? "Slower than plan" : "Faster than plan") : (suggest>0 ? "Losing weight" : "Gaining weight");
   const lastT = S.goals.lastAutoTune;
   const sinceT = lastT ? Math.round((new Date(todayStr()+"T12:00:00")-new Date(lastT+"T12:00:00"))/86400000) : 999;
   /* Don't chase a missed goal: weight lagging while complete days average under
@@ -2176,29 +2184,29 @@ function paintCalCheck(){
   const cbOn = S.goals.calib !== false && S.goals.maintenance>0;
   const ci = S.goals.calibInfo || {};
   if(cbOn && suggest && !underAte && !overAte){
-    msg += (suggest>0 ? "Below target. " : "Above target. ") + (ci.state==="ok"
+    msg += paceV + ". " + (ci.state==="ok"
       ? "Your goal already adjusts from your log and weigh-ins ("+(ci.adj>=0?"+":"−")+Math.abs(ci.adj||0)+" kcal today). Give it 2–3 weeks."
       : ci.state==="low" || ci.state==="high"
         ? "Your log and your weight don't add up yet, so your goal stays on your stats. See Calorie Goal › How it's set."
         : "Your goal starts adjusting from your data once you have 2+ weeks of full days and weigh-ins.");
     out.textContent = msg;
-    setV(suggest>0 ? "Below target" : "Above target");
+    setV(paceV);
     return;
   }
   if(!suggest){
-    msg += "On target — hold steady and re-check in 2–3 weeks.";
+    msg += "On pace — hold steady and re-check in 2–3 weeks.";
   } else if(underAte){
-    msg += "Below target — but your complete days average "+Math.round(avgC).toLocaleString()+" kcal, under 90% of your "+Math.round(goal).toLocaleString()+" kcal goal. Hit the goal first; raising the target won't help until the food is actually eaten.";
+    msg += paceV+" — but your complete days average "+Math.round(avgC).toLocaleString()+" kcal, under 90% of your "+Math.round(goal).toLocaleString()+" kcal goal. Hit the goal first; raising the target won't help until the food is actually eaten.";
   } else if(overAte){
-    msg += "Above target — but your complete days average "+Math.round(avgC).toLocaleString()+" kcal, over 110% of your "+Math.round(goal).toLocaleString()+" kcal goal. Stick to the goal first; lowering the target won't help while the days run over it.";
+    msg += paceV+" — but your complete days average "+Math.round(avgC).toLocaleString()+" kcal, over 110% of your "+Math.round(goal).toLocaleString()+" kcal goal. Stick to the goal first; lowering the target won't help while the days run over it.";
   } else if(sinceT < 21){
-    msg += (suggest>0?"Below target. ":"Above target. ")+"Maintenance was tuned on "+lastT+" — give it 2–3 weeks before changing again.";
+    msg += paceV+". Maintenance was tuned on "+lastT+" — give it 2–3 weeks before changing again.";
   } else {
-    msg += suggest>0 ? "Below target — consider +100–150 kcal/day." : "Above target — consider −100–150 kcal/day.";
+    msg += paceV + (suggest>0 ? " — consider +100–150 kcal/day." : " — consider −100–150 kcal/day.");
     msg += " Give any change 2–3 weeks before judging it.";
   }
   out.textContent = msg;
-  setV(!suggest ? "On target" : (suggest>0 ? "Below target" : "Above target"));
+  setV(paceV);
   if(suggest && sinceT >= 21 && !underAte && !overAte){
     wrap.style.display = "";
     btn.textContent = "Apply "+(suggest>0?"+":"−")+Math.abs(suggest)+" kcal/day";
@@ -2680,9 +2688,13 @@ function barColHTML(o){
   return `<div class="bkcal">${o.val}</div><div class="bwrap"><div class="bar" style="height:${Math.max(o.pct,2).toFixed(1)}%;${o.style||""}"></div>${g}</div>`+
     `<div class="bl">${o.wd}</div><div class="bdn">${o.dn}</div><div class="bdot"></div>`;
 }
-function barKeyHTML(goalTxt, hitTxt, isLimit){
+function barKeyHTML(goalTxt, hitTxt, isLimit, band){
   if(!goalTxt) return "";
-  return `<span><i class="bkey-line"></i>${goalTxt}</span><span><i class="bkey-sw ${isLimit?"over":"hit"}"></i>${hitTxt}</span>`;
+  /* 2026.12.06-o: every bar colour is in the key: calories (a band) are on goal, over or short;
+     other goals reached or short; a limit under or over. It used to name only one colour. */
+  const sw = (c, t) => `<span><i class="bkey-sw ${c}"></i>${t}</span>`;
+  return `<span><i class="bkey-line"></i>${goalTxt}</span>` + (isLimit ? sw("", "under") + sw("over", hitTxt)
+    : band ? sw("hit", "on goal") + sw("over", "over") + sw("", "short") : sw("hit", hitTxt) + sw("", "short"));
 }
 /* ============ THIS WEEK (2026.12.04) ============
    One card for the week, in place of "This week" (Calories / Macros / Summary tabs) and
@@ -2770,7 +2782,7 @@ function paintWeekChart(days, tots, key){
     box.appendChild(c);
   });
   const kEl = $("bars7Key");
-  if(kEl) kEl.innerHTML = line>0 ? barKeyHTML((m.limit ? "Limit " : "Goal ")+rnd(line).toLocaleString()+" "+u, m.limit ? "over the limit" : "reached the goal", !!m.limit) : "";
+  if(kEl) kEl.innerHTML = line>0 ? barKeyHTML((m.limit ? "Limit " : "Goal ")+rnd(line).toLocaleString()+" "+u, m.limit ? "over the limit" : "reached the goal", !!m.limit, !!m.cut) : "";
   /* vs the week before: one quiet line */
   const note = $("dbNote");
   if(note){
@@ -3137,7 +3149,9 @@ function weeklyReviewData(){
   const adhHit = logged.filter(onGoal).length;
   const cutWk = logged.filter(x=>x.cut).length*2 > logged.length;
   const wday = k=>new Date(k+"T12:00:00").toLocaleDateString(undefined,{weekday:"short"});
-  const dayKey = x => { const r = x.cal/x.g; return x.cut ? -Math.abs(r-1) - Math.max(0, r-1) : r; };
+  /* 2026.12.06-o: the best day is the on-goal day closest to the goal (it used to be the biggest day,
+     so a red "over" bar on the chart could read as the best day); off-goal days rank below every on-goal one */
+  const dayKey = x => { const r = x.cal/x.g; return (onGoal(x) ? 0 : -10) - Math.abs(r-1) - (x.cut ? Math.max(0, r-1) : 0); };
   let best=null, worst=null;
   if(goal>0 && logged.length){ const by=logged.filter(x=>x.g>0).sort((a,b)=>dayKey(a)-dayKey(b)); worst=by[0]; best=by[by.length-1]; }
   let wtChg = null;
@@ -3201,10 +3215,13 @@ function paintWeeklyReview(){
   const box = document.getElementById("wkrevRows");
   box.classList.add("wosqs");
   box.innerHTML = [
-    uiSq("Avg intake", r.avgCal.toLocaleString()+"<small> kcal</small>", closeTo(pct), pct+"% of your goal"),
-    uiSq("Days on goal", onDays+"<small>/"+r.n+"</small>", r.n ? onDays/r.n*100 : 0, r.cut ? "inside your target" : "on goal"), /* 2026.12.06-j: the shared band (goalBand), the same count as the squares and Consistency */
+    uiSq("Avg intake", r.avgCal.toLocaleString()+"<small> kcal</small>", null, pct+"% of your goal"), /* 2026.12.06-o: no bar: it drew a hidden "closeness" score */
+    uiSq("Days on goal", onDays+"<small>/"+r.n+"</small>", r.n ? onDays/r.n*100 : 0, r.cut ? "inside your target" : "of "+r.n+" logged days"), /* 2026.12.06-j: the shared band (goalBand), the same count as the squares and Consistency */
     uiSq("Protein days", r.pGoal>0 ? r.pHit+"<small>/"+r.n+"</small>" : "—", r.pGoal>0 && r.n ? r.pHit/r.n*100 : null, r.pGoal>0 ? "hit "+r.pGoal+" g" : "set a protein goal"),
-    uiSq("Trend weight", r.wtChg==null ? "—" : (r.wtChg>=0?"+":"−")+wDisp(Math.abs(r.wtChg)).toFixed(1)+"<small> "+wu+"/wk</small>", null, r.wtChg==null ? "needs weigh-ins" : "from your weigh-ins"),
+    /* 2026.12.06-o: the same 4-week trend as the weight panel, Energy and Close day (it showed a 7-day
+       change labelled per week, so the same screen could read +1.0 here and +0.8 above it) */
+    (function(){ const tr = trendState(), v = tr.conf==="solid" ? tr.rateWk : null;
+      return uiSq("Weight trend", v==null ? "—" : fmtRate(v)+"<small> "+wu+"/wk</small>", null, v==null ? "needs 2+ weeks of weigh-ins" : "4-week trend"); })(),
     r.best ? uiSq("Best day", r.best.d+"<small> "+r.best.pct+"%</small>", null, "worst "+r.worst.d+" "+r.worst.pct+"%") : "",
     r.pace ? uiSq("Goal "+wDisp(S.goals.weight).toFixed(0)+" "+wu, "≈"+esc(String(r.pace.etaDate)), null, "at this week's pace") : ""
   ].join("");
@@ -4160,10 +4177,10 @@ function infoContent(k){
   if(k==="fatigue") return {t:"Fatigue", b: fatigueSectionHTML()};
   if(k==="bloat") return {t:"Bloat", b: bloatSectionHTML()};
   if(k==="badges") return {t:"Food badges", b:
-    `<div class="irow">The three dots under every food name say what the food is good for — a colored dot means yes, gray means no.</div>
-     <div class="irow"><b style="color:${tc("#232329")}">●</b> <b>Bulk</b> — energy-dense food that helps you hit your surplus (under 35% of its calories from protein).</div>
-     <div class="irow"><b style="color:${tc("#6c6c76")}">●</b> <b>Lean</b> — protein-forward (30%+ of calories from protein, under 35% from fat).</div>
-     <div class="irow"><b style="color:${tc("#a9a9b3")}">●</b> <b>Fiber</b> — 3g+ fiber per serving, keeps digestion moving on a bulk.</div>`};
+    `<div class="irow">A small tag under a food's name says what it's good for. Only the tags that fit show.</div>
+     <div class="irow"><b>Bulk</b>: energy-dense food that helps you hit your surplus (under 35% of its calories from protein).</div>
+     <div class="irow"><b>Lean</b>: protein-forward (30%+ of calories from protein, under 35% from fat).</div>
+     <div class="irow"><b>Fiber</b>: 3 g+ fiber per serving, keeps digestion moving on a bulk.</div>`};
   if(k==="schedule") return {t:"Work schedule", b:
     `<div class="irow"><b>Settings › Work schedule</b> sets which weekdays are work days — tap a day to select it, flip the switch to mark it work or off. Meal times are learned <b>separately</b> for work days and days off, so your "usual lunch" follows the right schedule.</div>
      <div class="irow">Past meal times keep the schedule they were learned under. The Work day / Day off pill on the diary is a one-day override — it never changes the weekly schedule.</div>
@@ -4584,7 +4601,7 @@ function medalProg(md){
   let p; try{ p = md.prog(); }catch(e){ return null; }
   if(!p || !(p.t>0)) return null;
   const f = p.invert ? null : Math.max(0, Math.min(1, p.v/p.t));
-  return {f, v:p.v, t:p.t, big:!!p.big, invert:!!p.invert};
+  return {f, v:p.v, t:p.t, big:!!p.big, invert:!!p.invert, water:!!p.water};
 }
 /* the unit each family counts in, for "2 of 5 foods" */
 const MUNIT = {cal:"%", pro:" g", meals:" meals", water:"%", fiber:" g", variety:" foods", photo:" photos", "sugar-1":" g", "bigpro-1":" g",
@@ -4594,6 +4611,7 @@ function medalProgTxt(md, p){
   if(!p) return "";
   const u = MUNIT[mFam(md)] || "", n = v => p.big ? fmtBig(v) : (Math.round(v*10)/10).toLocaleString();
   /* a percent reads "40% of 50%", a count "3 of 5 foods" */
+  if(p.water && typeof waterFmt==="function") return waterFmt(Math.min(p.v, p.t))+" of "+waterFmt(p.t);
   return p.invert ? n(p.v)+u+" so far, under "+n(p.t)+u : n(Math.min(p.v, p.t))+(u==="%"?"%":"")+" of "+n(p.t)+u;
 }
 const mDate = ds => ds ? new Date(ds+"T12:00:00").toLocaleDateString(undefined, {month:"short", day:"numeric"}) : "";
@@ -4682,7 +4700,7 @@ defTiered({id:"meals", name:"Full Table", cat:"meals", icon:"bowl", kind:"daily"
 defTiered({id:"water", name:"Hydrated", cat:"water", icon:"drop", kind:"daily",
   goal:v=>v+"% water", desc:v=>`Drink ${v}% of your water target.`,
   tiers:[[25,"common"],[50,"common"],[100,"rare"],[150,"epic"]],
-  test:v=>mWaterPct(todayStr())>=v, prog:v=>({v:Math.round(mWaterPct(todayStr())), t:v})});
+  test:v=>mWaterPct(todayStr())>=v, prog:v=>({v:fluidOz(todayStr()), t:waterTarget(todayStr())*8*v/100, water:true})}); /* 2026.12.06-o: in your water units ("18 of 64 oz"), not "0% of 100%" */
 defTiered({id:"fiber", name:"Roughage", cat:"fiber", icon:"leaf", kind:"daily",
   goal:v=>v+"% fiber", desc:v=>`Hit ${v}% of your fiber target.`,
   tiers:[[50,"common"],[100,"uncommon"]],
@@ -5012,7 +5030,7 @@ function openMedalDetail(id){
     sq.push(uiSq("Times", "×"+(e.n||1), null, md.kind==="daily" ? "once each day it's featured and you hit it" : md.id==="crown" ? "once each day you earn all three" : md.kind==="life" ? "earned once" : "carried over"));
   } else if(p && p.f!=null){
     /* a percent medal shows where you are (120%) against what it needs (150%), not "80% of the way" */
-    const pc = MUNIT[mFam(md)]==="%";
+    const pc = MUNIT[mFam(md)]==="%" && !p.water; /* water counts in your units now ("18 of 64 oz") */
     sq.push(uiSq(md.kind==="daily" ? "Today" : "So far", Math.round(pc ? p.v : p.f*100)+"%", p.f*100, pc ? "it needs "+Math.round(p.t)+"%" : medalProgTxt(md,p), {tone:"acc"}));
   } else if(p){
     sq.push(uiSq("Today", medalProgTxt(md,p).split(",")[0], null, "it counts once the day is logged", {tone:""}));

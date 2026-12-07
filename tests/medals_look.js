@@ -3,7 +3,7 @@
    2. Art: an earned medal is a seal in its metal; the metals are defined once for the page and
       no medal carries ids of its own; an unearned one is a socket whose ring shows only with
       progress and never fills before the medal is yours; glyphs follow currentColor.
-   3. Progress text: counts read "3 of 5 foods", percents "25% of 50%"; a percent medal's sheet
+   3. Progress text: counts read "3 of 5 foods", percents "25% of 50%", water "18 oz of 64 oz"; a percent medal's sheet
       shows where you are against what it needs; an empty bar has no nub.
    4. The Medals page: the theme card holds today's three and the crown row, then the stat
       squares, Next up and a case with every medal; goals wrap to two lines.
@@ -61,14 +61,14 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ok(ev(`medalProgTxt({fam:"sugar-1"},{v:12,t:15,invert:true})`) === "12 g so far, under 15 g", "a cap: 12 g so far, under 15 g");
   ok(ev(`medalProgTxt({fam:"logstreak"},{v:40,t:30})`) === "30 of 30 days", "never past the goal");
   const water = ev(`medalCardHTML(MDEF.find(m=>m.id==="water-150"), false)`);
-  ok(/width:0%/.test(water) && /0% of 150%/.test(water), "an empty bar has no nub: " + (water.match(/<em>[^<]*/) || [""])[0]);
+  ok(/width:0%/.test(water) && /0 oz of [\d,.]+ oz/.test(water), "an empty bar has no nub, and water reads in your units: " + (water.match(/<em>[^<]*/) || [""])[0]);
 
   console.log("medals page");
   ev(`showView("medals")`); await tick();
   ok($("mMedals").querySelectorAll(".medal.mtm").length === 3, "the theme card holds today's three");
   ok($("mTodayN").textContent === "0 of 3", "the card counts them: " + $("mTodayN").textContent);
   const tm = [...$("mMedals").querySelectorAll(".mtm small")].map(s => s.textContent);
-  ok(tm[0] === "1 of 5 foods" && tm[1] === Math.round(ev("mCalPct(todayStr())")) + "% of 50%" && tm[2] === "0% of 150%", "each shows how far along: " + tm.join(" · "));
+  ok(tm[0] === "1 of 5 foods" && tm[1] === Math.round(ev("mCalPct(todayStr())")) + "% of 50%" && /^0 oz of [\d,.]+ oz$/.test(tm[2]), "each shows how far along (water in oz, not \"0% of 150%\"): " + tm.join(" · "));
   ok($("mMedals").querySelectorAll(".m-prog").length === 2, "rings fill for the two in progress, not the empty one");
   ok(/Daily Crown/.test($("mMedalHint").textContent), "the crown row: " + $("mMedalHint").textContent.trim().slice(0, 40));
   ok($("mStats").querySelectorAll(".wosq").length === 4 && /Collected/i.test($("mStats").textContent), "four stat squares");

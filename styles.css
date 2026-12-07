@@ -3306,3 +3306,53 @@ body:not(.reordering) #progOverview > .punit[data-pid="body"]:first-child > .bod
 .wf .wf-tip{margin-top:6px; padding-top:8px; border-top:1px solid var(--line); font-size:12.5px; font-weight:700; color:var(--ink);}
 .wf .wf-tip.wf-tip-ok{color:var(--good-ink);}
 .wo-lead + .wf, .wo-sick + .wf{margin-top:12px;}
+
+/* ============ WHOLE-APP CONSISTENCY PASS (2026.12.06-o) ============ */
+/* one look for every section label above a group of cards (Goals and About you had an accent dash,
+   Settings wider letter spacing, Profile and Progress their own sizes) */
+.secttl, .pgsec, .pfsec, .slabel{font-size:12px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--muted);}
+.secttl{margin:18px 4px 8px;}
+.secttl::before{display:none;}
+/* a page with nothing to go back to keeps the same header height as the rest */
+.topbar > div:empty{align-self:stretch; min-height:44px;}
+/* food tags: words, only when they apply */
+.fbadges{display:flex; gap:4px; margin-top:0;}
+.fbadges .fb{width:auto; height:auto; padding:1px 6px; border-radius:5px; font-style:normal; font-size:11px; font-weight:700; line-height:1.4;}
+.fbadges .fb.b-bulk{background:light-dark(#e3f6ea, #1d3a28); color:light-dark(#146c3f, #6fdc9f);}
+.fbadges .fb.b-lean{background:light-dark(#e4eefc, #1b2b45); color:light-dark(#1f5fbf, #8cb8ff);}
+.fbadges .fb.b-fiber{background:light-dark(#fdf1dc, #3d2e14); color:light-dark(#8f5200, #ffc56b);}
+/* Today › calorie split: one row per macro, bar = today's share, tick = your goal's share */
+.ana-sp{display:grid; grid-template-columns:58px 1fr 92px; align-items:center; gap:10px; padding:5px 0; font-size:13px;}
+.ana-spl{font-weight:700;}
+.ana-spt{position:relative; height:8px; border-radius:4px; background:var(--fill-2);}
+.ana-spt i{position:absolute; left:0; top:0; bottom:0; border-radius:4px; background:var(--ink); opacity:.75;}
+.ana-spt em{position:absolute; top:-4px; bottom:-4px; width:2px; margin-left:-1px; border-radius:1px; background:var(--acc-ink);}
+.ana-spv{display:flex; align-items:baseline; justify-content:flex-end; gap:6px; white-space:nowrap; font-variant-numeric:tabular-nums;}
+.ana-spv small{font-size:11px; font-weight:600; color:var(--muted);}
+.ana-spv small.ok{color:var(--good-ink);}
+.ana-spkey{display:flex; align-items:center; gap:6px; margin-top:4px; font-size:11px; color:var(--muted);}
+.ana-spkey i{display:inline-block; width:2px; height:11px; border-radius:1px; background:var(--acc-ink);}
+/* Today › All nutrients: the groups are rows you tap, so they read like rows, not like section labels */
+.ncat{padding:12px 2px; border-top:1px solid var(--line);}
+.ncat .ncat-t{font-size:14px; font-weight:700; letter-spacing:0; text-transform:none; color:var(--ink);}
+.ncat .ncat-sub{font-weight:600;}
+/* Work schedule: each day is one tile, its state in words; a work day is filled */
+#wStrip{gap:5px;}
+#wStrip .wday{display:flex; flex-direction:column; align-items:center; gap:3px; padding:9px 0 8px; border-radius:10px; border:1px solid var(--line); background:none; color:var(--ink); box-shadow:none;}
+#wStrip .wday .wn, #wStrip .wday.sel .wn{font-size:13px; font-weight:800; width:auto; height:auto; border-radius:0; background:none; color:inherit;} /* not the Diary week strip's round "today" dot */
+#wStrip .wday .wst{font-size:11px; font-weight:700; color:var(--muted);}
+#wStrip .wday.on{background:var(--acc-soft); border-color:transparent; color:var(--acc-ink);}
+#wStrip .wday.on .wst{color:var(--acc-ink);}
+#wStrip .wday.sel{outline:2px solid var(--acc-ink); outline-offset:1px;}
+/* Progress › This week chart: the plain bar colour has a key swatch too; the work-day dots under the
+   dates were never explained, so they go (Work schedule has the days) */
+.bkey-sw:not(.hit):not(.over){background:linear-gradient(rgba(var(--acc-ink-rgb),.55),var(--acc-ink));}
+.bars7 .bdot{display:none;}
+
+/* 2026.12.06-o: every section label reads the same — 12px, bold, .08em, no accent bar
+   (.flabel was 11.5px/.13em, .ana-k .04em, .cfsec 11px/.12em, .ghead .14em with a purple dash) */
+.flabel, .fhead .flabel, .ana-k, .cfsec, .ghead, .mt-top span{font-size:12px; font-weight:800; letter-spacing:.08em;}
+.ghead::before{display:none;}
+.ghead{margin:18px 4px 8px;}
+.pf-match span{white-space:nowrap;} /* "28 weigh-ins" on one line, not "weigh-/ins" */
+#foodSortChips[hidden]{display:none;}
