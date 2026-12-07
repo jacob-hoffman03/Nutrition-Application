@@ -684,31 +684,53 @@ function woCardEl(ds){
   return card;
 }
 
-/* ---------- Workout fuel: a timeline of what you ate around each workout ----------
+/* ---------- Workout fuel: what you ate around each workout ----------
    Shown in the Gain or lose card (which glows when the window after training is open and
-   short, or when before/after came up short) and in the Training sheet. */
+   short, or when before/after came up short) and in the Training sheet.
+   2026.12.06-n: two plain steps, Before and After, each with a mark (✓ done, ½ half, ! to do,
+   × missed) and one sentence, then one takeaway. The time strip and the progress bars it replaced
+   needed a legend to read (a blue dot, a green pill, a red stretch) and a bar showed "full" even
+   when the protein came too late to count. */
+function woFuelStep(f, side){
+  const x = f[side], n = Math.round(f.need), P = Math.round(x.p), g = " (goal "+n+" g)";
+  if(side==="before"){
+    if(x.pend) return "Eat ~"+n+" g protein and some carbs before "+fmtClock(f.s.start)+".";
+    if(x.got===1) return P+" g protein in the 4 h before"+g+".";
+    if(x.got===0.5) return "You ate, but only "+P+" g protein"+g+".";
+    return "Nothing in the 4 h before: you trained fasted.";
+  }
+  if(x.pend) return x.late ? "Get "+Math.max(1, n-P)+" g more protein by "+fmtClock(x.by)+": it still counts half."
+    : "Get "+Math.max(1, n-P)+" g protein by "+fmtClock(x.by)+".";
+  if(x.got===1) return P+" g protein by "+fmtClock(x.by)+g+".";
+  if(x.got===0.5) return P+" g protein, but after "+fmtClock(x.by)+", so it counts half.";
+  return "No protein in the 6 h after.";
+}
+/* the one thing to take away: what to do now, or next time */
+function woFuelTake(f){
+  const b = f.before, a = f.after;
+  if(a.pend) return a.late ? "Still worth eating protein now." : "Protein in the next "+Math.max(1, Math.round((a.by-woNowMin())/60))+" h counts in full.";
+  if(b.pend) return "Plan a protein meal 1–4 h before you train.";
+  if(a.got===1 && b.got===1) return "Fed before and after ✓";
+  if(a.got!=null && a.got<1) return "Next time: protein within 2 h after training counts in full.";
+  return "Next time: a protein meal 1–4 h before training.";
+}
 function woFuelHTML(ds, al, full){
   al = al || woFuelAlert(ds); if(!al) return "";
-  const live = ds===todayStr(), now = woNowMin();
   const bad = x => x.pend || (x.got!=null && x.got<1);
   const nameOf = f => { const items = f.s.items.map(e=>e.n); return f.s.hl ? f.s.hl.n : items.slice(0,2).join(", ")+(items.length>2 ? " +"+(items.length-2) : ""); };
-  /* 2026.12.02-l: the full timeline only for the workout that needs you (or the last one when
+  /* 2026.12.02-l: the full card only for the workout that needs you (or the last one when
      all is well); any other workout that day is one line */
   const focus = full ? null : al.kind==="ok" ? {} : (al.f || al.fu[al.fu.length-1]);
+  const st = x => x.pend ? "pend" : x.got===1 ? "ok" : x.got===0.5 ? "half" : "low";
+  const MARK = {ok:"✓", half:"½", pend:"!", low:"×"}, SAY = {ok:"done", half:"counts half", pend:"to do", low:"missed"};
   return `<div class="wf wf-${al.kind}">` + al.fu.map(f=>{
-    const names = nameOf(f);
-    const tip = bad(f.after) ? woFuelWhy(f, "after") : bad(f.before) ? woFuelWhy(f, "before") : "Fed before and after ✓";
-    if(focus && f!==focus) return `<div class="wf-mini${bad(f.after) || bad(f.before) ? " bad" : ""}"><b>${fmtClock(f.s.start)}</b><span>${esc(names || "Workout")}</span><em>${esc(tip)}</em></div>`;
-    const span = Math.max(1, f.hi-f.lo), X = t => Math.max(0, Math.min(100, (t-f.lo)/span*100));
-    const st = x => x.pend ? "pend" : x.got===1 ? "ok" : x.got===0.5 ? "half" : "low";
-    const row = (lbl, x) => `<div class="wf-r wf-${st(x)}"><span>${lbl}</span><span class="wf-bar"><i style="--w:${Math.min(100, Math.round(x.p/f.need*100))}%"></i></span><b>${Math.round(x.p)}<small> / ${Math.round(f.need)} g</small></b></div>`;
-    const dots = f.eats.filter(x=>x.p>=1).map(x=>`<span class="wf-dot${x.t<f.s.start ? " pre" : ""}" style="left:${X(x.t).toFixed(1)}%;--s:${Math.round(8+Math.min(10, x.p/4))}px" title="${esc(x.n)} · ${Math.round(x.p)} g protein"></span>`).join("");
-    const nowM = live && now>=f.lo && now<=f.hi ? `<span class="wf-now" style="left:${X(now).toFixed(1)}%"></span>` : "";
-    return `<div class="wf-s"><div class="wf-h"><b>Around your workout</b><span>${fmtClock(f.s.start)}${names ? " · "+esc(names) : ""}</span></div>`
-      + `<div class="wf-line" aria-hidden="true"><span class="wf-z pre" style="left:0;width:${X(f.s.start).toFixed(1)}%"></span><span class="wf-z wo" style="left:${X(f.s.start).toFixed(1)}%;width:${Math.max(2, X(f.s.end)-X(f.s.start)).toFixed(1)}%"></span><span class="wf-z post" style="left:${X(f.s.end).toFixed(1)}%;width:${(X(f.after.by)-X(f.s.end)).toFixed(1)}%"></span>${dots}${nowM}</div>`
-      + `<div class="wf-ax"><span>${fmtClock(f.lo)}</span><span>train</span><span>${fmtClock(f.after.by)}</span></div>`
-      + row("Before", f.before) + row("After", f.after)
-      + `<div class="wf-tip${bad(f.after) || bad(f.before) ? "" : " wf-tip-ok"}">${esc(tip)}</div></div>`;
+    const names = nameOf(f), take = woFuelTake(f), ok = !bad(f.after) && !bad(f.before);
+    if(focus && f!==focus) return `<div class="wf-mini${ok ? "" : " bad"}"><b>${fmtClock(f.s.start)}</b><span>${esc(names || "Workout")}</span><em>${esc(take)}</em></div>`;
+    const row = (lbl, side) => { const k = st(f[side]);
+      return `<div class="wf-r wf-${k}"><i class="wf-mk" aria-hidden="true">${MARK[k]}</i><span><b>${lbl}<span class="sr-only"> (${SAY[k]})</span></b><small>${esc(woFuelStep(f, side))}</small></span></div>`; };
+    return `<div class="wf-s"><div class="wf-h"><b>Workout fuel</b><span>${fmtClock(f.s.start)}${names ? " · "+esc(names) : ""}</span></div>`
+      + row("Before", "before") + row("After", "after")
+      + `<div class="wf-tip${ok ? " wf-tip-ok" : ""}">${esc(take)}</div></div>`;
   }).join("") + `</div>`;
 }
 let woFuelLast = "";
@@ -731,7 +753,9 @@ function woPaintFuel(ds){
      pinned in the tile's corner, over the chevron */
   const amt = hd && hd.querySelector(".wo-amt"); if(amt) amt.after(bd); else box.appendChild(bd);
   const html = woFuelHTML(ds, al);
-  body.insertAdjacentHTML("afterbegin", html);
+  /* 2026.12.06-n: under the day's sentence, so the drop-down still opens on what it means for you */
+  const lead = body.querySelector(".wo-lead"), sick = body.querySelector(".wo-sick");
+  (sick || lead) ? (sick || lead).insertAdjacentHTML("afterend", html) : body.insertAdjacentHTML("afterbegin", html);
   /* replays its little entrance only when something changed, not on every diary repaint */
   if(html===woFuelLast && box.classList.contains("open")){ const w = body.querySelector(".wf"); if(w) w.classList.add("wf-still"); }
   woFuelLast = html;

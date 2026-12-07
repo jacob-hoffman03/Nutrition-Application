@@ -55,8 +55,8 @@ function health(ev, time, today, extra) {
   const body = $("woBody").textContent;
   ok(/Burned so far/.test(body) && /Apple Health, 2:30 PM/.test(body) && /1,950 kcal/.test(body), "Gain or lose shows burned so far with the export time");
   ok(/On pace today/.test(body) && /600 above a usual day/.test(body), "…and today's pace above a usual day");
-  ok(body.indexOf(f(G + 600 - 1500) + " for your plan") >= 0, "eat N more for your plan counts the workout (goal + 600 − 1,500): " + (body.match(/[\d,]+ for your plan/) || [""])[0]);
-  ok(body.indexOf(f(M) + " + 600 extra today") >= 0, "the math line names the extra");
+  ok(body.indexOf("Eat about " + f(G + 600 - 1500) + " kcal more to reach your plan") >= 0, "eat N more for your plan counts the workout (goal + 600 − 1,500): " + (body.match(/Eat about [\d,]+ kcal more to reach your plan/) || [""])[0]);
+  ok(body.indexOf(f(M) + " maintenance + 600 from moving more") >= 0, "the Burned row names the extra (2026.12.06-n)");
 
   ev(`showView("health")`); await tick();
   const card = d.querySelector("#hlBody .hl-today");

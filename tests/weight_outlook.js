@@ -61,9 +61,9 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ok(/^Losing −0\.43 lb, if you stop eating now, details$/.test(box().querySelector(".dhead").getAttribute("aria-label")), "screen readers hear the read, the amount and that it's a projection: " + box().querySelector(".dhead").getAttribute("aria-label"));
   /* 2026.12.05-a: the projection note lives in the drop-down; the folded tile stays one line */
   ok(!$("woProj") && !/stop eating/i.test(box().querySelector(".dhead").textContent), "the folded tile has no projection note on it");
-  ok(/If you stop eating now/.test(box().querySelector(".wo-row.wo-main").textContent), "the drop-down's first row says it: " + box().querySelector(".wo-row.wo-main").textContent);
-  ok(/1,000 eaten − 2,500 burned = −1,500 kcal/.test(box().textContent) && /eat 1,500 more to break even, 1,750 for your plan/.test(box().textContent), "spells out the math and the break-even");
-  ok(/Plan · \+250 kcal\/day/.test(box().textContent) && /\+0\.5 lb\/wk/.test(box().textContent), "your plan's pace: +0.5 lb/week");
+  ok(/^If you stop eating now, today takes off about 0\.43 lb\./.test(box().querySelector(".wo-lead").textContent), "the drop-down opens on a plain sentence: " + box().querySelector(".wo-lead").textContent);
+  ok(/Eaten1,000 kcal/.test(box().textContent) && /Burnedyour maintenance2,500 kcal/.test(box().textContent) && /Balance−1,500 kcal · −0\.43 lb/.test(box().querySelector(".wo-row.wo-main").textContent) && /Eat about 1,750 kcal more to reach your plan \(1,500 just to break even\)\./.test(box().textContent), "eaten, burned and balance as rows, and what's left for the plan in words");
+  ok(/Your plan\+250 kcal a day\+0\.5 lb\/wk/.test(box().textContent), "your plan's pace: +0.5 lb/week");
 
   console.log("live: logging more flips it");
   ev(`day().meals.dinner = [snapEntry(findFood("Meal"), 4)]; save(); renderDiary();`);
@@ -78,7 +78,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
 
   console.log("pace over the last 7 finished days");
   ev(`for(let i=1;i<=7;i++){ const dt=new Date(); dt.setDate(dt.getDate()-i); const k=dstr(dt); S.days[k]=emptyDay(); S.days[k].meals.lunch=[snapEntry(findFood("Meal"), 6)]; } save(); renderDiary();`);
-  ok(/last 7 full days/.test(box().textContent) && /\+1\.0 lb\/wk · \+4\.3 lb\/mo/.test(box().textContent), "+500 kcal/day for 7 days → +1.0 lb/wk, +4.3 lb/mo: " + (box().querySelector(".wo-rows") || {}).textContent);
+  ok(/What you’ve eatenlast 7 full days\+1\.0 lb\/wk/.test(box().textContent), "+500 kcal/day for 7 days → +1.0 lb/wk: " + (box().querySelectorAll(".wo-rows")[1] || {}).textContent);
 
   ev(`(()=>{ const dt=new Date(); dt.setDate(dt.getDate()-3); const k=dstr(dt); S.days[k].meals.lunch=[snapEntry(findFood("Meal"), 0.5)]; })(); save(); renderDiary();`);
   ok(/1 partly logged left out/.test(box().textContent) && /\+1\.0 lb\/wk/.test(box().textContent), "a half-logged day (250 kcal) is left out, not read as a big deficit: " + (box().querySelector(".wo-rows") || {}).textContent);

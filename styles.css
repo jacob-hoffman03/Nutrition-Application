@@ -3275,3 +3275,34 @@ body:not(.reordering) #progOverview > .punit[data-pid="body"]:first-child > .bod
 .dhead .dchev{font-size:0; width:18px; height:18px;}
 .dhead .dchev::before{content:""; display:block; width:7px; height:7px; box-sizing:border-box; border-top:2px solid currentColor; border-right:2px solid currentColor;
   border-radius:0 1.5px 0 0; transform:translateX(-1.5px) rotate(45deg);}
+
+/* ============ CALMER DROP-DOWNS (2026.12.06-n) ============
+   Every drop-down reads the same way: one plain sentence first (what this means for you), then small
+   grey section labels over label-left / number-right rows, then anything technical folded away.
+   Colour is kept for meaning only: the marks in Workout fuel, a warning box when something needs you. */
+.wo-lead{margin:2px 0 0; font-size:14px; font-weight:700; line-height:1.4; color:var(--ink);}
+.wo-lead span{display:block; margin-top:2px; font-size:13px; font-weight:600; color:var(--muted);}
+.wo-sec{margin:14px 0 2px; font-size:11px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--muted);}
+.dcard .wo-rows{margin-top:0; border-top:0;}
+.dcard .wo-row{align-items:baseline; padding:7px 0; font-size:13px; border-bottom:1px solid var(--line);}
+.dcard .wo-rows > .wo-row:last-child{border-bottom:0;}
+.dcard .wo-row > span{color:var(--ink); font-weight:600;}
+.dcard .wo-row small{margin-top:1px; font-weight:500;}
+.dcard .wo-row b{font-size:13px;}
+.wo-rows-live{margin:4px 0 6px;}
+/* Workout fuel: two steps with a mark each, no bars or time strip */
+.wf-s{padding:11px 12px 10px;}
+.wf-h{margin-bottom:6px;}
+.wf .wf-r{display:flex; align-items:flex-start; gap:10px; padding:6px 0; font-size:13px;}
+.wf .wf-r > span{display:flex; flex-direction:column; min-width:0;}
+.wf .wf-r > span > b{font-size:13px; font-weight:800; color:var(--ink);}
+.wf .wf-r > span > small{font-size:12.5px; font-weight:500; line-height:1.35; color:var(--muted);}
+.wf-mk{flex:none; display:flex; align-items:center; justify-content:center; width:22px; height:22px; margin-top:1px; border-radius:50%; font-style:normal; font-size:12px; font-weight:900; line-height:1;
+  color:light-dark(#fff, #fff);}
+.wf-r.wf-ok .wf-mk{background:var(--good);}
+.wf-r.wf-half .wf-mk{background:var(--mid); color:light-dark(#3a2a00, #3a2a00);}
+.wf-r.wf-pend .wf-mk{background:var(--m-workout);}
+.wf-r.wf-low .wf-mk{background:var(--bad);}
+.wf .wf-tip{margin-top:6px; padding-top:8px; border-top:1px solid var(--line); font-size:12.5px; font-weight:700; color:var(--ink);}
+.wf .wf-tip.wf-tip-ok{color:var(--good-ink);}
+.wo-lead + .wf, .wo-sick + .wf{margin-top:12px;}

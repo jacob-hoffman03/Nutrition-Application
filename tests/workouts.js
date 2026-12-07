@@ -126,7 +126,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   { const bd = $("wOutlook").querySelector(".wf-badge"), dr = $("wOutlook").querySelector(".dhead .dh-r");
     ok(bd && bd.previousElementSibling && bd.previousElementSibling.id === "woAmt" && dr.querySelector(".dchev"), "the badge sits right after the reading, and the chevron stays (2026.12.05-d)");
     ev(`renderDiary()`); ok($("wOutlook").querySelectorAll(".wf-badge").length === 1, "a repaint keeps one badge, never two"); }
-  ok(/Around your workout/.test($("woBody").textContent) && $("woBody").querySelector(".wf-r.wf-low") && $("woBody").querySelector(".wf-r.wf-ok"), "inside: a before/after timeline, before short, after ✓");
+  ok(/Workout fuel/.test($("woBody").textContent) && $("woBody").querySelector(".wf-r.wf-low") && $("woBody").querySelector(".wf-r.wf-ok"), "inside: Before and After steps, before short, after ✓ (2026.12.06-n: marks, no bars)");
   ok(/under-ate around your workout/.test($("wOutlook").querySelector(".dhead").getAttribute("aria-label")), "screen readers hear why it glows");
   /* a protein shake at 4:30 PM, 90 minutes before training (the id carries the time it was logged) */
   ev(`(()=>{ const k = addDays(todayStr(),-1), e = snapEntry(findFood("Chicken breast"), 1); e.id = new Date(k+"T16:30:00").getTime().toString(36)+"abcde"; S.days[k].meals.snacks.push(e); save(); renderDiary(); })()`);
@@ -178,7 +178,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ok($("infoSheet").classList.contains("open") && $("infoTitle").textContent === "Training" && /Muscle growth/.test($("infoBody").textContent) && /Schoenfeld/.test($("infoBody").textContent), "tapping it opens the Training sheet with the parts and sources");
   $("infoBody").querySelector('[data-wot="-1"]').click();
   ok(ev(`S.goals.woPerWk`) === 3 && /3 workouts a week/.test($("infoBody").textContent), "the weekly target can be set: 4 → 3");
-  ok(/Before and after training/.test($("infoBody").textContent) && $("infoBody").querySelector(".wf-line"), "the sheet shows the before/after timeline too");
+  ok(/Before and after training/.test($("infoBody").textContent) && $("infoBody").querySelector(".wf-r .wf-mk") && !$("infoBody").querySelector(".wf-line, .wf-bar"), "the sheet shows the same two steps, no time strip or bars");
   /* 2026.12.02-o: the score squares are tabs; each tab is a grid of squares plus folds */
   {
     const ib = $("infoBody"), panes = ib.querySelector(".wopanes");

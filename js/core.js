@@ -278,7 +278,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.06-m";
+const APP_VERSION = "2026.12.06-n";
 
 /* ============ ASK SHEET (2026.12.04-k) ============
    The app's own question and notice, as a bottom sheet, in place of the browser's confirm(),
@@ -2040,26 +2040,38 @@ function paintOutlook(){
   const head = o.dir==="even" ? "Steady"
     : o.done ? (o.dir==="gain" ? "Gained" : "Lost")
     : (o.dir==="gain" ? "Gaining" : "Losing");
-  const when = o.done ? (isT ? "Today" : "This day") : "If you stop eating now";
-  let sub = N(o.eaten)+" eaten − "+burnTxt+" = "+K(o.bal)+" kcal";
-  if(o.plan < 0){ /* 2026.12.04-c: on a cut, "break even" isn't the aim: what's left before the plan's target is */
-    if(!o.done) sub += toPlan > 0 ? " · "+Math.round(toPlan).toLocaleString()+" left for your plan" : " · "+Math.round(o.eaten-(o.burn+o.plan)).toLocaleString()+" over your plan";
-  } else {
-    if(!o.done && o.toEven > 0) sub += " · eat "+Math.round(o.toEven).toLocaleString()+" more to break even";
-    if(!o.done && o.plan > 0 && toPlan > 0) sub += ", "+Math.round(toPlan).toLocaleString()+" for your plan";
+  /* 2026.12.06-n: the drop-down reads top to bottom as plain sentences, then a few labelled numbers.
+     It used to open on a formula ("2,535 eaten − 2,164 burned = +371 kcal, 129 for your plan") and a
+     list of seven rows; Apple Health's live numbers and the method now fold away under More detail. */
+  const mag = W(o.lb, 2).slice(1), day = o.done ? (isT ? "Today" : "This day") : "If you stop eating now, today";
+  let lead = o.dir==="even" ? day+(o.done ? " kept you about level." : " keeps you about level.")
+    : day+(o.dir==="gain" ? (o.done ? " added about " : " adds about ") : (o.done ? " took off about " : " takes off about "))+mag+".";
+  let next = "";
+  if(!o.done){
+    if(o.plan < 0) next = toPlan > 0 ? "You have about "+N(toPlan)+" kcal left before today’s target." : "You’re "+N(o.eaten-(o.burn+o.plan))+" kcal over today’s target.";
+    else if(o.plan > 0) next = toPlan > 0 ? "Eat about "+N(toPlan)+" kcal more to reach your plan"+(o.toEven > 0 ? " ("+N(o.toEven)+" just to break even)" : "")+"." : "You’ve reached today’s plan.";
+    else if(o.toEven > 0) next = "Eat about "+N(o.toEven)+" kcal more to break even.";
   }
-  const rows = ['<div class="wo-row wo-main"><span>'+when+'</span><b>'+W(o.lb, 2)+' · '+K(o.bal)+' kcal</b></div>'].concat(liveRows);
-  /* 2026.12.02-l: short labels; the method note folds away */
-  if(o.paceLbWk!=null) rows.push('<div class="wo-row"><span>Pace · last '+o.paceDays+' full days'+(o.paceSkipped ? '<small> · '+o.paceSkipped+' partly logged left out</small>' : '')+'</span><b>'+W(o.paceLbWk)+'/wk · '+W(o.paceLbWk*30/7)+'/mo</b></div>');
-  rows.push(o.sick ? '<div class="wo-row"><span>Plan · sick day</span><b>'+(cutting ? 'Deficit' : 'Surplus')+' waits</b></div>'
-    : '<div class="wo-row"><span>Plan · '+K(o.plan)+' kcal/day</span><b>'+W(o.planLbWk)+'/wk</b></div>');
-  if(o.scaleLbWk!=null) rows.push('<div class="wo-row"><span>Scale trend</span><b>'+W(o.scaleLbWk)+'/wk</b></div>');
+  const burnSub = o.extra>0 ? N(o.maint)+" maintenance + "+N(o.extra)+" from moving more" : "your maintenance";
+  const today = [
+    '<div class="wo-row"><span>Eaten</span><b>'+N(o.eaten)+' kcal</b></div>',
+    '<div class="wo-row"><span>Burned<small>'+burnSub+'</small></span><b>'+N(o.burn)+' kcal</b></div>',
+    '<div class="wo-row wo-main"><span>Balance</span><b>'+K(o.bal)+' kcal · '+W(o.lb, 2)+'</b></div>'];
+  const week = [o.sick ? '<div class="wo-row"><span>Your plan<small>sick day</small></span><b>'+(cutting ? 'Deficit' : 'Surplus')+' waits</b></div>'
+    : '<div class="wo-row"><span>Your plan<small>'+K(o.plan)+' kcal a day</small></span><b>'+W(o.planLbWk)+'/wk</b></div>'];
+  if(o.paceLbWk!=null) week.push('<div class="wo-row"><span>What you’ve eaten<small>last '+o.paceDays+' full days'+(o.paceSkipped ? ', '+o.paceSkipped+' partly logged left out' : '')+'</small></span><b>'+W(o.paceLbWk)+'/wk</b></div>');
+  if(o.scaleLbWk!=null) week.push('<div class="wo-row"><span>Your scale<small>2+ week trend</small></span><b>'+W(o.scaleLbWk)+'/wk</b></div>');
   /* the food math and the scale should roughly agree; when they don't, maintenance is the usual suspect */
   const off = o.paceLbWk!=null && o.scaleLbWk!=null && Math.abs(o.paceLbWk - o.scaleLbWk) > 0.5;
+  const more = liveRows.length || o.paceLbWk!=null;
   set(o.dir, head, W(o.lb, 2),
-    '<div class="wo-sub">'+esc(sub)+'</div>'+sickTxt+'<div class="wo-rows">'+rows.join("")+'</div>'+
-    (off ? '<div class="wo-warn">Log and scale differ by '+W(Math.abs(o.paceLbWk - o.scaleLbWk)).slice(1)+'/wk — the Calorie Check on Progress can fix your maintenance.</div>' : '')+
-    '<details class="isrc wo-note"><summary>How this is worked out</summary><div class="irow">Eaten minus what you burn (your maintenance), at about 3,500 kcal per lb of body tissue. Real change runs a little slower over months (Hall 2011), and the scale also moves with water day to day.'+(L && L.paceA!=null ? ' With today’s Apple Health export, what you’ve moved above a usual day (your average active calories) is added to today’s burn and to the goal on the dial (the orange Workout stage); your maintenance already counts a usual day. Tap the orange chip in the dial to leave it out.' : '')+'</div></details>');
+    '<p class="wo-lead">'+esc(lead)+(next ? ' <span>'+esc(next)+'</span>' : '')+'</p>'+sickTxt+
+    '<div class="wo-sec">Today</div><div class="wo-rows">'+today.join("")+'</div>'+
+    '<div class="wo-sec">Week to week</div><div class="wo-rows">'+week.join("")+'</div>'+
+    (off ? '<div class="wo-warn">Your scale and what you eat disagree by '+W(Math.abs(o.paceLbWk - o.scaleLbWk)).slice(1)+' a week. Usually your maintenance estimate is off: the Calorie Check on Progress fixes it.</div>' : '')+
+    '<details class="isrc wo-note"><summary>'+(more ? 'More detail' : 'How this is worked out')+'</summary>'+
+    (liveRows.length ? '<div class="wo-rows wo-rows-live">'+liveRows.join("")+'</div>' : '')+
+    '<div class="irow">Eaten minus what you burn (your maintenance), at about 3,500 kcal per lb of body tissue. Real change runs a little slower over months (Hall 2011), and the scale also moves with water day to day.'+(L && L.paceA!=null ? ' With today’s Apple Health export, what you’ve moved above a usual day (your average active calories) is added to today’s burn and to the goal on the dial (the orange Workout stage); your maintenance already counts a usual day. Tap the orange chip in the dial to leave it out.' : '')+'</div></details>');
 }
 /* ============ DIARY SUMMARY BAR (2026.12.03) ============
    Once the dial scrolls away, a slim bar keeps the day's numbers on screen while you log further
