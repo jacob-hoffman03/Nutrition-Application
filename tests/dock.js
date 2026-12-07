@@ -91,10 +91,10 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 60));
   ev(`showView("diary")`); await tick();
   const arrow = $("diaryToProg");
   ok(arrow && arrow.closest("#dial") && /Progress/.test(arrow.textContent) && arrow.getAttribute("aria-label") === "Open Progress", "an arrow named Progress beside the dial");
-  ok(/\.dprog\{position:absolute; z-index:3; left:100%; top:50%;/.test(css) && /\.prog-main\.dial\{width:min\(100%, 272px, calc\(100vw - 112px\)\);\}/.test(css), "it sits right of the dial, which leaves it room on small phones");
+  ok(/\.dprog\{position:absolute; z-index:3; left:100%; top:13%; bottom:13%;/.test(css) && /\.prog-main\.dial\{width:min\(100%, 272px, calc\(100vw - 112px\)\);\}/.test(css), "it sits right of the dial, which leaves it room on small phones");
   /* 2026.12.06-k: a tall edge tab with its name running down it */
   ok(arrow.querySelector(".dprog-t .dprog-l") && arrow.querySelector(".dprog-t svg"), "an edge tab: an arrow over the word Progress");
-  ok(/\.dprog\{[^}]*width:calc\(\(100vw - 100%\) \/ 2\);[^}]*justify-content:flex-end;/.test(css), "it reaches the screen's right edge, and the whole strip beside the dial takes the tap");
+  ok(/\.dprog\{[^}]*width:calc\(\(100vw - 100%\) \/ 2\);/.test(css) && /\.dprog-t\{position:absolute; top:0; right:0; bottom:0;/.test(css), "it reaches the screen's right edge, and the whole strip beside the dial takes the tap");
   ok(/\.dprog-t\{[^}]*border-radius:18px 0 0 18px;/.test(css), "rounded on the inside, flush with the edge");
   ok(/\.dprog-l\{writing-mode:vertical-rl; font-size:11px;/.test(css), "the name runs down the tab");
   ok(/touchmove[\s\S]{0,400}dx < -36/.test(fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8")), "pulling it left past 36pt opens Progress too");
