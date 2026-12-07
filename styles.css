@@ -3263,3 +3263,15 @@ body:not(.reordering) #progOverview > .punit[data-pid="body"]:first-child > .bod
 .mc-tiles .wt-tile em::before{content:""; display:inline-block; width:7px; height:7px; border-radius:50%; margin-right:5px; vertical-align:1px; background:var(--mc);}
 @media (prefers-reduced-motion: reduce){ .pgr{scroll-behavior:auto;} .pgr-tabs button, .eg-fill, .mc-fill{transition:none;} }
 @media (max-width:350px){ .eg-num{font-size:38px;} .mcr-top .eg-num{font-size:31px;} .pgr-tabs button{font-size:12.5px;} }
+
+/* ============ WORKOUT ORANGE + CENTRED CARD CHEVRONS (2026.12.06-m) ============
+   The dumbbell badge on Gain or lose and the card's breathing glow use the same workout orange as the
+   Workout row's bubble in the diary (--m-workout), whatever the fuel state, so the workout reads as one
+   colour everywhere. The timeline inside still tints by state. */
+#wOutlook.fuel-due, #wOutlook.fuel-short, #wOutlook.fuel-ok, #wOutlook.fuel-plan{--wfr:240,116,36;}
+#wOutlook .wf-badge{background:var(--m-workout);}
+/* the cards' › is drawn, not typed: a text › sits on the x-height, below the middle of capitals like
+   "Gaining" and "Energy"; a drawn one centres in its box, so it lines up with the title */
+.dhead .dchev{font-size:0; width:18px; height:18px;}
+.dhead .dchev::before{content:""; display:block; width:7px; height:7px; box-sizing:border-box; border-top:2px solid currentColor; border-right:2px solid currentColor;
+  border-radius:0 1.5px 0 0; transform:translateX(-1.5px) rotate(45deg);}
