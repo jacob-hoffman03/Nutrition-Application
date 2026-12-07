@@ -61,7 +61,7 @@ const nums = el => [...el.querySelectorAll(".ghow-row em")].map(e => parseInt(e.
     const r = nums(d.getElementById("goalHowRows"));
     ok(r.length === 4 && r[0] + r[1] + r[2] === r[3] && r[3] === ev(`goalTotal()`), "How it's set: stats + data + gain rate = Eat daily (" + r.join(", ") + ")");
     ok(d.getElementById("calibTgl").classList.contains("on") && d.getElementById("calibRow").getAttribute("aria-checked") === "true", "the switch shows on");
-    ok(/you burned about/.test(d.getElementById("goalHowNote").textContent) && /0\.25–0\.5% of your weight/.test(d.getElementById("goalHowNote").textContent), "the note says what the data shows and the lean-gain rate range");
+    ok(/you burned about/.test(d.getElementById("goalHowNote").textContent) && /Maintaining: day-to-day swings/.test(d.getElementById("goalHowNote").textContent) && !/Lean gain/.test(d.getElementById("goalHowNote").textContent), "the note says what the data shows, and on Maintain gives maintain guidance, not the lean-gain range (2026.12.06-j)");
     d.getElementById("calibRow").click();
     ok(ev(`S.goals.calib`) === false && ev(`S.goals.maintenance`) === F && ev(`S.goals.derived.src`) === "formula", "switch off: the goal is your stats only (" + F + ")");
     ok(!d.getElementById("calibTgl").classList.contains("on") && /stats only/.test(d.getElementById("goalHowNote").textContent), "and the page says so");

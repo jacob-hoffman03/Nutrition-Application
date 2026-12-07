@@ -161,7 +161,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ok(a.ifHit === 71 && a.ifMiss === 57, "next day: 71% if it hits, 57% if not");
   log("lunch", "Meal", 2);
   const td = ev(`adherenceToday()`);
-  ok(Math.round(td.calNeed) === 1565 && Math.round(td.pNeed) === 55, "today: 1,565 kcal and 55 g protein more and it counts");
+  ok(Math.round(td.calNeed) === 1600 && Math.round(td.lo) === 2600 && Math.round(td.pNeed) === 55 && ev(`goalBand(todayStr()).lo`) === td.lo, "today: 1,600 kcal more and it counts: on a lean bulk the band starts at maintenance (2,600), not 90% of the goal (2026.12.06-j); 55 g protein still reported");
   const o = ev(`adherenceOutlook()`);
   ok(o.n === 6 && Math.abs(o.rate - ((2000 + 3500 + 2850 * 4) / 6 - 2600) * 7 / 3500) < 1e-9, "pace from your logged days: " + o.rate.toFixed(2) + " lb/wk vs plan " + o.plan.toFixed(2));
   ev(`S.goals.weight = 185; S.goals.weightStart = 175; S.weights = [{d: addDays(todayStr(), -7), w: 175}, {d: todayStr(), w: 180}]; save();`);

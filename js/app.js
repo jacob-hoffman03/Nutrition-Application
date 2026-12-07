@@ -1648,13 +1648,15 @@ function dayTotals(ds){
     waterRatio: (w.target>0 && !w.unset) ? fluid/(w.target*8) : null,
     alcStd: alcData(d).std, trained: !!trainDay(ds).done};
 }
-/* Hit test: within ±10% of the calorie goal AND protein ≥90% — the same two tests
-   adherenceStats() has always used. No goal or no food logged -> not a hit. */
+/* Hit test: the day's calories inside the one shared on-goal band (goalBand, 2026.12.06-j), the same
+   count the week squares, the weekly review and Consistency show. It also asked for protein ≥90%
+   and used ±10%, so "adherence" read lower than "days on goal" for the same days. No goal or no
+   food logged -> not a hit. */
 function dayHit(ds){
   const t = dayTotals(ds);
-  const goal = dayGoal(ds), pt = dayMacGoals(ds).p; /* the goals that day was logged under (2026.12.01-g) */
-  if(!t.foodLogged || !(goal>0 && pt>0)) return false;
-  return t.cal>=goal*0.9 && t.cal<=goal*1.1 && t.p>=pt*0.9;
+  const goal = dayGoal(ds); /* the goal that day was logged under (2026.12.01-g) */
+  if(!t.foodLogged || !(goal>0)) return false;
+  return calOnGoal(ds, t.cal); /* 2026.12.06-j: the one shared rule; protein has its own count everywhere */
 }
 /* Last n days, newest last: [{ds, ...dayTotals fields, hit}]. */
 function adherenceSeries(n){
@@ -2713,11 +2715,12 @@ function weekMetricStats(days, tots, key){
   const m = WK_METRICS[key];
   const rows = days.map((x, i)=>{
     const t = tots[i], v = m.get(t)||0, has = m.has(t) && !x.locked, g = has ? m.goal(x.k) : 0;
-    /* 2026.12.04-c: a cut day's calories are on goal inside the target (75–110%, as in the weekly
-       review) and red past 110%, like a limit */
-    const cut = !!m.cut && has && g>0 && dayDial(x.k).def>0;
+    /* 2026.12.06-j: calories are on goal inside the one shared band (goalBand in core.js: a cut 75–110%
+       of its target, a gain from maintenance to 115%, maintain 90–110%) and red past its top, like a
+       limit. Macros stay on goal at 90%+; sodium is a limit. */
+    const band = !!m.cut && has && g>0 ? goalBand(x.k) : null;
     return {k:x.k, v, has, g, done:dayDone(x.k), locked:x.locked, future:x.future,
-      hit: has && g>0 && (cut ? v<=g*1.1 && v>=g*0.75 : m.limit ? v<=g : v>=g*0.9), over: has && (cut ? v>g*1.1 : !!m.limit && v>g)};
+      hit: has && g>0 && (band ? v>=band.lo && v<=band.hi : m.limit ? v<=g : v>=g*0.9), over: has && (band ? v>band.hi : !!m.limit && v>g)};
   });
   const all = rows.filter(r=>r.has), fin = all.filter(r=>r.done);
   return {rows, all, fin,
@@ -2844,7 +2847,139 @@ function paintWeek(){
   paintWeekTiles(days, tots, key);
   paintWeekChart(days, tots, key);
   paintWeekGrade(days, tots);
+  paintProgPager(days, tots);
 }
+/* ============ PROGRESS PANEL PAGES (2026.12.06-j) ============
+   Energy and Macros read the same week, the same days and the same on-goal rule as This week under
+   them (weekMetricStats, goalBand), so the panel and the squares can't disagree. */
+const EG = {cx:120, cy:112, r:94, a0:140, sweep:260, dayR:74};
+const MC_COL = {p:"#6ff2c6", c:"#ffffff", f:"#ffc08a"};
+function egPt(r, deg){ const a = deg*Math.PI/180; return [EG.cx + r*Math.cos(a), EG.cy + r*Math.sin(a)]; }
+function egArc(r, d0, d1){
+  const p0 = egPt(r, d0), p1 = egPt(r, d1), big = (d1-d0) > 180 ? 1 : 0;
+  return "M"+p0[0].toFixed(2)+" "+p0[1].toFixed(2)+"A"+r+" "+r+" 0 "+big+" 1 "+p1[0].toFixed(2)+" "+p1[1].toFixed(2);
+}
+const egMean = a => a.length ? a.reduce((x, v)=>x+v, 0)/a.length : 0;
+function paintProgPager(days, tots){
+  if(!$("egDial")) return;
+  const rng = weekOffset===0 ? "This week" : weekOffset===1 ? "Last week" : weekLabel(days);
+  $("egRange").textContent = rng; $("mcRange").textContent = rng;
+  paintEnergyPage(days, tots);
+  paintMacroPage(days, tots);
+}
+function paintEnergyPage(days, tots){
+  const s = weekMetricStats(days, tots, "cal"), fin = s.fin, wu = wUnit();
+  const bands = fin.map(r=>goalBand(r.k)).filter(Boolean);
+  const goal = egMean(fin.map(r=>r.g)), lo = egMean(bands.map(b=>b.lo)), hi = egMean(bands.map(b=>b.hi));
+  const burn = egMean(fin.map(r=>{ const dg = dayDial(r.k); return (dg.maint||0) + (dg.xw||0); }).filter(v=>v>0));
+  const avg = s.avg;
+  /* the dial: 0 at the lower left, round over the top; the end of the arc is 12% past the band */
+  const max = Math.max(hi*1.12, avg||0, 1), deg = v => EG.a0 + EG.sweep*Math.max(0, Math.min(1, v/max));
+  let h = '<path class="eg-trk" d="'+egArc(EG.r, EG.a0, EG.a0+EG.sweep)+'"/>';
+  if(goal>0) h += '<path class="eg-band" d="'+egArc(EG.r, deg(lo), deg(hi))+'"/>';
+  if(avg>0){
+    const e = deg(avg), pe = egPt(EG.r, e), v = goal>0 && avg>=lo && avg<=hi; /* the week's average inside the week's average band */
+    h += '<path class="eg-fill" d="'+egArc(EG.r, EG.a0, Math.max(EG.a0+0.5, e))+'"/>';
+    h += '<circle class="eg-end" cx="'+pe[0].toFixed(2)+'" cy="'+pe[1].toFixed(2)+'" r="8" fill="'+(goal>0 ? (v ? CLR.good : avg<lo ? mixHex(CLR.bad, CLR.mid, .5) : CLR.mid) : "#fff")+'"/>';
+  }
+  const tick = (v, cls) => { const d = deg(v), a = egPt(EG.r-10, d), b = egPt(EG.r+10, d);
+    return '<line class="eg-tick '+cls+'" x1="'+a[0].toFixed(2)+'" y1="'+a[1].toFixed(2)+'" x2="'+b[0].toFixed(2)+'" y2="'+b[1].toFixed(2)+'"/>'; };
+  if(burn>0) h += tick(burn, "burn");
+  if(goal>0) h += tick(goal, "goal");
+  /* the label rides the top of the arc, like the Diary's MAINTENANCE · SURPLUS */
+  h += '<path id="egTxtPath" fill="none" d="'+egArc(EG.r+17, EG.a0+20, EG.a0+EG.sweep-20)+'"/>';
+  const lbl = goal>0 && avg>0 ? "AVERAGE "+Math.round(avg/goal*100)+"% OF GOAL" : goal>0 ? "GOAL "+Math.round(goal).toLocaleString()+" A DAY" : "SET YOUR GOAL";
+  h += '<text class="eg-txt"><textPath href="#egTxtPath" startOffset="50%" text-anchor="middle">'+lbl+'</textPath></text>';
+  /* the week's days: seven segments from the top, each filled by that day's eating against its goal,
+     in the same colour as its ring on the Diary's week strip */
+  const seg = 360/7, gap = 9;
+  days.forEach((x, i)=>{
+    const d0 = -90 + i*seg + gap/2, d1 = d0 + seg - gap, vd = dayVerdict(x.k);
+    const arc = (a, b) => { const p0 = [EG.cx + EG.dayR*Math.cos(a*Math.PI/180), EG.cy + EG.dayR*Math.sin(a*Math.PI/180)], p1 = [EG.cx + EG.dayR*Math.cos(b*Math.PI/180), EG.cy + EG.dayR*Math.sin(b*Math.PI/180)];
+      return "M"+p0[0].toFixed(2)+" "+p0[1].toFixed(2)+"A"+EG.dayR+" "+EG.dayR+" 0 0 1 "+p1[0].toFixed(2)+" "+p1[1].toFixed(2); };
+    if(vd.fut || x.locked){ h += '<path class="eg-day fut" d="'+arc(d0, d1)+'"/>'; return; }
+    h += '<path class="eg-day trk" d="'+arc(d0, d1)+'"/>';
+    if(vd.eat>0 && vd.goal>0) h += '<path class="eg-day" stroke="'+vd.col+'" d="'+arc(d0, d0 + Math.max(2, (d1-d0)*vd.frac))+'"/>';
+  });
+  $("egDial").innerHTML = h;
+  /* the middle: what you ate on an average finished day, and how many were on goal */
+  $("egAvg").innerHTML = avg>0 ? Math.round(avg).toLocaleString() : "–";
+  $("egSub").textContent = fin.length ? s.hits+" of "+fin.length+" day"+(fin.length===1 ? "" : "s")+" on goal" : (s.all.length ? "today joins once it's over" : "nothing logged yet");
+  $("egDial").parentNode.setAttribute("aria-label", avg>0 ? "Eaten a day: "+Math.round(avg).toLocaleString()+" kcal, "+(goal>0 ? Math.round(avg/goal*100)+"% of your goal, " : "")+s.hits+" of "+fin.length+" days on goal" : "No finished days this week yet");
+  $("egDial").parentNode.setAttribute("role", "img");
+  /* the tiles: what your eating predicts, what the scale says, what you burn */
+  const plan = typeof weightPlan==="function" ? weightPlan().rateWk : 0;
+  const exp = avg>0 && burn>0 ? (avg-burn)*7/3500 : null;
+  const tr = trendState(), scale = tr.rateWk;
+  const tone = (a, b) => a==null || b==null ? "" : (Math.abs(a-b) <= 0.35 ? "good" : "warn");
+  const rate = v => v==null ? "–" : fmtRate(v)+"<small> "+wu+"/wk</small>";
+  $("egTiles").innerHTML =
+    '<div class="wt-tile" data-t="'+(exp==null ? "" : (Math.sign(Math.round(exp*10))===Math.sign(Math.round(plan*10)) ? "good" : "warn"))+'"><em>Eating</em><b>'+rate(exp)+'</b><span>vs your burn</span></div>'+
+    '<div class="wt-tile" data-t="'+(tr.conf==="solid" ? tone(scale, exp) : "")+'"><em>Scale</em><b>'+rate(scale)+'</b><span>'+(scale==null ? "log weigh-ins" : "4-week trend")+'</span></div>'+
+    '<div class="wt-tile"><em>Burn</em><b>'+(burn>0 ? Math.round(burn).toLocaleString() : "–")+'</b><span>kcal a day</span></div>';
+  /* one line: does your log explain the scale? (the same energy balance Autopilot learns from) */
+  const note = $("egNote");
+  if(exp==null){ note.textContent = ""; delete note.dataset.t; }
+  else if(tr.conf!=="solid" || scale==null){ note.textContent = "Weigh in for 2+ weeks and this checks your eating against the scale."; delete note.dataset.t; }
+  else {
+    const diff = scale - exp, amt = wDisp(Math.abs(diff)).toFixed(1)+" "+wu+"/wk";
+    if(Math.abs(diff) <= 0.35){ note.textContent = "Your log and your scale agree: what you eat explains how your weight moves."; note.dataset.t = "good"; }
+    else if(diff > 0){ note.textContent = "Your weight runs about "+amt+" above what your log predicts: unlogged food, or water from salt and carbs."; note.dataset.t = "warn"; }
+    else { note.textContent = "Your weight runs about "+amt+" below what your log predicts: you likely burn more than estimated, and your goal adjusts from this."; note.dataset.t = "warn"; }
+  }
+}
+function paintMacroPage(days, tots){
+  const R = {p:91, c:76, f:61}, keys = ["p","c","f"], names = {p:"Protein", c:"Carbs", f:"Fat"};
+  let h = "", tiles = "";
+  const st = {};
+  keys.forEach(k=>{
+    const s = weekMetricStats(days, tots, k), m = WK_METRICS[k];
+    const g = s.fin.length ? egMean(s.fin.map(r=>r.g).filter(v=>v>0)) : m.line();
+    const frac = s.avg>0 && g>0 ? Math.min(1, s.avg/g) : 0, C = 2*Math.PI*R[k];
+    st[k] = {s, g};
+    h += '<circle class="mc-trk" cx="100" cy="100" r="'+R[k]+'"/>';
+    if(frac>0) h += '<circle class="mc-fill" cx="100" cy="100" r="'+R[k]+'" stroke="'+MC_COL[k]+'" stroke-dasharray="'+(frac*C).toFixed(2)+' '+C.toFixed(2)+'"/>';
+    tiles += '<div class="wt-tile" style="--mc:'+MC_COL[k]+'"><em>'+names[k]+'</em><b>'+(s.avg>0 ? Math.round(s.avg)+"<small> g</small>" : "–")+'</b><span>'+
+      (g>0 ? "of "+Math.round(g)+" g"+(s.fin.length ? " · "+s.hits+"/"+s.fin.length : "") : "no goal")+'</span></div>';
+  });
+  $("mcRings").innerHTML = h;
+  $("mcRings").parentNode.setAttribute("role", "img");
+  $("mcRings").parentNode.setAttribute("aria-label", keys.map(k=>names[k]+" "+(st[k].s.avg>0 ? Math.round(st[k].s.avg)+" g a day" : "no data")+(st[k].g>0 ? " of "+Math.round(st[k].g)+" g" : "")).join(", "));
+  $("mcTiles").innerHTML = tiles;
+  const p = st.p;
+  $("mcP").innerHTML = p.s.avg>0 ? Math.round(p.s.avg)+"<small>g</small>" : "–";
+  $("mcPSub").textContent = p.g>0 ? (p.s.avg>0 ? Math.round(p.s.avg/p.g*100)+"% of "+Math.round(p.g)+" g" : "goal "+Math.round(p.g)+" g") : "set your goal";
+  const note = $("mcNote"), n = p.s.fin.length, short = n - p.s.hits;
+  if(!n || !(p.g>0)){ note.textContent = ""; delete note.dataset.t; }
+  else if(!short){ note.textContent = "Protein on goal every finished day this week: the macro that protects muscle."; note.dataset.t = "good"; }
+  else { note.textContent = "Protein came up short on "+short+" of "+n+" day"+(n===1 ? "" : "s")+". It's the one that protects muscle; carbs and fat can flex."; note.dataset.t = "warn"; }
+}
+/* the slider: its thumb follows the pages as you swipe; a tap on a name slides there */
+let pgrPage = 0;
+function pgrSync(){
+  const pg = $("progPager"), tabs = $("progTabs"); if(!pg || !tabs) return;
+  const w = pg.clientWidth || 1, x = Math.max(0, Math.min(2, pg.scrollLeft/w)), i = Math.round(x);
+  tabs.style.setProperty("--pgr-x", x.toFixed(4));
+  if(w>1) pgrPage = i;
+  tabs.querySelectorAll("[data-pg]").forEach((b, j)=>{ b.setAttribute("aria-selected", j===i ? "true" : "false"); b.tabIndex = j===i ? 0 : -1; });
+}
+function pgrGo(i, smooth){
+  const pg = $("progPager"); if(!pg) return;
+  i = Math.max(0, Math.min(2, i)); pgrPage = i;
+  const reduce = typeof matchMedia==="function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if(pg.scrollTo) pg.scrollTo({left: i*pg.clientWidth, behavior: smooth && !reduce ? "smooth" : "auto"}); else pg.scrollLeft = i*pg.clientWidth;
+  pgrSync();
+}
+(function(){
+  const pg = $("progPager"), tabs = $("progTabs"); if(!pg || !tabs) return;
+  pg.addEventListener("scroll", pgrSync, {passive:true});
+  tabs.addEventListener("click", e=>{ const b = e.target.closest("[data-pg]"); if(b) pgrGo(+b.dataset.pg, true); });
+  tabs.addEventListener("keydown", e=>{
+    const d = e.key==="ArrowRight" ? 1 : e.key==="ArrowLeft" ? -1 : 0; if(!d) return;
+    e.preventDefault(); pgrGo(pgrPage + d, true); const b = tabs.querySelector('[data-pg="'+pgrPage+'"]'); if(b) b.focus();
+  });
+  if(typeof ResizeObserver==="function") new ResizeObserver(()=>{ if(pg.clientWidth) pg.scrollLeft = pgrPage*pg.clientWidth; pgrSync(); }).observe(pg);
+})();
 function renderProgress(){
   renderPhotoStrip(); /* 2026.12.03: progress photos are a Progress panel now */
   if(typeof paintAutoZone==="function") paintAutoZone(); /* 2026.12.04-k: the Autopilot card lives on Progress, so Progress paints it too */
@@ -2998,7 +3133,7 @@ function weeklyReviewData(){
   /* 2026.09.30-b: adherence (days at 90%+ of goal) + best/worst day by % of goal */
   /* 2026.12.04-c: a cut day is on goal inside its target (75–110% of it): over the target isn't
      adherence there, and far under costs muscle. Its best day is the closest one, over counting double. */
-  const onGoal = x => x.g>0 && (x.cut ? x.cal<=x.g*1.1 && x.cal>=x.g*0.75 : x.cal>=x.g*0.9);
+  const onGoal = x => calOnGoal(x.k, x.cal); /* 2026.12.06-j: the one shared rule (goalBand) */
   const adhHit = logged.filter(onGoal).length;
   const cutWk = logged.filter(x=>x.cut).length*2 > logged.length;
   const wday = k=>new Date(k+"T12:00:00").toLocaleDateString(undefined,{weekday:"short"});
@@ -3067,7 +3202,7 @@ function paintWeeklyReview(){
   box.classList.add("wosqs");
   box.innerHTML = [
     uiSq("Avg intake", r.avgCal.toLocaleString()+"<small> kcal</small>", closeTo(pct), pct+"% of your goal"),
-    uiSq("Days on goal", onDays+"<small>/"+r.n+"</small>", r.n ? onDays/r.n*100 : 0, r.cut ? "inside your target" : "at 90%+ of the goal"), /* 2026.12.02-ae: the count is 90%+ (like the chart's tinted days and the Goal days checks); it said ±10% */
+    uiSq("Days on goal", onDays+"<small>/"+r.n+"</small>", r.n ? onDays/r.n*100 : 0, r.cut ? "inside your target" : "on goal"), /* 2026.12.06-j: the shared band (goalBand), the same count as the squares and Consistency */
     uiSq("Protein days", r.pGoal>0 ? r.pHit+"<small>/"+r.n+"</small>" : "—", r.pGoal>0 && r.n ? r.pHit/r.n*100 : null, r.pGoal>0 ? "hit "+r.pGoal+" g" : "set a protein goal"),
     uiSq("Trend weight", r.wtChg==null ? "—" : (r.wtChg>=0?"+":"−")+wDisp(Math.abs(r.wtChg)).toFixed(1)+"<small> "+wu+"/wk</small>", null, r.wtChg==null ? "needs weigh-ins" : "from your weigh-ins"),
     r.best ? uiSq("Best day", r.best.d+"<small> "+r.best.pct+"%</small>", null, "worst "+r.worst.d+" "+r.worst.pct+"%") : "",
@@ -4264,14 +4399,19 @@ function trainDay(ds){
 }
 /* deload tracking: consecutive weeks (Sun-start) with 4+ completed sessions */
 /* ============ MUSCLE GAIN ESTIMATE ============
-   Only a scan (DEXA etc.) truly measures muscle, so this is an honest estimate:
-   weight gained x an estimated lean share. Lean share starts at 0.45 for a lean
-   bulk and moves with logged data: surplus <=20% over maintenance (+0.10),
-   protein >= 1.6 g/kg (Morton et al. 2018, +0.10), 3+ sessions/week (+0.10);
-   a big surplus pushes the other way (-0.10). Clamped to [0.25, 0.70].
+   Only a scan (DEXA etc.) truly measures muscle, so this is an honest estimate: weight gained x an
+   estimated lean share.
+   2026.12.06-j: training sets the lean share, because the research says it does. Overfeeding alone
+   puts on about 2 lb of fat for every 1 lb of lean (Forbes 1986; Bray 2012), so with no workouts
+   logged the share starts at 30%; 1-2 sessions a week, 45%; 3+, 55%. Protein at 1.6 g/kg or more
+   (Morton 2018) adds 10 points when you train (5 when you don't). A surplus within 15% of maintenance
+   adds 5; past 25% takes 10 away. Clamped to [0.20, 0.70]. It used to start at 45% and reach 65%
+   with no training at all. The surplus is measured against each day's maintenance (it read the
+   goal, so a lean bulk eaten exactly showed "surplus 0%"), and one-off scale readings stay out, as
+   everywhere else (goodWeights).
    Realistic beginner rate: ~0.5-1.5 lb muscle/month (Aragon/Helms models). */
 function muscleStats(){
-  const ws = (S.weights||[]).slice().sort((a,b)=>a.d<b.d?-1:1);
+  const ws = goodWeights().good;
   if(ws.length < 4) return {ok:false, why:"Log your weight for 2+ weeks (at least 4 weigh-ins) and this estimates muscle gained from your logged food, protein, and training."};
   const T = p => new Date(p.d+"T12:00:00").getTime();
   const spanD = Math.round((T(ws[ws.length-1])-T(ws[0]))/86400000);
@@ -4281,21 +4421,20 @@ function muscleStats(){
   if(early.length<2 || recent.length<2) return {ok:false, why:"Log a couple more weigh-ins spread across the 2 weeks so both halves have data."};
   const avgW = a => a.reduce((x,p)=>x+p.w,0)/a.length, avgT = a => a.reduce((x,p)=>x+T(p),0)/a.length;
   const dW = avgW(recent)-avgW(early), weeks = (avgT(recent)-avgT(early))/86400000/7, wAvg = (avgW(early)+avgW(recent))/2;
-  /* logged food over the span */
-  const goal = goalTotal(), maint = S.goals.maintenance>0 ? S.goals.maintenance : goal;
-  let calSur = 0, prot = 0, n = 0;
-  for(let i=0;i<=spanD;i++){ const t = totals(addDays(ws[0].d, i)); if(t.cal>0){ n++; calSur += t.cal-goal; prot += t.p; } }
-  const avgSurPct = (n && maint>0) ? (calSur/n)/maint*100 : 0;
+  /* logged food over the span, against each day's own maintenance */
+  let sur = 0, mSum = 0, prot = 0, n = 0;
+  for(let i=0;i<=spanD;i++){ const ds = addDays(ws[0].d, i), t = totals(ds), m = dayMaint(ds);
+    if(t.cal>0 && m>0){ n++; sur += t.cal-m; mSum += m; prot += t.p; } }
+  const avgSurPct = n && mSum>0 ? sur/mSum*100 : 0;
   const protPerKg = (n && wAvg>0) ? (prot/n)/(wAvg/2.20462) : 0;
   let sess = 0;
   for(let i=0;i<=spanD;i++) if(trainDay(addDays(ws[0].d, i)).done) sess++; /* 2026.12.02-i: Workout panel + Apple Health */
-  const sessWk = weeks>0 ? sess/weeks : 0;
-  let lean = 0.45;
-  if(avgSurPct>0 && avgSurPct<=20) lean += 0.10;
-  else if(avgSurPct>20) lean -= 0.10;
-  if(protPerKg>=1.6) lean += 0.10;
-  if(sessWk>=3) lean += 0.10;
-  lean = Math.min(0.70, Math.max(0.25, lean));
+  const sessWk = weeks>0 ? sess/(spanD/7) : 0;
+  let lean = sessWk>=3 ? 0.55 : sessWk>=1 ? 0.45 : 0.30;
+  if(protPerKg>=1.6) lean += sessWk>=1 ? 0.10 : 0.05;
+  if(avgSurPct>0 && avgSurPct<=15) lean += 0.05;
+  else if(avgSurPct>25) lean -= 0.10;
+  lean = Math.min(0.70, Math.max(0.20, lean));
   const muscle = Math.max(0, dW)*lean;
   return {ok:true, dW, weeks, muscle, fat:Math.max(0,dW)-muscle, lean, avgSurPct, protPerKg, sessWk, n, rateMo: weeks>0 ? muscle/weeks*4.33 : 0};
 }
@@ -4331,7 +4470,8 @@ function openMuscleInfo(){
   document.getElementById("infoTitle").textContent = "Muscle estimate";
   document.getElementById("infoBody").innerHTML =
     `<div class="irow"><b>An honest estimate, not a measurement.</b><br><span style="color:var(--muted)">Only DEXA or similar truly measures muscle. This takes your scale trend and multiplies it by an estimated lean share.</span></div>`+
-    `<div class="irow"><b>Lean share starts at 45%.</b><br><span style="color:var(--muted)">It rises when your logged surplus stays at or under 20% over maintenance, protein hits 1.6 g/kg/day (Morton et al. 2018), and you train 3+×/week — the behaviors research ties to leaner gains.</span></div>`+
+    `<div class="irow"><b>Training sets the lean share.</b><br><span style="color:var(--muted)">Eating more without lifting adds about 2 lb of fat for every 1 lb of lean (Forbes 1986, Bray 2012), so with no workouts logged it's 30%. 1–2 sessions a week: 45%. 3 or more: 55%.</span></div>`+
+    `<div class="irow"><b>Then protein and the size of your surplus.</b><br><span style="color:var(--muted)">Protein at 1.6 g/kg a day or more (Morton et al. 2018) adds 10 points when you train. A surplus within 15% of maintenance adds 5; more than 25% over takes 10 away. It stays between 20% and 70%.</span></div>`+
     `<div class="irow"><b>Realistic pace: 0.5–1.5 lb/month</b><br><span style="color:var(--muted)">for a beginner (Aragon/Helms models). No hidden default — set your own goal with the button above (4 lb is about 3–4 months of solid beginner gains). Weigh-ins are the real answer.</span></div>`;
   document.getElementById("infoSheet").classList.add("open");
 }
@@ -5288,6 +5428,7 @@ function paintGoalHow(){
       : ci.state==="low" || ci.state==="high" ? "Your log and your weight don't add up yet, so your goal stays on your stats. About you › Data match says why."
       : "Your own data starts counting after 10+ fully logged days and 10+ days of weigh-ins.";
     if(gw>0 && es<0) t += " Losing: 0.5–1% of your weight a week ("+wDisp(gw*0.005).toFixed(1)+"–"+wDisp(gw*0.01).toFixed(1)+" "+wu+" for you) keeps most of your muscle; keep protein high and keep lifting.";
+    else if(gw>0 && !(es>0)) t += " Maintaining: day-to-day swings of 1–2% are water and food, not fat. Your trend staying within about ±"+wDisp(gw*0.0025).toFixed(1)+" "+wu+" a week is holding steady.";
     else if(gw>0) t += " Lean gain: research suggests 0.25–0.5% of your weight a week ("+wDisp(lo).toFixed(1)+"–"+wDisp(hi).toFixed(1)+" "+wu+" for you) keeps fat gain low.";
     note.textContent = t;
   }

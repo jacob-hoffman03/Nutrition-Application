@@ -48,7 +48,8 @@ function lightOnly(s){
   const css = fs.readFileSync(path.join(ROOT, "styles.css"), "utf8");
   const t = transform(css);
   ok(t.found.length === 0, "every colour has its dark twin (node tools/dark_css.js fixes this)" + (t.found.length ? ": " + t.found.slice(0, 5).join("; ") : ""));
-  ok((css.match(/light-dark\(/g) || []).length > 300, "300+ colours carry a dark twin");
+  // 2026.12.06-j: ~100 overridden (never-shown) rules were pruned, so the count fell from ~380 to ~280
+  ok((css.match(/light-dark\(/g) || []).length > 250, "250+ colours carry a dark twin");
   ok(!/light-dark\([^,()]*\)/.test(lightOnly(css).replace(/\/\*[\s\S]*?\*\//g, "")), "every pair has both halves");
   ok(/:root\{color-scheme:light;\}/.test(css) && /:root\.dark\{color-scheme:dark;\}/.test(css), "the page declares light, and dark under html.dark");
   ok(/:root\.dark :is\(\.progcard, \.bodycard, \.pfhero, \.goalbig\)\{color-scheme:light;\}/.test(css), "the accent card on each page keeps its light insides (white day circle, white pills)");

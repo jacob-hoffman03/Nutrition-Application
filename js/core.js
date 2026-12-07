@@ -107,6 +107,23 @@ function dayDial(ds){
      100 kcal isn't a cut: an older day's goal and maintenance were stamped at different times. */
   return {m, xw, sur:Math.max(0, base-m), def:mt-base>=100 ? mt-base : 0, maint:mt, t:base+xw};
 }
+/* 2026.12.06-j: ONE rule for a day "on goal" (calories). The week squares, the weekly review, the
+   Consistency heatmap, adherence (insights, the helper, medals) and the dial's verdict all read it, so
+   no two screens count the same week differently (they used 90%+, 85–115% and ±10% before). Against
+   the goal the day was logged under (dayDial):
+   - a cut: inside the target, 75–110% of it (far under costs muscle; over slows the loss)
+   - a gain: from maintenance (or 90% of the goal, whichever is higher: under maintenance nothing is
+     gained) up to 115% of the goal (past it the extra goes mostly to fat)
+   - maintain: 90–110% of the goal */
+const ON_GOAL = {lo:0.9, hi:1.15, evenHi:1.1, cutLo:0.75, cutHi:1.1};
+function goalBand(ds){
+  const dg = dayDial(ds), t = dg.t;
+  if(!(t>0)) return null;
+  if(dg.def>0) return {kind:"cut", t, lo:t*ON_GOAL.cutLo, hi:t*ON_GOAL.cutHi};
+  if(dg.sur>0) return {kind:"gain", t, lo:Math.max(t*ON_GOAL.lo, dg.m+dg.xw), hi:t*ON_GOAL.hi};
+  return {kind:"even", t, lo:t*ON_GOAL.lo, hi:t*ON_GOAL.evenHi};
+}
+function calOnGoal(ds, cal){ const b = goalBand(ds); return !!b && cal>0 && cal>=b.lo && cal<=b.hi; }
 /* the burn the day could add, on or off, and when it was measured (for the chip) */
 function dayWorkInfo(ds){
   const d = (S.days && S.days[ds]) || {}, isT = ds===todayStr(), L = isT && typeof hlLive==="function" ? hlLive() : null;
@@ -261,7 +278,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.06-i";
+const APP_VERSION = "2026.12.06-j";
 
 /* ============ ASK SHEET (2026.12.04-k) ============
    The app's own question and notice, as a bottom sheet, in place of the browser's confirm(),
@@ -1449,26 +1466,36 @@ const $ = id => document.getElementById(id);
    (the goal the day was logged under) and takes the dial's verdict colour: green on track, yellow
    close or a little over, red well off. Today stays white until it's on track. A day with nothing
    logged has the empty track; a day still to come has a dotted one. */
-function dayRing(ks){
-  const R = 15.5, C = 2*Math.PI*R;
-  const wrap = inner => '<svg class="wring" viewBox="0 0 36 36" aria-hidden="true">'+inner+'</svg>';
-  if(ks > todayStr()) return {svg: wrap('<circle class="wr-fut" cx="18" cy="18" r="'+R+'"/>'), label:""};
+/* 2026.12.06-j: a day's verdict colour, shared by the week strip's rings and the Energy dial on
+   Progress. A finished day inside the shared on-goal band (goalBand) is green, the same day the week
+   squares and Consistency count; otherwise the dial's zone colour. null: nothing to judge yet. */
+function dayVerdict(ks){
+  if(ks > todayStr()) return {fut:true};
   const d = (S.days||{})[ks], eat = d && d.meals ? totals(ks).cal : 0;
-  const track = '<circle class="wr-trk" cx="18" cy="18" r="'+R+'"/>';
-  if(!(eat>0)) return {svg: wrap(track), label: ks===todayStr() ? "" : "nothing logged"};
+  if(!(eat>0)) return {eat:0};
   const st = statusInfo(ks), goal = st.tCal>0 ? st.tCal : dayGoal(ks);
-  if(!(goal>0)) return {svg: wrap(track), label:""};
-  const frac = Math.max(0, Math.min(1, eat/goal));
-  const done = dayDone(ks), cls = st.cls;
+  if(!(goal>0)) return {eat, goal:0};
+  const done = dayDone(ks), cls = st.cls, on = calOnGoal(ks, eat);
   let col;
   if(cls==="ontrack") col = CLR.good;
-  else if(cls==="surplus" || cls==="cutover") col = CLR.mid;
+  else if(cls==="surplus" || cls==="cutover" || cls==="over") col = CLR.mid;
   else if(cls==="deficit") col = mixHex(CLR.bad, CLR.mid, Math.max(0, Math.min(1, (eat/(st.mCal||goal) - .6)/.35))); /* nearer maintenance, nearer yellow */
   else if(cls==="cutlow" || cls==="cutpast") col = CLR.bad;
   else col = "#fff";
-  if(!done && cls!=="ontrack" && cls!=="cutpast" && cls!=="cutover") col = "#fff"; /* today: still eating, no verdict yet */
-  const fill = '<circle class="wr-fill" cx="18" cy="18" r="'+R+'" stroke="'+col+'" stroke-dasharray="'+(frac*C).toFixed(2)+' '+C.toFixed(2)+'"/>';
-  return {svg: wrap(track+fill), label: Math.round(frac*100)+"% of goal"+(done ? ", "+st.title.toLowerCase() : "")};
+  if(done && on) col = CLR.good;
+  if(!done && cls!=="ontrack" && cls!=="cutpast" && cls!=="cutover" && cls!=="over") col = "#fff"; /* today: still eating, no verdict yet */
+  return {eat, goal, frac: Math.max(0, Math.min(1, eat/goal)), done, on, col, st};
+}
+function dayRing(ks){
+  const R = 15.5, C = 2*Math.PI*R;
+  const wrap = inner => '<svg class="wring" viewBox="0 0 36 36" aria-hidden="true">'+inner+'</svg>';
+  const v = dayVerdict(ks);
+  if(v.fut) return {svg: wrap('<circle class="wr-fut" cx="18" cy="18" r="'+R+'"/>'), label:""};
+  const track = '<circle class="wr-trk" cx="18" cy="18" r="'+R+'"/>';
+  if(!(v.eat>0)) return {svg: wrap(track), label: ks===todayStr() ? "" : "nothing logged"};
+  if(!(v.goal>0)) return {svg: wrap(track), label:""};
+  const fill = '<circle class="wr-fill" cx="18" cy="18" r="'+R+'" stroke="'+v.col+'" stroke-dasharray="'+(v.frac*C).toFixed(2)+' '+C.toFixed(2)+'"/>';
+  return {svg: wrap(track+fill), label: Math.round(v.frac*100)+"% of goal"+(v.done ? ", "+(v.on ? "on goal" : v.st.title.toLowerCase()) : "")};
 }
 let weekOff = 0; /* which week the strip shows: 0 = current, -1 = last week, ... */
 function renderWeek(){
@@ -1560,6 +1587,11 @@ function statusInfo(day){
     cls="surplus"; title="Past maintenance"; grad="linear-gradient(90deg,"+mixHex(CLR.bad, CLR.mid, .6)+","+CLR.mid+")"; /* medium: orange into yellow */
     det = Math.round(tCal-eCal).toLocaleString()+" cal to your daily target";
     if(lowP) det += " · protein "+pAte+"g of "+pGoal+"g";
+  }else if(eCal > ((goalBand(k)||{}).hi || Infinity)){
+    /* 2026.12.06-j: past the on-goal band (115% of a gain goal, 110% of maintain): the same day the
+       week squares and the heatmap count as off goal, so the dial stops calling it on track */
+    cls="over"; title="Well over target"; grad="linear-gradient(90deg,"+CLR.mid+","+mixHex(CLR.bad, CLR.mid, .6)+")";
+    det = "+"+Math.round(eCal-tCal).toLocaleString()+" cal past your "+Math.round(tCal).toLocaleString()+" target ("+Math.round(eCal/tCal*100)+"%) — the extra adds fat faster than your plan";
   }else{
     cls="ontrack"; title="On track"; grad="linear-gradient(90deg,"+mixHex(CLR.mid, CLR.good, .55)+","+CLR.good+")"; /* good: yellow-green into green */
     det = "+"+Math.round(eCal-mCal).toLocaleString()+" over "+mWord+" — gaining zone";
@@ -1590,8 +1622,10 @@ function renderZoneSheet(){
       "Below maintenance. Research: a sustained deficit around 500 cal/day can prevent lean mass gains, and undereating brings fatigue, worse sleep and stalled lifts.") +
     zrow(CLR.mid, ICONS.up, "Building", Math.round(m).toLocaleString()+" – "+Math.round(tc).toLocaleString()+" cal",
       "Past maintenance. You're in surplus territory — close the gap to hit your full gaining target.") +
-    zrow(CLR.good, ICONS.check, "On track", Math.round(tc).toLocaleString()+"+ cal",
+    zrow(CLR.good, ICONS.check, "On track", Math.round(tc).toLocaleString()+" – "+Math.round((goalBand(viewDate())||{hi:tc}).hi).toLocaleString()+" cal",
       "Daily target hit: maintenance covered plus your full surplus, for growth.") +
+    zrow(CLR.mid, ICONS.up, "Well over", "over "+Math.round((goalBand(viewDate())||{hi:tc}).hi).toLocaleString()+" cal",
+      "More than 15% past your target. The extra doesn't build muscle any faster; it adds fat. The week squares and Consistency count this day as off goal.") +
     `<div class="zonefoot">Zones come from your goals: ${Math.round(m-xw).toLocaleString()} maintenance${xw ? " + "+Math.round(xw).toLocaleString()+" workout (Apple Health)" : ""} + ${Math.round(dg.sur).toLocaleString()} surplus. The bar fills with the color of your current zone; the tick marks maintenance.<br><br>General nutrition research, not medical advice.</div>`;
 }
 
@@ -2762,8 +2796,8 @@ function adherenceStats(){
   let under = 0, over = 0, pShort = 0, run = 0;
   food.forEach(x=>{
     if(x.hit) return;
-    const g = dayGoal(x.ds), pg = dayMacGoals(x.ds).p;
-    if(g>0 && x.cal<g*0.9) under++; else if(g>0 && x.cal>g*1.1) over++;
+    const b = goalBand(x.ds), pg = dayMacGoals(x.ds).p; /* 2026.12.06-j: the shared band */
+    if(b && x.cal<b.lo) under++; else if(b && x.cal>b.hi) over++;
     if(pg>0 && x.p<pg*0.9) pShort++;
   });
   for(let i=food.length-1; i>=0 && food[i].hit; i--) run++;
@@ -2772,15 +2806,17 @@ function adherenceStats(){
     ifHit: pct==null ? null : Math.round((hit+1)/(food.length+1)*100),
     ifMiss: pct==null ? null : Math.round(hit/(food.length+1)*100)};
 }
-/* Today, live: what it takes for today to count as a hit (calories within ±10% of the
-   day's goal and protein at 90%+). */
+/* Today, live: what it takes for today to count as a hit: calories inside the shared on-goal band
+   (goalBand, 2026.12.06-j). Protein is reported alongside, but it has its own count. */
 function adherenceToday(){
-  const ds = todayStr(), g = dayGoal(ds), pg = dayMacGoals(ds).p, t = totals(ds);
-  if(!(g>0 && pg>0)) return null;
-  const lo = g*0.9, hi = g*1.1, pNeed = pg*0.9;
-  return {g, pg, cal:t.cal, p:t.p, calNeed: Math.max(0, lo-t.cal), pNeed: Math.max(0, pNeed-t.p),
-    room: hi-t.cal, over: t.cal>hi, hit: t.cal>=lo && t.cal<=hi && t.p>=pNeed};
+  const ds = todayStr(), b = goalBand(ds), pg = dayMacGoals(ds).p||0, t = totals(ds);
+  if(!b) return null;
+  const pNeed = pg*0.9;
+  return {g:b.t, lo:b.lo, hi:b.hi, pg, cal:t.cal, p:t.p, calNeed: Math.max(0, b.lo-t.cal), pNeed: pg>0 ? Math.max(0, pNeed-t.p) : 0,
+    room: b.hi-t.cal, over: t.cal>b.hi, hit: t.cal>=b.lo && t.cal<=b.hi};
 }
+/* the band in words, for captions */
+const ON_GOAL_TXT = "from maintenance up to 115% of the day's goal on a gain, 90–110% on maintain, and 75–110% of the target on a cut";
 /* Where your logged eating is taking you: the average day's balance against maintenance
    over the days adherence counts, as a weekly pace (3,500 kcal ≈ 1 lb), next to the
    plan's pace and, with a weight goal, roughly when you'd get there. */
@@ -3196,18 +3232,14 @@ function scoreDayLbl(ds){ return ds===todayStr() ? "today" : ds===addDays(todayS
 function adhSectionHTML(){
   const a = adherenceStats(), td = adherenceToday(), o = adherenceOutlook(), wu = typeof wUnit==="function" ? wUnit() : "lb";
   const pace = v => (v>=0 ? "+" : "−")+(typeof wDisp==="function" ? wDisp(Math.abs(v)) : Math.round(Math.abs(v)*10)/10).toFixed(1)+" "+wu+"/wk";
-  const cap = uiCap(`<b>Adherence</b>: logged days that hit calories within ±10% of that day's goal and protein at 90%+.`);
+  const cap = uiCap(`<b>Adherence</b>: logged days whose calories landed on goal: ${ON_GOAL_TXT}. The same count as This week and Consistency on Progress.`);
   if(a.pct===null) return cap + `<div class="woempty">No logged days in the last 2 weeks yet. Log meals and this fills in.</div>`;
   const kc = v => Math.round(v).toLocaleString();
   const sq = [uiSq("Last 14 days", a.pct+"%", a.pct, a.hit+" of "+a.n+" logged days hit")];
   if(td){
-    if(td.hit) sq.push(uiSq("Today", "Counts ✓", 100, "Today counts already ✓ — stay under "+kc(td.g*1.1)+" kcal to keep it."));
-    else if(td.over) sq.push(uiSq("Today", "Over", 0, "Today is past "+kc(td.g*1.1)+" kcal, so it won't count. Tomorrow's a fresh one."));
-    else {
-      const need = [td.calNeed>0 ? kc(td.calNeed)+" kcal" : "", td.pNeed>0 ? Math.round(td.pNeed)+" g protein" : ""].filter(Boolean);
-      const val = td.calNeed>0 ? kc(td.calNeed)+"<small> kcal</small>" : Math.round(td.pNeed)+"<small> g protein</small>";
-      sq.push(uiSq("Today needs", val, null, need.join(" and ")+" more and today counts"+(td.room>0 ? " (stay under "+kc(td.g*1.1)+" kcal)" : "")+"."));
-    }
+    if(td.hit) sq.push(uiSq("Today", "Counts ✓", 100, "Today counts already ✓ — stay under "+kc(td.hi)+" kcal to keep it."+(td.pNeed>0 ? " "+Math.round(td.pNeed)+" g protein still to go." : "")));
+    else if(td.over) sq.push(uiSq("Today", "Over", 0, "Today is past "+kc(td.hi)+" kcal, so it won't count. Tomorrow's a fresh one."));
+    else sq.push(uiSq("Today needs", kc(td.calNeed)+"<small> kcal</small>", null, kc(td.calNeed)+" kcal more and today counts (stay under "+kc(td.hi)+" kcal)."+(td.pNeed>0 ? " Protein: "+Math.round(td.pNeed)+" g to go." : "")));
   }
   if(a.run>=2) sq.push(uiSq("In a row", a.run+"<small> days</small>", null, a.run+" hits in a row. Keep it going."));
   sq.push(uiSq("Next day", a.ifHit+"%<small> or "+a.ifMiss+"%</small>", null, "if your next logged day hits, or misses"));
@@ -3321,7 +3353,7 @@ function paintZoneArc(st){
   }
   const zn = document.getElementById("zoneName");
   if(zn) zn.textContent = ({deficit:"DEFICIT", surplus:"PAST MAINTENANCE", ontrack:"ON TRACK", unset:"SET YOUR GOAL",
-    cutlow:"WELL UNDER TARGET", cutover:"OVER TARGET", cutpast:"PAST MAINTENANCE"})[st.cls] || ""; /* 2026.12.04-c: the cut's zones */
+    cutlow:"WELL UNDER TARGET", cutover:"OVER TARGET", cutpast:"PAST MAINTENANCE", over:"WELL OVER TARGET"})[st.cls] || ""; /* 2026.12.04-c: the cut's zones */
   const sp = document.getElementById("statusPill");
   if(sp) sp.setAttribute("aria-label", st.title+": "+Math.round(f*100)+"% of your goal. What the colors mean");
 }

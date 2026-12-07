@@ -26,8 +26,8 @@
 <link rel="preload" href="fonts/poppins-latin-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-700.woff2" as="font" type="font/woff2" crossorigin>
 <!-- 2026.12.04-j: Light / Dark / Auto, set before the page draws so a dark phone never flashes white -->
-<script src="js/theme.js?v=2026.12.06-i"></script>
-<link rel="stylesheet" href="styles.css?v=2026.12.06-i">
+<script src="js/theme.js?v=2026.12.06-j"></script>
+<link rel="stylesheet" href="styles.css?v=2026.12.06-j">
 </head>
 <body>
 <div id="app">
@@ -403,6 +403,12 @@
     <div id="progOverview">
       <div class="punit" data-pid="body">
         <div class="card bodycard">
+          <!-- 2026.12.06-j: the Progress header panel swipes, like a deck of three cards in the Diary's style:
+               Weight (the weight panel), Energy (this week's eating against your burn and the on-goal band,
+               a ring of the week's days, and what the scale says) and Macros (three rings for the week's
+               protein, carbs and fat). The slider under them names the pages and follows your finger. -->
+          <div class="pgr" id="progPager" aria-label="Your progress">
+          <div class="pgr-pg" id="pgrWeight" role="tabpanel" aria-labelledby="pgrTabW">
           <div class="cardttl"><span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 7h12l2.2 13H3.8L6 7z"/><path d="M9 10.5V6a3 3 0 0 1 6 0v4.5"/></svg></span><b>Weight</b><span class="pill nosign" id="roadPill" style="margin-left:auto;font-size:11px;font-weight:700;">Lean Bulk</span></div>
           <!-- 2026.12.06-b: the weight panel redesign. A liquid gauge fills toward your target (its colour is
                your status), the ring around it lights a segment for each day you weighed in this week, the
@@ -454,6 +460,32 @@
               <div id="trajPct"></div>
             </div>
           </div><!-- /bodyhero -->
+          </div><!-- /pgrWeight -->
+          <div class="pgr-pg" id="pgrEnergy" role="tabpanel" aria-labelledby="pgrTabE">
+            <div class="cardttl"><span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 3.5 5 5.5 5 10a5 5 0 0 1-10 0c0-2.4 1.2-3.9 2.5-5 .3 1.6 1 2.6 2 3 0-3 .2-5.3.5-8z"/></svg></span><b>Energy</b><span class="pill nosign" id="egRange" style="margin-left:auto;font-size:11px;font-weight:700;">This week</span></div>
+            <div class="eg-top">
+              <svg class="eg-dial" id="egDial" viewBox="0 0 240 200" aria-hidden="true"></svg>
+              <div class="eg-mid"><span class="eg-lbl" id="egLbl">Eaten a day</span><b class="eg-num" id="egAvg">–</b><span class="eg-sub" id="egSub"></span></div>
+            </div>
+            <div class="wt-tiles nosign" id="egTiles"></div>
+            <div class="wtrack-note" id="egNote"></div>
+          </div><!-- /pgrEnergy -->
+          <div class="pgr-pg" id="pgrMacros" role="tabpanel" aria-labelledby="pgrTabM">
+            <div class="cardttl"><span class="sicon sm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/></svg></span><b>Macros</b><span class="pill nosign" id="mcRange" style="margin-left:auto;font-size:11px;font-weight:700;">This week</span></div>
+            <div class="mcr-top">
+              <svg class="mc-rings" id="mcRings" viewBox="0 0 200 200" aria-hidden="true"></svg>
+              <div class="eg-mid"><span class="eg-lbl">Protein a day</span><b class="eg-num" id="mcP">–</b><span class="eg-sub" id="mcPSub"></span></div>
+            </div>
+            <div class="wt-tiles mc-tiles nosign" id="mcTiles"></div>
+            <div class="wtrack-note" id="mcNote"></div>
+          </div><!-- /pgrMacros -->
+          </div><!-- /pgr -->
+          <div class="pgr-tabs" id="progTabs" role="tablist" aria-label="Progress pages">
+            <i class="pgr-thumb" id="pgrThumb" aria-hidden="true"></i>
+            <button type="button" role="tab" id="pgrTabW" aria-controls="pgrWeight" aria-selected="true" data-pg="0">Weight</button>
+            <button type="button" role="tab" id="pgrTabE" aria-controls="pgrEnergy" aria-selected="false" tabindex="-1" data-pg="1">Energy</button>
+            <button type="button" role="tab" id="pgrTabM" aria-controls="pgrMacros" aria-selected="false" tabindex="-1" data-pg="2">Macros</button>
+          </div>
         </div><!-- /card bodycard (hero) -->
         <div class="card pg-details" style="margin-top:0">
 
@@ -1323,18 +1355,18 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.06-i"></script>
-<script src="js/app.js?v=2026.12.06-i"></script>
-<script src="js/gestures.js?v=2026.12.06-i"></script>
-<script src="js/autopilot.js?v=2026.12.06-i"></script>
-<script src="js/health.js?v=2026.12.06-i"></script>
-<script src="js/meals.js?v=2026.12.06-i"></script>
-<script src="js/combos.js?v=2026.12.06-i"></script>
-<script src="js/supps.js?v=2026.12.06-i"></script>
-<script src="js/workouts.js?v=2026.12.06-i"></script>
-<script src="js/drinks.js?v=2026.12.06-i"></script>
-<script src="js/assistant.js?v=2026.12.06-i"></script>
-<script src="js/talk.js?v=2026.12.06-i"></script>
-<script src="js/boot.js?v=2026.12.06-i"></script>
+<script src="js/core.js?v=2026.12.06-j"></script>
+<script src="js/app.js?v=2026.12.06-j"></script>
+<script src="js/gestures.js?v=2026.12.06-j"></script>
+<script src="js/autopilot.js?v=2026.12.06-j"></script>
+<script src="js/health.js?v=2026.12.06-j"></script>
+<script src="js/meals.js?v=2026.12.06-j"></script>
+<script src="js/combos.js?v=2026.12.06-j"></script>
+<script src="js/supps.js?v=2026.12.06-j"></script>
+<script src="js/workouts.js?v=2026.12.06-j"></script>
+<script src="js/drinks.js?v=2026.12.06-j"></script>
+<script src="js/assistant.js?v=2026.12.06-j"></script>
+<script src="js/talk.js?v=2026.12.06-j"></script>
+<script src="js/boot.js?v=2026.12.06-j"></script>
 </body>
 </html>

@@ -113,6 +113,8 @@
     active=false; locked=false;
     if(busy()||e.touches.length!==1) return;
     if(e.target.closest("input,textarea,select")) return;
+    /* 2026.12.06-j: on the Progress panel's second or third page a swipe right turns the page back */
+    const pgr=e.target.closest(".pgr"); if(pgr && pgr.scrollLeft>4) return;
     const t=e.touches[0];
     /* 2026.09.24-x: no history = nowhere to go back to, so don't engage at all —
        the view stays put (bounces back) instead of sliding into a black void */
