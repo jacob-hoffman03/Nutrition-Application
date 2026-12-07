@@ -66,7 +66,15 @@ const has = s => css.indexOf(s) >= 0;
   ok(!$("roadPill").querySelector(".neg"), "the plan pill never gets a chip inside it");
   ok(!$("roadNetVal").querySelector(".neg") && $("roadNetVal").closest(".nosign"), "the change tile colours itself (no chip inside it)");
   ev(`document.getElementById("stAvgCal").textContent = "+5.0 lb"`); await tick();
-  ok(!!$("stAvgCal").querySelector(".sgn-pos"), "any later repaint gets its signed numbers coloured too");
+  ok(!!$("stAvgCal").querySelector(".neg"), "any later repaint gets its signed numbers wrapped too");
+  /* 2026.12.06-p: the colour follows the plan: a loss is progress on a cut */
+  ev(`window.__sp = S.goals.surplus; S.goals.surplus = -500; document.getElementById("stAvgCal").textContent = "−0.8 lb"`); await tick();
+  ok(!!$("stAvgCal").querySelector(".sgn-pos"), "on a cut, −0.8 lb reads as progress (green)");
+  ev(`S.goals.surplus = 300; paintSigned()`);
+  ok(!!$("stAvgCal").querySelector(".sgn-neg"), "switch to a gain and the same number turns red, without a redraw");
+  ev(`S.goals.surplus = 0; paintSigned()`);
+  ok(!!$("stAvgCal").querySelector(".sgn-0") && !$("stAvgCal").querySelector(".sgn-pos, .sgn-neg"), "maintaining: no colour either way");
+  ev(`S.goals.surplus = window.__sp; paintSigned()`);
   ev(`S.weights = []; save(); renderAll()`); await tick();
 
   console.log("Profile: your photo and name sit on the Your plan panel; About you tucks under it");

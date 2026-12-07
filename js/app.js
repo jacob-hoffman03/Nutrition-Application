@@ -850,7 +850,12 @@ function renderDayPlan(){
   dpMeals = [].concat.apply([], dpRows);
   if(dp.need==="goal"){ sub.textContent = "Set your goal on the Goals page and Fuel builds your day around it."; tg.style.display = "none"; body.style.display = "none"; return; }
   if(dp.need==="foods"){ sub.textContent = "Add at least 3 foods and Fuel builds your day from them."; tg.style.display = "none"; body.style.display = "none"; return; }
-  if(dp.done || !dpMeals.length){ sub.textContent = "Today's calories are covered."; tg.style.display = "none"; body.style.display = "none"; return; }
+  /* 2026.12.06-p: "covered" showed with 883 kcal left, because every meal already had food in it */
+  if(dp.done || !dpMeals.length){
+    const left = dp.K!=null ? dp.K : Math.round(dp.K0||0);
+    sub.textContent = left >= 150 ? left.toLocaleString()+" kcal left today. Every meal has food in it: a snack from your foods closes the gap."
+      : left < -150 ? "You're past today's target." : "Today's calories are covered.";
+    tg.style.display = "none"; body.style.display = "none"; return; }
   tg.style.display = "";
   const short = dp.K - dp.total.kcal;
   sub.textContent = "Plans "+Math.round(dp.total.kcal).toLocaleString()+" kcal for the "+dp.K.toLocaleString()+" you have left · "+Math.round(dp.total.p)+" g protein"+(dp.P>0 ? " ("+dp.P+" g to go)" : "")+
@@ -1708,6 +1713,10 @@ function trendState(){
   }
   const conf = (wt.n>=4 && wt.spanD>=14) ? "solid" : "sparse";
   return {dir, vsGoal, conf, rateWk, spanD: wt.spanD, n: wt.n};
+}
+/* 2026.12.06-p: how many weeks the trend reads (2 to 4): labels said "4-week trend" from day 15 */
+function trendWeeks(tr){ tr = tr || trendState(); return Math.max(2, Math.min(4, Math.round((tr.spanD||0)/7))); }
+function trendWeeksLbl(tr){ return trendWeeks(tr)+"-week trend";
 }
 /* Projected arrival at the weight goal at the current trend pace. Returns {ok:true,
    etaDate, etaDs, etaWeeks, wkLo, wkHi, rangeTxt, paceWarn, rateWk, toGo} or
@@ -2825,6 +2834,8 @@ function weekGrade(days, tots){
   });
   const wsum = parts.reduce((a,p)=>a+p.w, 0);
   if(!wsum) return null;
+  /* 2026.12.06-p: a grade needs 3 finished days. One under-target Monday made the whole week an F */
+  if(Math.max.apply(null, parts.map(p=>p.n)) < 3) return null;
   const score = Math.round(parts.reduce((a,p)=>a+p.pct*p.w, 0)/wsum);
   return {score, letter:gradeLetter(score), parts};
 }
@@ -2927,7 +2938,7 @@ function paintEnergyPage(days, tots){
   const rate = v => v==null ? "–" : fmtRate(v)+"<small> "+wu+"/wk</small>";
   $("egTiles").innerHTML =
     '<div class="wt-tile" data-t="'+(exp==null ? "" : (Math.sign(Math.round(exp*10))===Math.sign(Math.round(plan*10)) ? "good" : "warn"))+'"><em>Eating</em><b>'+rate(exp)+'</b><span>vs your burn</span></div>'+
-    '<div class="wt-tile" data-t="'+(tr.conf==="solid" ? tone(scale, exp) : "")+'"><em>Scale</em><b>'+rate(scale)+'</b><span>'+(scale==null ? "log weigh-ins" : "4-week trend")+'</span></div>'+
+    '<div class="wt-tile" data-t="'+(tr.conf==="solid" ? tone(scale, exp) : "")+'"><em>Scale</em><b>'+rate(scale)+'</b><span>'+(scale==null ? "log weigh-ins" : trendWeeksLbl(tr))+'</span></div>'+
     '<div class="wt-tile"><em>Burn</em><b>'+(burn>0 ? Math.round(burn).toLocaleString() : "–")+'</b><span>kcal a day</span></div>';
   /* one line: does your log explain the scale? (the same energy balance Autopilot learns from) */
   const note = $("egNote");
@@ -3090,7 +3101,10 @@ document.getElementById("calCheckInfo").onclick = ()=>openInfo("calcheck");
 var wtSlot = "am";
 function paintWtSlotSeg(){ document.querySelectorAll("#wtSlotSeg .segbtn").forEach(b=> b.classList.toggle("on", b.dataset.s===wtSlot)); }
 function wtSlotDefault(k){
-  const hasAM = (S.weights||[]).some(p=>p.d===k), hasPM = (S.pmWeights||[]).some(p=>p.d===k);
+  /* 2026.12.06-p: a weight typed on About you isn't a morning weigh-in, and today before noon is
+     still morning (a second reading replaces the first) */
+  const hasAM = (S.weights||[]).some(p=>p.d===k && p.src!=="profile"), hasPM = (S.pmWeights||[]).some(p=>p.d===k);
+  if(k===todayStr() && new Date().getHours()<12) return "am";
   return (hasAM && !hasPM) ? "pm" : "am";
 }
 document.querySelectorAll("#wtSlotSeg .segbtn").forEach(b=> b.onclick = ()=>{ wtSlot = b.dataset.s; paintWtSlotSeg(); });
@@ -3221,7 +3235,7 @@ function paintWeeklyReview(){
     /* 2026.12.06-o: the same 4-week trend as the weight panel, Energy and Close day (it showed a 7-day
        change labelled per week, so the same screen could read +1.0 here and +0.8 above it) */
     (function(){ const tr = trendState(), v = tr.conf==="solid" ? tr.rateWk : null;
-      return uiSq("Weight trend", v==null ? "—" : fmtRate(v)+"<small> "+wu+"/wk</small>", null, v==null ? "needs 2+ weeks of weigh-ins" : "4-week trend"); })(),
+      return uiSq("Weight trend", v==null ? "—" : fmtRate(v)+"<small> "+wu+"/wk</small>", null, v==null ? "needs 2+ weeks of weigh-ins" : trendWeeksLbl()); })(),
     r.best ? uiSq("Best day", r.best.d+"<small> "+r.best.pct+"%</small>", null, "worst "+r.worst.d+" "+r.worst.pct+"%") : "",
     r.pace ? uiSq("Goal "+wDisp(S.goals.weight).toFixed(0)+" "+wu, "≈"+esc(String(r.pace.etaDate)), null, "at this week's pace") : ""
   ].join("");
@@ -3452,7 +3466,11 @@ function paintWtHero(gs, p, cur, start, g, pct){
     }).join("");
   } else days.forEach(d => { if(have[d.k]) n++; });
   const wi = document.getElementById("roadWiVal"); if(wi) wi.textContent = n + "/7";
-  const wiT = document.getElementById("wtTileWi"); if(wiT) wiT.setAttribute("data-t", n >= 5 ? "good" : n >= 3 ? "warn" : "bad");
+  /* 2026.12.06-p: judged against the days that have passed, not all 7: "2/7" on a Tuesday morning is
+     every chance so far, and read red. Today only counts once you've weighed in. */
+  const T = todayStr(), first = Object.keys(have).sort()[0] || T; /* days before your first weigh-in weren't chances */
+  const chances = days.filter(d => d.k >= first && (d.k < T || (d.k===T && have[d.k]))).length;
+  const wiT = document.getElementById("wtTileWi"); if(wiT) wiT.setAttribute("data-t", !chances ? "" : n >= Math.ceil(chances*5/7) ? "good" : n >= Math.ceil(chances*3/7) ? "warn" : "bad");
   /* the track: start → target, your pin, milestone ticks, and where the plan says you'd be */
   const fill = document.getElementById("roadTrackFill"), pin = document.getElementById("roadPin"), tick = document.getElementById("roadPlanTick"), note = document.getElementById("roadPlanNote");
   const pos = Math.max(0, Math.min(100, lvl));
@@ -3472,6 +3490,9 @@ function paintWtHero(gs, p, cur, start, g, pct){
       const ahead = (cur - plan)*gs.dir, a = wDisp(Math.abs(ahead)).toFixed(1);
       if(Math.abs(ahead) < 0.2){ t = "Right where your plan expects"; k = "good"; }
       else if(ahead > 0){ t = a + " " + wu + " ahead of plan"; k = "good"; }
+      /* 2026.12.06-p: the chip judges your pace now, this line where you are against the plan's line;
+         "On pace" beside "1.1 lb behind plan" read as a contradiction, so say both halves */
+      else if(st.k==="good"){ t = a + " " + wu + " behind plan so far, at a pace that matches it now"; k = ""; }
       else { t = a + " " + wu + " behind plan"; k = "warn"; }
     } else if(gs.planNote) { t = gs.planNote.split(". ")[0] + "."; k = "warn"; }
     note.textContent = t; note.setAttribute("data-t", k);
@@ -3737,7 +3758,9 @@ function readProfile(){
      the profile field. Editing any other field leaves weigh-ins untouched. */
   if(p.weightLb>0 && Math.abs(p.weightLb-oldW)>=0.05){
     const t = todayStr(), w = met ? Math.round(p.weightLb*100)/100 : Math.round(p.weightLb*10)/10;
-    S.weights = (S.weights||[]).filter(x=>x.d!==t); S.weights.push({d:t, w});
+    /* 2026.12.06-p: marked as typed, so the day's first real weigh-in replaces it instead of being
+       filed as a night weight (a new user's first scale reading went to Night) */
+    S.weights = (S.weights||[]).filter(x=>x.d!==t); S.weights.push({d:t, w, src:"profile"});
     syncWeightFromLog(w, t);
   }
 }
@@ -4107,7 +4130,7 @@ function infoContent(k){
     + `<div class="irow"><b>Data match:</b> what you log and weigh is checked against that number. Over 3 weeks, what you ate minus how your weight moved shows what you really burn. When the two add up, your goal moves toward your data (Calorie Goal › How it's set › Adjust from my data).</div>
        <div class="irow"><b>Weight:</b> your goal uses the average of your weigh-ins over 7 days, so one salty or dehydrated morning doesn't move it. A reading far from the ones around it (a typo, travel) is held until your next weigh-in backs it up, or you tap It's right.</div>
        <div class="irow"><b>Days logged in full:</b> a day counts when it's logged start to finish. Partly logged days are left out, so a missed snack can't make it look like you burn less.</div>
-       <div class="irow"><b>When they don't add up:</b> if your log says you burn less than your body does at rest, some food probably isn't logged, or the scale moved for another reason (water, creatine, a new scale). Your goal then stays on your stats.</div>
+       <div class="irow"><b>When they don't add up:</b> if your log says you burn less than you would on a day sitting still (your resting burn × 1.2), some food probably isn't logged, or the scale moved for another reason (water, creatine, a new scale). Your goal then stays on your stats.</div>
        <div class="irow"><b>Activity:</b> pick the level that matches a usual week. With Apple Health, your watch's measured burn shows under it. Watch calorie estimates can be off by about a quarter, so it's a check, not the answer.</div>`};
   if(k==="goaldetail"){
     const g = S.goals, fg = g.formula || formulaGoal(), tot = goalTotal();
@@ -4178,9 +4201,9 @@ function infoContent(k){
   if(k==="bloat") return {t:"Bloat", b: bloatSectionHTML()};
   if(k==="badges") return {t:"Food badges", b:
     `<div class="irow">A small tag under a food's name says what it's good for. Only the tags that fit show.</div>
-     <div class="irow"><b>Bulk</b>: energy-dense food that helps you hit your surplus (under 35% of its calories from protein).</div>
-     <div class="irow"><b>Lean</b>: protein-forward (30%+ of calories from protein, under 35% from fat).</div>
-     <div class="irow"><b>Fiber</b>: 3 g+ fiber per serving, keeps digestion moving on a bulk.</div>`};
+     <div class="irow"><b>High protein</b>: 30%+ of its calories from protein, under 35% from fat, and 10 g+ a serving.</div>
+     <div class="irow"><b>Calorie-dense</b>: 2.5+ kcal a gram (nuts, pizza, bars). Easy calories on a gain; easy to overshoot on a cut.</div>
+     <div class="irow"><b>Fiber</b>: 3 g+ fiber per serving. Keeps you full and digestion moving.</div>`};
   if(k==="schedule") return {t:"Work schedule", b:
     `<div class="irow"><b>Settings › Work schedule</b> sets which weekdays are work days — tap a day to select it, flip the switch to mark it work or off. Meal times are learned <b>separately</b> for work days and days off, so your "usual lunch" follows the right schedule.</div>
      <div class="irow">Past meal times keep the schedule they were learned under. The Work day / Day off pill on the diary is a one-day override — it never changes the weekly schedule.</div>
@@ -4631,6 +4654,18 @@ function mNutrG(ds, canon){ /* grams of a nutrient for the day */
   })));
   return v;
 }
+/* 2026.12.06-p: a "stay under" medal needs two things the month test found missing:
+   - the foods have to carry label data. Foods made with only calories and macros read 0 g of sugar
+     and 0 mg of sodium, and earned Low Sugar Day and Salt Smart without anything being tracked. A
+     food counts as labelled when it lists any nutrient row; most of the day's calories must be.
+   - the day has to be over: closed, or dinner logged in the evening. "Under 15 g of sugar" was
+     earned at breakfast. */
+function mLabelled(ds){
+  const d=S.days[ds]; let all=0, lab=0;
+  if(d) FOOD_MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{ const k=+e.cal||0; all+=k; if((e.nutrs||[]).length) lab+=k; }));
+  return all>0 && lab/all>=0.6;
+}
+function mDayEnded(ds){ return dayEnded(ds); } /* the dial's rule (core.js) */
 function mCalPct(ds){ const g=dayGoal(ds); return g>0 ? totals(ds).cal/g*100 : 0; }
 function mStreak(pred){ /* consecutive days; today may still be in progress.
    2026.10.08-f: locked days are neutral skips — neither counted nor breaking. */
@@ -4719,7 +4754,7 @@ defTiered({id:"photo", name:"Food Paparazzi", cat:"photo", icon:"camera", kind:"
   tiers:[[1,"common"],[5,"rare"]],
   test:v=>mPhotoCount(todayStr())>=v, prog:v=>({v:mPhotoCount(todayStr()), t:v})});
 defMedal({id:"sugar-1", name:"Sugar Smart", goal:"under sugar target", cat:"goal", icon:"target", rarity:"uncommon",
-  desc:"Stay under 50g of sugar for the day.", test:()=>mDayHasLog(todayStr())&&mNutrG(todayStr(),"Total Sugars")<=50,
+  desc:"Stay under 50g of sugar for the day.", test:()=>{ const t=todayStr(); return mDayHasLog(t)&&mLabelled(t)&&mDayEnded(t)&&mNutrG(t,"Total Sugars")<=50; },
   prog:()=>({v:Math.round(mNutrG(todayStr(),"Total Sugars")), t:50, invert:true})});
 defMedal({id:"macros-1", name:"Macro Master", goal:"all macros ±15%", cat:"goal", icon:"spark", rarity:"legendary",
   desc:"Land protein, carbs, and fat all within 15% of target.",
@@ -4741,12 +4776,12 @@ defMedal({id:"green-1", name:"Green Day", goal:"fiber + water 100%", cat:"fiber"
 defMedal({id:"carbs-1", name:"Carb Loader", goal:"80% carbs", cat:"goal", icon:"chart", rarity:"common",
   desc:"Hit 80% of your carb target.", test:()=>{ const t=S.goals.carbs; return t>0&&totals(todayStr()).c>=t*0.8; }});
 defMedal({id:"fat-1", name:"Fat in Check", goal:"fat ≤110%", cat:"goal", icon:"chart", rarity:"common",
-  desc:"Keep fat at or under 110% of target.", test:()=>{ const t=S.goals.fat; return t>0&&totals(todayStr()).f<=t*1.1&&mDayHasLog(todayStr()); }});
+  desc:"Keep fat at or under 110% of target.", test:()=>{ const t=S.goals.fat, k=todayStr(); return t>0&&totals(k).f<=t*1.1&&mDayHasLog(k)&&mDayEnded(k); }});
 defMedal({id:"bigpro-1", name:"Protein Machine", goal:"150g protein", cat:"protein", icon:"bolt", rarity:"epic",
   desc:"Eat 150g of protein in a day.", test:()=>totals(todayStr()).p>=150,
   prog:()=>({v:Math.round(totals(todayStr()).p), t:150})});
 defMedal({id:"nosugar-1", name:"Low Sugar Day", goal:"≤15g sugar", cat:"goal", icon:"leaf", rarity:"rare",
-  desc:"Keep total sugar at or under 15g.", test:()=>mDayHasLog(todayStr())&&mNutrG(todayStr(),"Total Sugars")<=15});
+  desc:"Keep total sugar at or under 15g.", test:()=>{ const t=todayStr(); return mDayHasLog(t)&&mLabelled(t)&&mDayEnded(t)&&mNutrG(t,"Total Sugars")<=15; }});
 defMedal({id:"doubleday-1", name:"Double Down", goal:"6+ foods", cat:"variety", icon:"grid", rarity:"common",
   desc:"Log 6 or more foods in a day.", test:()=>{ let n=0; const d=S.days[todayStr()]; if(d) FOOD_MEALS.forEach(m=>n+=((d.meals||{})[m]||[]).length); return n>=6; }});
 
@@ -4821,8 +4856,9 @@ defMedal({id:"profile-1", name:"All Set", goal:"complete About you", cat:"first"
   /* 2026.12.04-k: the profile that sets your goal (it used to need a name and a photo, which no setup step asks for) */
   desc:"Fill in About you: sex, age, height, weight and activity.", test:()=>profileReady()});
 defMedal({id:"adherence-1", name:"Locked In", goal:"80% adherence", cat:"streak", icon:"heart", rarity:"epic", kind:"life",
-  desc:"Reach 80% adherence over the last 14 days.",
-  test:()=>{ try{ return (adherenceStats().pct||0)>=80; }catch(e){ return false; } },
+  desc:"Reach 80% adherence over the last 14 days, with 10 or more of them logged.",
+  /* 2026.12.06-p: it was earned on day one (one logged day on goal is 100%) */
+  test:()=>{ try{ const a=adherenceStats(); return a.n>=10 && (a.pct||0)>=80; }catch(e){ return false; } },
   prog:()=>{ try{ const p=adherenceStats().pct; return p==null?null:{v:p, t:80}; }catch(e){ return null; } }});
 defMedal({id:"earlyweek-1", name:"Early Bird Week", goal:"3 early mornings", cat:"time", icon:"sun", rarity:"rare", kind:"life",
   desc:"Log before 8am on 3 of the last 7 days.",
@@ -4838,7 +4874,7 @@ defMedal({id:"monthstart-1", name:"Fresh Start", goal:"log on the 1st", cat:"fir
   desc:"Log food on the 1st of a month.", test:()=>{ for(const k in (S.days||{})) if(k.slice(8)==="01"&&mDayHasLog(k)) return true; return false; }});
 defMedal({id:"sodium-1", name:"Salt Smart", goal:"3-day low sodium", cat:"streak", icon:"heart", rarity:"uncommon", kind:"life",
   desc:"Stay under 2,300mg sodium 3 days in a row.",
-  test:()=>mStreak(ds=>mDayHasLog(ds)&&mNutrG(ds,"Sodium")<=2.3)>=3});
+  test:()=>mStreak(ds=>mDayHasLog(ds)&&mLabelled(ds)&&mDayEnded(ds)&&mNutrG(ds,"Sodium")<=2.3)>=3});
 defMedal({id:"proweek-1", name:"Protein Week", goal:"7-day protein avg", cat:"protein", icon:"bolt", rarity:"rare", kind:"life",
   desc:"Average your protein target or better over 7 days.",
   test:()=>{ if(!(S.goals.protein>0)) return false; let s=0,n=0,tg=0; for(let i=0;i<7;i++){ const ds=addDays(todayStr(),-i); if(isLocked(ds)) continue; if(mDayHasLog(ds)){ s+=totals(ds).p; tg+=dayMacGoals(ds).p||S.goals.protein; n++; } } return n>=5&&s>=tg; }}); /* 2026.12.02-ae: against each day's own target */
@@ -4921,6 +4957,9 @@ function medalToast(list){
   if(!box||!live) return;
   const showing=box.classList.contains("show");
   mtList=showing?list.concat(mtList.filter(m=>list.indexOf(m)<0)):list.slice();
+  /* 2026.12.06-p: tiers of one medal earned together name the top one ("Mad Scientist", not three
+     of them: 1, 5 and 15 custom foods on a new user's first day). All of them are still in the case. */
+  mtList=mtList.filter(m=>!mtList.some(o=>o!==m&&mFam(o)===mFam(m)&&MDEF.indexOf(o)>MDEF.indexOf(m)));
   const head=mtList.find(m=>m.id==="crown")||mtList.slice().sort((a,b)=>RORDER.indexOf(b.rarity)-RORDER.indexOf(a.rarity))[0];
   const R=RARITY[head.rarity]||RARITY.common, rest=mtList.filter(m=>m!==head);
   const names=a=>a.length<=1?a.join(""):a.slice(0,-1).join(", ")+" and "+a[a.length-1];
@@ -5369,7 +5408,7 @@ function bodyMatch(){
   if(ready && cb.D!=null){
     const sub = cb.state==="ok"
       ? "From what you ate and how your weight moved. " + (on ? "Your goal uses "+Math.round(cb.w*100)+"% of the difference: "+(cb.adj>=0 ? "+" : "−")+Math.abs(cb.adj)+" kcal." : "Not used: Adjust from my data is off (Calorie Goal).")
-      : cb.state==="low" ? "Less than your body burns at rest ("+cb.lo.toLocaleString()+" kcal), so some food probably isn't logged, or your weight moved for another reason (water, creatine, a new scale). Your goal stays on your stats."
+      : cb.state==="low" ? "Less than you'd burn on a day sitting still ("+cb.lo.toLocaleString()+" kcal, your resting burn × 1.2), so some food probably isn't logged, or your weight moved for another reason (water, creatine, a new scale). Your goal stays on your stats."
       : "Far more than your stats say: some food may be logged twice, or you're losing water weight. Your goal stays on your stats.";
     rows.push({lvl: cb.state==="ok" ? "ok" : "warn", t:"Your data says", v:kc(cb.D), s:sub});
   } else if(ready && cb.state==="shift" && cb.shift){
@@ -6434,8 +6473,17 @@ document.querySelectorAll(".xrow").forEach(function(r){
    wraps standalone signed numbers (−25.5, -1,254, +150). Skips dates
    (2026-10-05), ranges (5-10, +100–150), SVG, scripts, inputs, and
    already-wrapped nodes, so it is idempotent across re-renders. */
+/* 2026.12.06-p: the colour follows your plan, not the sign. Signed numbers here are weight and
+   calorie balance, so on a cut −0.8 lb/wk and −892 kcal are progress (green) and on a gain +0.8 is.
+   Maintaining has no good direction, so they stay uncoloured. It read red for every loss before. */
+function signDir(){ var sp = +((typeof S!=="undefined" && S.goals) || {}).surplus || 0; return sp<0 ? -1 : sp>0 ? 1 : 0; }
+function signCls(txt, dir){ var neg = txt[0]==="−" || txt[0]==="-"; return !dir ? "sgn-0" : ((neg ? -1 : 1)===dir ? "sgn-pos" : "sgn-neg"); }
 function paintSigned(root){
-  var r = root || document.body;
+  var r = root || document.body, dir = signDir();
+  /* numbers painted under an earlier plan follow a change of plan */
+  r.querySelectorAll && r.querySelectorAll("span.neg.sgn-pos, span.neg.sgn-neg, span.neg.sgn-0").forEach(function(sp){
+    var want = signCls(sp.textContent, dir); if(!sp.classList.contains(want)){ sp.classList.remove("sgn-pos","sgn-neg","sgn-0"); sp.classList.add(want); }
+  });
   var walker = document.createTreeWalker(r, NodeFilter.SHOW_TEXT, {
     acceptNode: function(n){
       var v = n.nodeValue;
@@ -6457,7 +6505,7 @@ function paintSigned(root){
     re.lastIndex = 0;
     while((m = re.exec(txt))){
       found = true;
-      var cls = (m[2][0]==="−" || m[2][0]==="-") ? "sgn-neg" : "sgn-pos";
+      var cls = signCls(m[2], dir);
       out += esc(txt.slice(last, m.index)) + m[1] + '<span class="neg '+cls+'">' + esc(m[2]) + "</span>";
       last = m.index + m[0].length;
     }

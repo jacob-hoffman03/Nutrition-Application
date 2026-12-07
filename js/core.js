@@ -153,6 +153,14 @@ function dayMacGoals(ds){
    Today's half-logged day used to count as a full day, so every average (weekly kcal, protein,
    sodium, adherence, day-by-day charts) sagged each morning and recovered by night. */
 function dayDone(ds){ return ds < todayStr() || !!(((S.days||{})[ds]||{}).closed); }
+/* 2026.12.06-p: done, or today with dinner logged in the evening. "How did today go" verdicts (the
+   dial's "well under target", the "stay under" medals) use it: at 10:40 pm on 65% of a cut the dial
+   still said "On track", while the same day read "well under target" the next morning. */
+function dayEnded(ds){
+  if(dayDone(ds)) return true;
+  const d = (S.days||{})[ds];
+  return ds===todayStr() && new Date().getHours()>=19 && !!(d && ((d.meals||{}).dinner||[]).length);
+}
 /* 2026.12.02-n: stamping day goals can never block a save. The one-time setup saves at the
    bottom of this file run before app.js has loaded, and stampDayGoals() calls goalTotal() from
    app.js. On fresh storage (a new home-screen app, cleared Safari data, an import into a new
@@ -278,7 +286,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.06-o";
+const APP_VERSION = "2026.12.06-p";
 
 /* ============ ASK SHEET (2026.12.04-k) ============
    The app's own question and notice, as a bottom sheet, in place of the browser's confirm(),
@@ -1314,12 +1322,17 @@ function fmtAmount(f, serv, opts){
    Gray = doesn't qualify. Bulk = energy-dense food that helps hit the surplus
    (protein under 35% of calories). Lean = protein-forward (30%+ of cal from protein,
    fat under 35%). Fiber = 3g+ per serving (supports digestion on a bulk). */
+/* 2026.12.06-p: tags that say what a food is, whatever your goal. "Bulk" was any food under 35% protein,
+   so an apple, broccoli and coffee read "Bulk" on a cut, and broccoli was Bulk and Lean at once.
+   - Calorie-dense: 2.5+ kcal a gram (nuts, pizza, bars); 300+ kcal a serving when grams are unknown
+   - High protein: 30%+ of calories from protein, under 35% from fat, and 10 g+ a serving
+   (the keys stay bulk / lean for older callers) */
 function foodBadges(f){
   var none={bulk:false,lean:false,fiber:false};
   if(!f || !(f.cal>0)) return none;
-  var pc=(f.p||0)*4, fc=(f.f||0)*9, cal=f.cal;
-  var bulk = pc/cal < 0.35;
-  var lean = pc/cal >= 0.30 && fc/cal <= 0.35;
+  var pc=(f.p||0)*4, fc=(f.f||0)*9, cal=f.cal, g=foodGrams(f);
+  var bulk = g>0 ? cal/g >= 2.5 : cal >= 300;
+  var lean = pc/cal >= 0.30 && fc/cal <= 0.35 && (f.p||0) >= 10;
   var fib=0; (f.nutrs||[]).forEach(function(n){ if(/fiber/i.test(n.n||"")) fib += n.amt||0; });
   return {bulk:bulk, lean:lean, fiber:fib>=3};
 }
@@ -1327,8 +1340,8 @@ function foodBadges(f){
    Food badges sheet to read, and a theme pass had turned all three colours grey. */
 function foodBadgeHTML(f){
   var b = foodBadges(f), t = [];
-  if(b.bulk) t.push('<i class="fb b-bulk">Bulk</i>');
-  if(b.lean) t.push('<i class="fb b-lean">Lean</i>');
+  if(b.lean) t.push('<i class="fb b-lean">High protein</i>');
+  if(b.bulk) t.push('<i class="fb b-bulk">Calorie-dense</i>');
   if(b.fiber) t.push('<i class="fb b-fiber">Fiber</i>');
   return t.length ? '<span class="fbadges">'+t.join("")+'</span>' : '';
 }
@@ -1565,7 +1578,7 @@ function statusInfo(day){
        still loses, just slower (yellow); past maintenance is a gaining day (red). A finished day far
        under the goal is flagged too: a deficit that deep costs muscle and energy. */
     const maintX = dg.maint + xw, mW = xw ? "today's burn" : "maintenance";
-    if(eCal <= tCal && dayDone(k) && eCal>0 && eCal < tCal*0.75){
+    if(eCal <= tCal && dayEnded(k) && eCal>0 && eCal < tCal*0.75){
       cls="cutlow"; title="Well under target"; grad="linear-gradient(90deg,"+mixHex(CLR.bad, CLR.mid, .6)+","+CLR.mid+")";
       det = Math.round(tCal-eCal).toLocaleString()+" cal under your "+Math.round(tCal).toLocaleString()+" target — a deficit this deep costs muscle and energy. Eat closer to your target";
     }else if(eCal <= tCal){
@@ -2741,8 +2754,11 @@ function openCloseSheet(){
   if(tr && tr.conf==="solid" && tr.rateWk!=null){
     const lb5 = tr.rateWk*5, sgn = lb5>=0 ? "+" : "−";
     const disp = Math.abs(lb5) < 0.05 ? "~0" : sgn+Math.abs(r1(lb5));
-    proj = '<div class="closerow"><span>In 5 weeks<small> at your weigh-ins\u2019 pace</small></span><b>'+disp+' lb</b></div>'+
-      '<div class="rangenote">Your weight has moved '+(tr.rateWk>=0 ? "+" : "−")+Math.abs(r1(tr.rateWk))+' lb a week over the last 4 weeks.</div>';
+    /* 2026.12.06-p: the weeks the trend really covers (it said "the last 4 weeks" on day 15), in your units */
+    const wu = typeof wUnit==="function" ? wUnit() : "lb", wd = v => typeof wDisp==="function" ? wDisp(v) : v;
+    const disp2 = Math.abs(lb5) < 0.05 ? "~0" : sgn+Math.abs(r1(wd(lb5)));
+    proj = '<div class="closerow"><span>In 5 weeks<small> at your weigh-ins\u2019 pace</small></span><b>'+disp2+' '+wu+'</b></div>'+
+      '<div class="rangenote">Your weight has moved '+(tr.rateWk>=0 ? "+" : "−")+Math.abs(r1(wd(tr.rateWk)))+' '+wu+' a week over the last '+trendWeeks(tr)+' weeks.</div>';
   } else if(mCal>0 && n>=2){
     const sur = Math.round(avg - (dg.maint || mCal)), lb5 = sur*35/3500, sgn = sur>=0 ? "+" : "−"; /* 2026.12.04-c: against maintenance, not a cut's goal */
     proj = '<div class="closerow"><span>In 5 weeks<small> eating like this</small></span><b>'+sgn+Math.abs(r1(lb5))+' lb</b></div>'+
@@ -2759,7 +2775,9 @@ function openCloseSheet(){
     const was = !!dd.closed;
     if(was) delete dd.closed; else dd.closed = Date.now();
     save(); renderDiary(); closeCloseSheet();
-    showToast(was ? "Day reopened" : "Day closed — nice work");
+    /* 2026.12.06-p: say how the day went ("nice work" showed on a day well under target) */
+    const ds = viewDate(), b = goalBand(ds), c = totals(ds).cal;
+    showToast(was ? "Day reopened" : !b || !(c>0) ? "Day closed" : c < b.lo ? "Day closed — under your target" : c > b.hi ? "Day closed — over your target" : "Day closed — on goal, nice work");
   };
   document.getElementById("closeSheet").classList.add("open");
   paintSigned(document.getElementById("closeSheet"));

@@ -3356,3 +3356,8 @@ body:not(.reordering) #progOverview > .punit[data-pid="body"]:first-child > .bod
 .ghead{margin:18px 4px 8px;}
 .pf-match span{white-space:nowrap;} /* "28 weigh-ins" on one line, not "weigh-/ins" */
 #foodSortChips[hidden]{display:none;}
+
+/* 2026.12.06-p: with a sheet open, the toast moves to the top (under where medals pop up), so
+   "Logged… Undo" never covers the sheet's own button (it sat on Close day's) */
+body:has(.sheet.open) #toast{top:calc(76px + env(safe-area-inset-top)); bottom:auto;}
+.fbadges .fb.b-bulk{background:light-dark(#ececf0, #2c2c30); color:light-dark(#4a4a55, #c9c9d1);} /* calorie-dense is information, not praise */
