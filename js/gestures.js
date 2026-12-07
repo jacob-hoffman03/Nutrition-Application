@@ -20,7 +20,7 @@
     if(dy>8 && viewAtTop()){
       e.preventDefault();
       const p = Math.min(dy*0.55, 120);
-      el.style.transform = "translate(-50%,"+(-64+p)+"px)";
+      el.style.transform = "translate(-50%,calc("+(-64+p)+"px + "+(p/120).toFixed(3)+" * env(safe-area-inset-top, 0px)))"; /* comes down clear of the Dynamic Island */
       spin.style.transform = "rotate("+(p*3.6)+"deg)";
       el.dataset.p = p;
     }else if(dy<=0){
@@ -42,7 +42,7 @@
     el.dataset.p = 0;
     if(p>52){
       el.style.transition = "";
-      el.style.transform = "translate(-50%,10px)";
+      el.style.transform = "translate(-50%,calc(10px + env(safe-area-inset-top, 0px)))";
       spin.style.transform = "";
       el.classList.add("on");
       try{

@@ -5005,6 +5005,31 @@ function paintDockBg(){
   else window.addEventListener("resize", paintDockBg);
   paintDockBg();
 })();
+/* 2026.12.06-i: the app draws up under the iPhone status bar and Dynamic Island (black-translucent), where the
+   clock and icons are always white. While a page's accent panel sits under them it shows through, so the
+   colour runs to the top of the screen; once it scrolls away, the Diary summary bar slides in, or the page
+   has a light title bar, #sbBand paints that strip in the accent colour. In the dark look everything under
+   it is already dark, so the strip stays clear (styles.css). */
+function paintStatusBand(){
+  const heroes = '.progcard, .bodycard, .goalbig, .pfhero, #profPanels > .punit[data-pid="goals"]:first-child';
+  const band = document.getElementById("sbBand"), v = activeViewEl(); if(!band) return;
+  const sat = band.getBoundingClientRect().height, sum = document.getElementById("dSum");
+  const clear = !!v && !(v.id==="view-diary" && sum && sum.classList.contains("show")) &&
+    Array.prototype.some.call(v.querySelectorAll(heroes), el => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.top <= 6 && r.bottom >= sat;      /* 6: a page fades in from 4px down */
+    });
+  document.body.classList.toggle("sb-solid", !clear);
+}
+(function(){
+  const paint = () => paintStatusBand();
+  document.addEventListener("scroll", paint, {capture:true, passive:true});   /* any page scrolling (fires once a frame) */
+  document.addEventListener("animationend", paint, true);                     /* a page has finished fading in */
+  window.addEventListener("resize", paint);
+  const sum = document.getElementById("dSum");                                /* the Diary summary bar sliding in or out */
+  if(sum && typeof MutationObserver==="function") new MutationObserver(paint).observe(sum, {attributes:true, attributeFilter:["class"]});
+  paint();
+})();
 /* 2026.12.06-g: the Diary button's circle is a ring of today's calories against today's goal (full at the
    goal; past it the ring stays full). VoiceOver hears it as part of the button's name. */
 function paintDockRing(){
@@ -5950,6 +5975,7 @@ function showView(v){
   if(v==="body") renderBody();
   const av = activeViewEl(); if(av) av.scrollTop = 0;
   paintSigned();
+  paintStatusBand();
 }
 /* 2026.09.22-k: Apple-Photos-style reorder — compact row list with drag handles, checkmark saves */
 const PROG_UNITS = ["body","week","review","auto","heatmap","photos"]; /* 2026.12.04: the weekly review is its own section; Autopilot follows it */ /* 2026.12.03: progress photos moved here from Settings */

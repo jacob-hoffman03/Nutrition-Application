@@ -3304,3 +3304,15 @@ body:not(.reordering) #progOverview > .punit[data-pid="body"]:first-child > .pg-
 @media (max-width:340px){ .tabbar.dock .inner{grid-template-columns:minmax(0,1fr) 88px minmax(0,1fr);} .dock .dock-foods{font-size:12.5px;} .dock-loop.dl-w{display:none;} .dock-loop.dl-n{display:block;} }
 @media (prefers-reduced-motion: reduce){ .dock .dock-foods, .dock-loop, .dock .dock-mini, .dock .mini-loop, .dock .dr-fill{transition:none;} }
 @media (max-width:350px){ .pf-met b{font-size:16px; white-space:nowrap;} } /* "124.0 lb" stays on one line on small phones */
+/* ============ STATUS BAR (2026.12.06-i) ============
+   The app runs up under the iPhone status bar and Dynamic Island (black-translucent), so the accent
+   panels at the top of Diary, Progress, Profile and Calorie Goal fill the screen to its top edge with no
+   black strip. The clock and icons there are always white: when no accent panel is under them (scrolled
+   past it, a page with a light title bar, the Diary summary bar), #sbBand paints that strip in the accent
+   colour (paintStatusBand in js/app.js). In the dark look everything under it is already dark, so it stays clear. */
+#sbBand{position:fixed; top:0; left:0; right:0; z-index:27; height:env(safe-area-inset-top, 0px); pointer-events:none;
+  background:light-dark(var(--acc), transparent); opacity:0; transition:opacity .12s linear;}
+body.sb-solid #sbBand{opacity:1;}
+/* the chat box slides down over the status bar, so it carries the same strip */
+.ai-panel{background:linear-gradient(light-dark(var(--acc), transparent), light-dark(var(--acc), transparent)) top / 100% env(safe-area-inset-top, 0px) no-repeat, var(--card);}
+@media (prefers-reduced-motion: reduce){ #sbBand{transition:none;} }

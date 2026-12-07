@@ -11,7 +11,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Fuel">
 <link rel="apple-touch-icon" href="fuel-heart-icon.png?v=10">
 <link rel="manifest" href="manifest.webmanifest">
@@ -26,8 +26,8 @@
 <link rel="preload" href="fonts/poppins-latin-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-700.woff2" as="font" type="font/woff2" crossorigin>
 <!-- 2026.12.04-j: Light / Dark / Auto, set before the page draws so a dark phone never flashes white -->
-<script src="js/theme.js?v=2026.12.06-h"></script>
-<link rel="stylesheet" href="styles.css?v=2026.12.06-h">
+<script src="js/theme.js?v=2026.12.06-i"></script>
+<link rel="stylesheet" href="styles.css?v=2026.12.06-i">
 </head>
 <body>
 <div id="app">
@@ -874,6 +874,9 @@
   </div>
 </div>
 
+<!-- STATUS BAR STRIP: colours the clock's strip when no accent panel is under it -->
+<div id="sbBand" aria-hidden="true"></div>
+
 <!-- PULL TO REFRESH -->
 <div id="ptr"><div class="ptrspin"></div></div>
 
@@ -1320,18 +1323,18 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.06-h"></script>
-<script src="js/app.js?v=2026.12.06-h"></script>
-<script src="js/gestures.js?v=2026.12.06-h"></script>
-<script src="js/autopilot.js?v=2026.12.06-h"></script>
-<script src="js/health.js?v=2026.12.06-h"></script>
-<script src="js/meals.js?v=2026.12.06-h"></script>
-<script src="js/combos.js?v=2026.12.06-h"></script>
-<script src="js/supps.js?v=2026.12.06-h"></script>
-<script src="js/workouts.js?v=2026.12.06-h"></script>
-<script src="js/drinks.js?v=2026.12.06-h"></script>
-<script src="js/assistant.js?v=2026.12.06-h"></script>
-<script src="js/talk.js?v=2026.12.06-h"></script>
-<script src="js/boot.js?v=2026.12.06-h"></script>
+<script src="js/core.js?v=2026.12.06-i"></script>
+<script src="js/app.js?v=2026.12.06-i"></script>
+<script src="js/gestures.js?v=2026.12.06-i"></script>
+<script src="js/autopilot.js?v=2026.12.06-i"></script>
+<script src="js/health.js?v=2026.12.06-i"></script>
+<script src="js/meals.js?v=2026.12.06-i"></script>
+<script src="js/combos.js?v=2026.12.06-i"></script>
+<script src="js/supps.js?v=2026.12.06-i"></script>
+<script src="js/workouts.js?v=2026.12.06-i"></script>
+<script src="js/drinks.js?v=2026.12.06-i"></script>
+<script src="js/assistant.js?v=2026.12.06-i"></script>
+<script src="js/talk.js?v=2026.12.06-i"></script>
+<script src="js/boot.js?v=2026.12.06-i"></script>
 </body>
 </html>
