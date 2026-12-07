@@ -124,6 +124,8 @@ function goalBand(ds){
   return {kind:"even", t, lo:t*ON_GOAL.lo, hi:t*ON_GOAL.evenHi};
 }
 function calOnGoal(ds, cal){ const b = goalBand(ds); return !!b && cal>0 && cal>=b.lo && cal<=b.hi; }
+/* a cut's "On track" top: the band's 110% of the target, but never past maintenance (past it is a gaining day) */
+function cutOnHi(ds, t, maintX){ const b = goalBand(ds); return Math.min(b ? b.hi : t, maintX); }
 /* the burn the day could add, on or off, and when it was measured (for the chip) */
 function dayWorkInfo(ds){
   const d = (S.days && S.days[ds]) || {}, isT = ds===todayStr(), L = isT && typeof hlLive==="function" ? hlLive() : null;
@@ -286,7 +288,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.06-p";
+const APP_VERSION = "2026.12.06-q";
 
 /* ============ ASK SHEET (2026.12.04-k) ============
    The app's own question and notice, as a bottom sheet, in place of the browser's confirm(),
@@ -755,7 +757,7 @@ function applyTheme(hex){
    arcs stay white and grey. Macros run black → light grey; meals orange → pale yellow (MEAL_COLOR, top of file).
    The same values live in styles.css as --good/--mid/--bad (keep them in step). */
 /* 2026.12.04-j: the ink (text) shades and the empty grey follow Light/Dark through tc() (js/theme.js) */
-const CLR = {good:"#22b573", mid:"#f2b200", bad:"#e8484d",
+const CLR = {good:"#22b573", mid:"#f2b200", bad:"#e8484d", deep:"#0f7f4b", /* deep: past the top of the on-goal zone on a gain or maintain plan (2026.12.06-q) */
   get goodInk(){ return tc("#0e7a4a"); }, get midInk(){ return tc("#8a5d00"); }, get badInk(){ return tc("#c02c33"); }, get none(){ return tc("#d7d7de", "art"); }};
 function mixHex(a, b, t){ return scLerpColor([a, b], t); }
 /* 0 = bad (red) · .5 = medium (yellow) · 1 = good (green), smooth in between; ink = the text shade */
@@ -1493,7 +1495,8 @@ function dayVerdict(ks){
   const done = dayDone(ks), cls = st.cls, on = calOnGoal(ks, eat);
   let col;
   if(cls==="ontrack") col = CLR.good;
-  else if(cls==="surplus" || cls==="cutover" || cls==="over") col = CLR.mid;
+  else if(cls==="surplus" || cls==="cutover") col = CLR.mid;
+  else if(cls==="over") col = CLR.deep; /* 2026.12.06-q: well over is dark green everywhere (it was yellow, like "past maintenance") */
   else if(cls==="deficit") col = mixHex(CLR.bad, CLR.mid, Math.max(0, Math.min(1, (eat/(st.mCal||goal) - .6)/.35))); /* nearer maintenance, nearer yellow */
   else if(cls==="cutlow" || cls==="cutpast") col = CLR.bad;
   else col = "#fff";
@@ -1579,11 +1582,14 @@ function statusInfo(day){
        under the goal is flagged too: a deficit that deep costs muscle and energy. */
     const maintX = dg.maint + xw, mW = xw ? "today's burn" : "maintenance";
     if(eCal <= tCal && dayEnded(k) && eCal>0 && eCal < tCal*0.75){
-      cls="cutlow"; title="Well under target"; grad="linear-gradient(90deg,"+mixHex(CLR.bad, CLR.mid, .6)+","+CLR.mid+")";
+      cls="cutlow"; title="Well under target"; grad="linear-gradient(90deg,"+CLR.bad+","+mixHex(CLR.bad, CLR.mid, .45)+")"; /* 2026.12.06-q: red, like its week ring */
       det = Math.round(tCal-eCal).toLocaleString()+" cal under your "+Math.round(tCal).toLocaleString()+" target — a deficit this deep costs muscle and energy. Eat closer to your target";
-    }else if(eCal <= tCal){
+    }else if(eCal <= cutOnHi(k, tCal, maintX)){
+      /* 2026.12.06-q: on track up to the shared band's top (110% of the target, never past maintenance),
+         the same days the week squares count. 100–110% read "Over target" here and green there. */
       cls="ontrack"; title="On track"; grad="linear-gradient(90deg,"+mixHex(CLR.mid, CLR.good, .55)+","+CLR.good+")";
-      det = Math.round(tCal-eCal).toLocaleString()+" cal left in today's target · "+Math.round(maintX-eCal).toLocaleString()+" under "+mW+" — losing zone";
+      det = (eCal <= tCal ? Math.round(tCal-eCal).toLocaleString()+" cal left in today's target" : Math.round(eCal-tCal).toLocaleString()+" cal past your target, still inside the 110% that counts as on goal")
+        +" · "+Math.round(maintX-eCal).toLocaleString()+" under "+mW+" — losing zone";
     }else if(eCal <= maintX){
       cls="cutover"; title="Over today's target"; grad="linear-gradient(90deg,"+mixHex(CLR.bad, CLR.mid, .6)+","+CLR.mid+")";
       det = Math.round(eCal-tCal).toLocaleString()+" cal over your target, still "+Math.round(maintX-eCal).toLocaleString()+" under "+mW+" — still losing, just slower";
@@ -1593,55 +1599,75 @@ function statusInfo(day){
     }
     if(lowP) det += ". Protein "+pAte+"g of "+pGoal+"g — protein is what keeps a cut from costing muscle";
     return {cls,title,det,grad,eCal,mCal:maintX,tCal,xw,cut:true};
-  }else if(eCal < mCal){
-    cls="deficit"; title="Calorie deficit"; grad="linear-gradient(90deg,"+CLR.bad+","+mixHex(CLR.bad, CLR.mid, .45)+")"; /* 2026.12.02-s: red, blending toward yellow */
-    const tier = defc>=500 ? "deep enough to stall muscle gain" : defc>=250 ? "big enough to slow gains if it keeps up" : "small gap — closable with a snack";
-    det = defc.toLocaleString()+" cal under "+mWord+" ("+dpct+"%) — "+tier;
-    if(lowP) det += ". Protein only "+pAte+"g of "+pGoal+"g — low protein makes a deficit cost more muscle";
-  }else if(eCal < tCal){
-    cls="surplus"; title="Past maintenance"; grad="linear-gradient(90deg,"+mixHex(CLR.bad, CLR.mid, .6)+","+CLR.mid+")"; /* medium: orange into yellow */
-    det = Math.round(tCal-eCal).toLocaleString()+" cal to your daily target";
-    if(lowP) det += " · protein "+pAte+"g of "+pGoal+"g";
-  }else if(eCal > ((goalBand(k)||{}).hi || Infinity)){
-    /* 2026.12.06-j: past the on-goal band (115% of a gain goal, 110% of maintain): the same day the
-       week squares and the heatmap count as off goal, so the dial stops calling it on track */
-    cls="over"; title="Well over target"; grad="linear-gradient(90deg,"+CLR.mid+","+mixHex(CLR.bad, CLR.mid, .6)+")";
-    det = "+"+Math.round(eCal-tCal).toLocaleString()+" cal past your "+Math.round(tCal).toLocaleString()+" target ("+Math.round(eCal/tCal*100)+"%) — the extra adds fat faster than your plan";
   }else{
-    cls="ontrack"; title="On track"; grad="linear-gradient(90deg,"+mixHex(CLR.mid, CLR.good, .55)+","+CLR.good+")"; /* good: yellow-green into green */
-    det = "+"+Math.round(eCal-mCal).toLocaleString()+" over "+mWord+" — gaining zone";
+    /* 2026.12.06-q: gain and maintain zones follow the shared on-goal band (goalBand), so the dial,
+       the week squares and Consistency name the same day the same way. At 95% of a gain target the
+       dial said "Past maintenance" in yellow while the week counted the day on goal in green, and on
+       maintain 95% read "Calorie deficit" in red.
+       - Calorie deficit: under maintenance (maintain: under 90% of it), red
+       - Past maintenance: over maintenance, short of the on-goal zone (gain only), yellow
+       - On track: inside the band, green
+       - Well over target: past the band's top (115% gain, 110% maintain), dark green */
+    const b = goalBand(k) || {lo:tCal, hi:Infinity}, gain = dg.sur>0;
+    if(eCal < b.lo && eCal < mCal){
+      cls="deficit"; title="Calorie deficit"; grad="linear-gradient(90deg,"+CLR.bad+","+mixHex(CLR.bad, CLR.mid, .45)+")"; /* 2026.12.02-s: red, blending toward yellow */
+      const tier = !gain ? "under 90% of it counts as off goal" : defc>=500 ? "deep enough to stall muscle gain" : defc>=250 ? "big enough to slow gains if it keeps up" : "small gap — closable with a snack";
+      det = defc.toLocaleString()+" cal under "+mWord+" ("+dpct+"%) — "+tier;
+      if(lowP) det += ". Protein only "+pAte+"g of "+pGoal+"g — low protein makes a deficit cost more muscle";
+    }else if(eCal < b.lo){
+      cls="surplus"; title="Past maintenance"; grad="linear-gradient(90deg,"+mixHex(CLR.bad, CLR.mid, .6)+","+CLR.mid+")"; /* medium: orange into yellow */
+      det = Math.round(b.lo-eCal).toLocaleString()+" cal to your on-goal zone · "+Math.round(tCal-eCal).toLocaleString()+" to your full target";
+      if(lowP) det += " · protein "+pAte+"g of "+pGoal+"g";
+    }else if(eCal > b.hi){
+      cls="over"; title="Well over target"; grad="linear-gradient(90deg,"+CLR.good+","+CLR.deep+")"; /* green into dark green: past the goal, not a warning */
+      det = "+"+Math.round(eCal-tCal).toLocaleString()+" cal past your "+Math.round(tCal).toLocaleString()+" target ("+Math.round(eCal/tCal*100)+"%) — "+(gain ? "goal covered; more won't build muscle any faster" : "a gaining day");
+    }else{
+      cls="ontrack"; title="On track"; grad="linear-gradient(90deg,"+mixHex(CLR.mid, CLR.good, .55)+","+CLR.good+")"; /* good: yellow-green into green */
+      det = eCal < tCal ? Math.round(tCal-eCal).toLocaleString()+" cal to your daily target — already inside your on-goal zone"
+        : gain ? "+"+Math.round(eCal-mCal).toLocaleString()+" over "+mWord+" — gaining zone" : "Within 10% of "+mWord+" — holding steady";
+    }
   }
   return {cls,title,det,grad,eCal,mCal,tCal,xw};
 }
 function renderZoneSheet(){
-  const dg = dayDial(viewDate()), xw = dg.xw, m = dg.m + xw, tc = dg.t;
-  const zrow = (color, icon, name, range, html) =>
-    `<div class="zonerow"><span class="zdot" style="background:${color}">${icon}</span><div><b>${name} <span class="zrange">${range}</span></b><p>${html}</p></div></div>`;
-  const st = statusInfo();
+  /* 2026.12.06-q: the sheet lists the dial's own zones: the same names, the same colours and the same
+     ranges (the shared on-goal band), with the zone you're in now marked. It said "Building" where the
+     dial said "Past maintenance", and "Well over" was yellow like a zone still short of the target. */
+  const k = viewDate(), dg = dayDial(k), xw = dg.xw, m = dg.m + xw, tc = dg.t, b = goalBand(k), st = statusInfo();
+  const n = v => Math.round(v).toLocaleString();
+  const zrow = (cls, color, icon, name, range, html) => {
+    const cur = st.cls===cls;
+    return `<div class="zonerow${cur ? " cur" : ""}"><span class="zdot" style="background:${color}">${icon}</span><div><b>${name} <span class="zrange">${range}</span>${cur ? ' <span class="znow">You\'re here</span>' : ""}</b><p>${html}</p></div></div>`;
+  };
+  const now = `<div class="zonenow nosign" style="--zg:${st.grad}"><b>${st.title}</b><p>${st.det}</p></div>`;
+  const wk = "Counts as off goal in the week squares and Consistency.";
+  if(!b || st.cls==="unset"){ $("zoneBody").innerHTML = now; return; }
   if(st.cut){ /* 2026.12.04-c: a cut's zones */
-    const mx = dg.maint + xw;
-    $("zoneBody").innerHTML =
-      `<div class="zonenow"><b>${st.title}</b><p>${st.det}</p></div>` +
-      zrow(CLR.good, ICONS.check, "On track", "up to "+Math.round(tc).toLocaleString()+" cal",
-        "Inside today's target: the deficit your loss rate plans. Hit your protein too; it's what keeps the weight you lose from being muscle.") +
-      zrow(CLR.mid, ICONS.up, "Over target", Math.round(tc).toLocaleString()+" – "+Math.round(mx).toLocaleString()+" cal",
-        "Past your target but still under maintenance, so you're still losing, just slower than planned.") +
-      zrow(CLR.bad, ICONS.warn, "Past maintenance", Math.round(mx).toLocaleString()+"+ cal",
+    const mx = dg.maint + xw, onHi = cutOnHi(k, tc, mx);
+    $("zoneBody").innerHTML = now +
+      zrow("cutlow", CLR.bad, ICONS.warn, "Well under target", "under "+n(b.lo)+" cal",
+        "More than 25% under your target, once the day is done. A deficit that deep costs muscle and energy. "+wk) +
+      zrow("ontrack", CLR.good, ICONS.check, "On track", (dayEnded(k) ? n(b.lo)+" – " : "up to ")+n(onHi)+" cal", /* while you're still eating, low is just "not done yet" */
+        "Around today's target ("+n(tc)+"): the deficit your loss rate plans. Hit your protein too; it's what keeps the weight you lose from being muscle.") +
+      (onHi < mx ? zrow("cutover", CLR.mid, ICONS.up, "Over today's target", n(onHi)+" – "+n(mx)+" cal",
+        "Past your target but still under maintenance, so you're still losing, just slower than planned.") : "") +
+      zrow("cutpast", CLR.bad, ICONS.warn, "Past maintenance", "over "+n(mx)+" cal",
         "More than you burn: a gaining day. One won't undo a week; the weekly average is what moves the scale.") +
-      `<div class="zonefoot">Zones come from your goals: ${Math.round(dg.maint).toLocaleString()} maintenance${xw ? " + "+Math.round(xw).toLocaleString()+" workout (Apple Health)" : ""} − ${Math.round(dg.def).toLocaleString()} deficit. The bar fills toward your target. A finished day more than 25% under target is flagged: a deficit that deep costs muscle and energy.<br><br>General nutrition research, not medical advice.</div>`;
+      `<div class="zonefoot">Zones come from your goals: ${n(dg.maint)} maintenance${xw ? " + "+n(xw)+" workout (Apple Health)" : ""} − ${n(dg.def)} deficit = ${n(tc)} target. Green is the same 75–110% of the target the week squares count as on goal.<br><br>General nutrition research, not medical advice.</div>`;
     return;
   }
-  $("zoneBody").innerHTML =
-    `<div class="zonenow"><b>${st.title}</b><p>${st.det}</p></div>` +
-    zrow(CLR.bad, ICONS.warn, "Deficit", "under "+Math.round(m).toLocaleString()+" cal",
-      "Below maintenance. Research: a sustained deficit around 500 cal/day can prevent lean mass gains, and undereating brings fatigue, worse sleep and stalled lifts.") +
-    zrow(CLR.mid, ICONS.up, "Building", Math.round(m).toLocaleString()+" – "+Math.round(tc).toLocaleString()+" cal",
-      "Past maintenance. You're in surplus territory — close the gap to hit your full gaining target.") +
-    zrow(CLR.good, ICONS.check, "On track", Math.round(tc).toLocaleString()+" – "+Math.round((goalBand(viewDate())||{hi:tc}).hi).toLocaleString()+" cal",
-      "Daily target hit: maintenance covered plus your full surplus, for growth.") +
-    zrow(CLR.mid, ICONS.up, "Well over", "over "+Math.round((goalBand(viewDate())||{hi:tc}).hi).toLocaleString()+" cal",
-      "More than 15% past your target. The extra doesn't build muscle any faster; it adds fat. The week squares and Consistency count this day as off goal.") +
-    `<div class="zonefoot">Zones come from your goals: ${Math.round(m-xw).toLocaleString()} maintenance${xw ? " + "+Math.round(xw).toLocaleString()+" workout (Apple Health)" : ""} + ${Math.round(dg.sur).toLocaleString()} surplus. The bar fills with the color of your current zone; the tick marks maintenance.<br><br>General nutrition research, not medical advice.</div>`;
+  const gain = dg.sur>0;
+  $("zoneBody").innerHTML = now +
+    zrow("deficit", CLR.bad, ICONS.warn, "Calorie deficit", "under "+n(Math.min(m, b.lo))+" cal",
+      gain ? "Below maintenance, so nothing is gained. Research: a sustained deficit around 500 cal/day can prevent lean mass gains, and undereating brings fatigue, worse sleep and stalled lifts."
+           : "More than 10% under maintenance: a losing day. "+wk) +
+    (gain && b.lo > m ? zrow("surplus", CLR.mid, ICONS.up, "Past maintenance", n(m)+" – "+n(b.lo)+" cal",
+      "Over maintenance, so you're in surplus, but short of the zone your gain rate plans. A snack closes the gap.") : "") +
+    zrow("ontrack", CLR.good, ICONS.check, "On track", n(b.lo)+" – "+n(b.hi)+" cal",
+      gain ? "Around today's target ("+n(tc)+"): maintenance covered plus your surplus, for growth." : "Within 10% of maintenance: holding steady.") +
+    zrow("over", CLR.deep, ICONS.up, "Well over target", "over "+n(b.hi)+" cal",
+      (gain ? "More than 15% past your target: your goal is covered and then some. Past this point the extra doesn't build muscle any faster. " : "More than 10% over maintenance. ")+wk) +
+    `<div class="zonefoot">Zones come from your goals: ${n(m-xw)} maintenance${xw ? " + "+n(xw)+" workout (Apple Health)" : ""}${gain ? " + "+n(dg.sur)+" surplus" : ""} = ${n(tc)} target. Green is the same range the week squares count as on goal. The bar fills with the color of your current zone${gain ? "; the tick marks maintenance" : ""}.<br><br>General nutrition research, not medical advice.</div>`;
 }
 
 /* ============ WATER TARGET (research-based, auto) ============ */
@@ -1843,7 +1869,7 @@ function dialFill(el, frac){
 /* 2026.12.02-ad: xw = today's workout extra (Apple Health). It fills orange after maintenance and
    before the surplus, laid over the same arc; with no surplus it's the last stage and turns green
    at the goal. */
-function ringPaint(eCal, mCal, tCal, xw, def){
+function ringPaint(eCal, mCal, tCal, xw, def, band){
   xw = mCal>0 && xw>0 ? xw : 0;
   /* 2026.12.04-c: on a cut the outer arc is the goal (under maintenance) and the right-hand number is the planned deficit */
   const cut = mCal>0 && def>0, mk = $("maintKH"), sk = $("surpKH");
@@ -1853,10 +1879,13 @@ function ringPaint(eCal, mCal, tCal, xw, def){
   const mFrac = mCal>0 ? eCal/mCal : 0, wFrac = xw ? Math.max(eCal-mCal,0)/xw : 0, sFrac = hasSur ? Math.max(eCal-mCal-xw,0)/sGoal : 0;
   dialFill($("ringMaint"), mFrac);
   const work = $("ringWork");
-  if(work){ dialFill(work, wFrac); work.style.stroke = !hasSur && xw && eCal >= tCal ? CLR.good : MEAL_COLOR.workout; }
+  /* 2026.12.06-q: green from the on-goal zone's floor (the shared band), not only at 100%, so the arc
+     agrees with "On track" under the dial; dark green past the band's top, like "Well over target" */
+  const onLo = band && band.lo>0 ? band.lo : tCal, onHi = band && band.hi>0 ? band.hi : Infinity;
+  if(work){ dialFill(work, wFrac); work.style.stroke = !hasSur && xw && eCal >= onLo ? (eCal > onHi ? CLR.deep : CLR.good) : MEAL_COLOR.workout; }
   const surp = $("ringSurp");
   dialFill(surp, sFrac);
-  surp.style.stroke = hasSur && eCal >= tCal ? CLR.good : CLR.mid; /* the surplus laid over maintenance: yellow while it fills, green at the goal (2026.12.02-ab) */
+  surp.style.stroke = hasSur && eCal > onHi ? CLR.deep : hasSur && eCal >= onLo ? CLR.good : CLR.mid; /* the surplus laid over maintenance: yellow while it fills (2026.12.02-ab) */
   /* on a bulk the outer arc stops at maintenance and the rest shows as surplus; maintaining, maintenance is the whole goal */
   const mPct = mCal>0 ? Math.round((hasSur || xw ? Math.min(mFrac,1) : mFrac)*100) : null;
   const wPct = xw ? Math.round((hasSur ? Math.min(wFrac,1) : wFrac)*100) : null;
@@ -2206,7 +2235,7 @@ function renderDiary(){
   const dg = dayDial(k), mCal = dg.m, xw = dg.xw, tCal = dg.t; /* the goals this day was logged under; today: yours (2026.12.02-ae) */
   const left = tCal - t.cal, eCal = t.cal;
   $("progPct").textContent = (tCal>0 ? Math.round(t.cal/tCal*100) : 0)+"%";
-  ringPaint(eCal,mCal,tCal,xw,dg.def);
+  ringPaint(eCal,mCal,tCal,xw,dg.def,goalBand(k));
   paintWorkChip(k, mCal>0);
   /* 2026.11.30-d: with no goal yet (profile incomplete) there is nothing to be "over" —
      the ring used to read "906 over · +906 SUR" on a fresh profile. Labels are spelled out. */
@@ -2217,10 +2246,10 @@ function renderDiary(){
     if(dg.def>0){ /* 2026.12.04-c: a cut: how far under (or over) maintenance the day is */
       const mx = dg.maint + xw;
       fsur.textContent = eCal <= mx ? Math.round(mx-eCal).toLocaleString()+" under maint." : "+"+Math.round(eCal-mx).toLocaleString()+" over maint.";
-      fsur.classList.toggle("on", eCal <= mx && eCal >= tCal*0.75);
+      fsur.classList.toggle("on", eCal <= mx && calOnGoal(k, eCal)); /* 2026.12.06-q: green only inside the on-goal zone, like the dial */
     }
     else if(!(dg.sur>0)){ fsur.textContent = daySick(k) && +g.surplus!==0 ? "Sick day" : ""; fsur.classList.remove("on"); } /* maintaining: the surplus line has nothing to say; a sick day says why it's gone (2026.12.03-c) */
-    else if(eCal > mCal+xw){ fsur.textContent = "+"+Math.round(eCal-mCal-xw).toLocaleString()+" surplus"; fsur.classList.add("on"); }
+    else if(eCal > mCal+xw){ fsur.textContent = "+"+Math.round(eCal-mCal-xw).toLocaleString()+" surplus"; fsur.classList.toggle("on", eCal >= ((goalBand(k)||{}).lo || tCal)); } /* 2026.12.06-q: green from the on-goal zone up, like the dial */
     else { fsur.textContent = Math.round(mCal+xw-eCal).toLocaleString()+" to surplus"; fsur.classList.remove("on"); }
   }
   const dc = dayCost(d), dcEl = $("dayCost");

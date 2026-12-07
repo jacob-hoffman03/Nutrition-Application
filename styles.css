@@ -3361,3 +3361,9 @@ body:not(.reordering) #progOverview > .punit[data-pid="body"]:first-child > .bod
    "Logged… Undo" never covers the sheet's own button (it sat on Close day's) */
 body:has(.sheet.open) #toast{top:calc(76px + env(safe-area-inset-top)); bottom:auto;}
 .fbadges .fb.b-bulk{background:light-dark(#ececf0, #2c2c30); color:light-dark(#4a4a55, #c9c9d1);} /* calorie-dense is information, not praise */
+
+/* 2026.12.06-q: the zone sheet marks the zone you're in, with the dial's own colour strip */
+.zonenow{position:relative; overflow:hidden; padding-top:15px;}
+.zonenow::before{content:""; position:absolute; left:0; right:0; top:0; height:5px; background:var(--zg, transparent);}
+.zonerow.cur{background:light-dark(#f4f4f8, #29292b); margin:0 -10px; padding:12px 10px; border-radius:5px; border-bottom-color:transparent;}
+.zonerow .znow{display:inline-block; font-size:11px; font-weight:800; color:var(--ink); background:light-dark(#e4e4ea, #3a3a3d); border-radius:4px; padding:1px 6px; margin-left:4px; vertical-align:1px;}

@@ -72,7 +72,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ok(stOver.cls === "over" && stOver.title === "Well over target", "3,200 on a 2,650 goal reads Well over target");
   ok(ev(`statusInfo("${dsAgo(CYCLE.indexOf(3000) + 1)}")`).cls !== "over", "3,000 (inside the band) doesn't");
   ok(ev(`dayVerdict("${dsAgo(iOn)}")`).col === ev(`CLR.good`), "an on-goal day's ring is green");
-  ok(ev(`dayVerdict("${dsAgo(iOver)}")`).col === ev(`CLR.mid`), "a well-over day's ring is amber, not green");
+  ok(ev(`dayVerdict("${dsAgo(iOver)}")`).col === ev(`CLR.deep`), "a well-over day's ring is dark green, like the dial (2026.12.06-q)");
   ok(ev(`dayVerdict("${dsAgo(iLow)}")`).col !== ev(`CLR.good`), "a far-under day isn't green");
   ok(/on goal/.test(ev(`dayRing("${dsAgo(iOn)}")`).label), "VoiceOver hears \"on goal\" on the ring");
 

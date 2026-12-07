@@ -146,7 +146,7 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   ev(`S.days[todayStr()].meals.lunch.push(snapEntry(findFood("Meal"), 3)); save(); renderDiary()`);
   ok($("zoneName").textContent === "WELL OVER TARGET" && $("spMark").style.display === "", "far past the goal (over 115%): WELL OVER TARGET, the band the week squares count (2026.12.06-j)");
   ok($("maintPctH").textContent === "100%" && $("ringMaint").getAttribute("stroke-dasharray") === "100.00 100", "on a bulk, maintenance stops at 100%; the rest is surplus");
-  ok(parseInt($("surpPctH").textContent, 10) >= 100 && $("ringSurp").getAttribute("stroke-dasharray") === "100.00 100" && /22b573|34, 181, 115/.test($("ringSurp").style.stroke), "the surplus arc fills and turns green at the goal: " + $("surpPctH").textContent);
+  ok(parseInt($("surpPctH").textContent, 10) >= 100 && $("ringSurp").getAttribute("stroke-dasharray") === "100.00 100" && /0f7f4b|15, 127, 75/.test($("ringSurp").style.stroke), "past 115% the surplus arc is full and dark green, like WELL OVER TARGET (2026.12.06-q): " + $("surpPctH").textContent);
   ev(`S.goals.surplus = 0; save(); renderDiary()`);
   ok($("surpPctH").textContent === "OFF" && $("ringSurp").classList.contains("dnone") && +$("maintPctH").textContent.replace("%", "") > 100, "maintaining: SURPLUS OFF, maintenance shows the whole goal (" + $("maintPctH").textContent + ")");
 
