@@ -3113,19 +3113,25 @@ body:not(.reordering) #progOverview > .punit[data-pid="body"]:first-child > .pg-
 .wlg-proj{display:inline-block; width:16px; height:2px; border-radius:1px; background:repeating-linear-gradient(90deg, var(--acc-ink) 0 4px, transparent 4px 7px); margin-right:5px; vertical-align:3px;}
 .wt-tile b small{font-size:11px; font-weight:700; color:rgba(255,255,255,.78); letter-spacing:0;}
 
-/* ============ DIARY › PROGRESS ARROW (2026.12.06-g) ============
-   Progress left the tab bar; a frosted arrow with its name sits in the space right of the dial, centred
-   on it. On phones narrower than ~380pt the dial gives up a little width so the arrow always has 56pt. */
+/* ============ DIARY › PROGRESS EDGE TAB (2026.12.06-k) ============
+   Progress opens from a tall frosted tab flush with the screen's right edge, centred on the dial, its
+   name running down it. Its corners stay fixed and only its middle stretches (a nine-slice), so it
+   reads as one handle at any height. The whole strip right of the dial takes the tap; pulling the tab
+   left opens Progress too. On phones narrower than ~380pt the dial gives up a little width for it. */
 .prog-main.dial{width:min(100%, 272px, calc(100vw - 112px));}
-.dprog{position:absolute; z-index:3; left:100%; top:50%; width:calc((100vw - 100%) / 2); max-width:80px; transform:translateY(-50%);
-  display:flex; flex-direction:column; align-items:center; gap:4px; padding:6px 0; border:none; background:none;
-  color:light-dark(#fff, #fff); -webkit-tap-highlight-color:transparent;}
-.dprog-c{display:flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:50%;
-  background:rgba(255,255,255,.18); box-shadow:inset 0 0 0 1px rgba(255,255,255,.28); transition:transform .12s ease, background-color .15s ease;}
-.dprog-c svg{width:18px; height:18px; margin-left:1px;}
-.dprog-l{font-size:11px; font-weight:800; letter-spacing:.01em; opacity:.92;}
-.dprog:active .dprog-c{transform:scale(.92); background:rgba(255,255,255,.28);}
-@media (prefers-reduced-motion: reduce){ .dprog-c{transition:none;} }
+.dprog{position:absolute; z-index:3; left:100%; top:50%; width:calc((100vw - 100%) / 2); height:min(176px, 74%); transform:translateY(-50%);
+  display:flex; justify-content:flex-end; align-items:stretch; padding:0; border:none; background:none; cursor:pointer;
+  color:light-dark(#fff, #fff); touch-action:pan-y; -webkit-tap-highlight-color:transparent;}
+.dprog-t{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:9px; width:32px; box-sizing:border-box; padding:12px 0 12px 2px;
+  border-radius:18px 0 0 18px; background:linear-gradient(180deg, light-dark(rgba(255,255,255,.26), rgba(255,255,255,.26)), light-dark(rgba(255,255,255,.12), rgba(255,255,255,.12)));
+  box-shadow:inset 1px 0 0 rgba(255,255,255,.34), inset 0 1px 0 rgba(255,255,255,.34), inset 0 -1px 0 rgba(255,255,255,.14), -6px 0 18px rgba(20,12,70,.16);
+  -webkit-backdrop-filter:blur(8px); backdrop-filter:blur(8px); transition:transform .2s cubic-bezier(.25,.8,.3,1), background-color .15s ease;}
+.dprog-t svg{flex:none; width:16px; height:16px;}
+.dprog-l{writing-mode:vertical-rl; font-size:11px; font-weight:800; letter-spacing:.18em; text-transform:uppercase; line-height:1; white-space:nowrap; opacity:.95;}
+.dprog:active .dprog-t{transform:translateX(-3px);}
+.dprog.pull .dprog-t{transition:none;}
+.dprog:focus-visible{outline:none;} .dprog:focus-visible .dprog-t{outline:2px solid light-dark(#fff, #fff); outline-offset:2px;}
+@media (prefers-reduced-motion: reduce){ .dprog-t{transition:none;} }
 /* ============ TAB BAR (2026.12.06-g) ============
    The original flat bar holding three fused buttons. Middle: the + with a thick Foods button whose shape
    loops up around it. Left: Diary and right: Profile, small versions of the same shape (a circle fused to

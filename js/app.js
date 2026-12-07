@@ -5986,6 +5986,21 @@ document.getElementById("pfGoalsHero").onclick = ()=>{ renderGoals(); showView("
 document.getElementById("settingsRow").onclick = ()=>showView("settings");
 /* 2026.12.06-g: Progress opens from the arrow beside the Diary dial, and its ‹ goes back to Diary */
 document.getElementById("diaryToProg").onclick = e=>{ e.stopPropagation(); haptic(); showView("progress"); };
+/* 2026.12.06-k: the edge tab follows a leftward pull and opens Progress past 36pt; let go sooner and it springs back */
+(function(){
+  const btn = document.getElementById("diaryToProg"), tab = btn && btn.querySelector(".dprog-t"); if(!tab) return;
+  let x0 = null, y0 = 0, dx = 0, went = false;
+  const reset = () => { btn.classList.remove("pull"); tab.style.transform = ""; x0 = null; dx = 0; };
+  btn.addEventListener("touchstart", e=>{ const t = e.touches[0]; x0 = t.clientX; y0 = t.clientY; dx = 0; went = false; }, {passive:true});
+  btn.addEventListener("touchmove", e=>{
+    if(x0==null) return; const t = e.touches[0], mx = t.clientX - x0, my = t.clientY - y0;
+    if(Math.abs(my) > Math.abs(mx) && Math.abs(my) > 10){ reset(); return; } /* a scroll, not a pull */
+    dx = Math.min(0, mx); btn.classList.add("pull"); tab.style.transform = "translateX("+Math.max(-56, dx*0.7).toFixed(1)+"px)";
+    if(dx < -36 && !went){ went = true; haptic(); }
+  }, {passive:true});
+  btn.addEventListener("touchend", e=>{ const open = went; reset(); if(open){ e.preventDefault(); showView("progress"); } });
+  btn.addEventListener("touchcancel", reset);
+})();
 document.getElementById("progBack").onclick = ()=>showView("diary");
 document.getElementById("settingsBack").onclick = ()=>showView("profile");
 document.getElementById("exportBtn").onclick = ()=>{

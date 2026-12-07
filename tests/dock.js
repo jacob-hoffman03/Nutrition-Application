@@ -92,6 +92,12 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 60));
   const arrow = $("diaryToProg");
   ok(arrow && arrow.closest("#dial") && /Progress/.test(arrow.textContent) && arrow.getAttribute("aria-label") === "Open Progress", "an arrow named Progress beside the dial");
   ok(/\.dprog\{position:absolute; z-index:3; left:100%; top:50%;/.test(css) && /\.prog-main\.dial\{width:min\(100%, 272px, calc\(100vw - 112px\)\);\}/.test(css), "it sits right of the dial, which leaves it room on small phones");
+  /* 2026.12.06-k: a tall edge tab with its name running down it */
+  ok(arrow.querySelector(".dprog-t .dprog-l") && arrow.querySelector(".dprog-t svg"), "an edge tab: an arrow over the word Progress");
+  ok(/\.dprog\{[^}]*width:calc\(\(100vw - 100%\) \/ 2\);[^}]*justify-content:flex-end;/.test(css), "it reaches the screen's right edge, and the whole strip beside the dial takes the tap");
+  ok(/\.dprog-t\{[^}]*border-radius:18px 0 0 18px;/.test(css), "rounded on the inside, flush with the edge");
+  ok(/\.dprog-l\{writing-mode:vertical-rl; font-size:11px;/.test(css), "the name runs down the tab");
+  ok(/touchmove[\s\S]{0,400}dx < -36/.test(fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8")), "pulling it left past 36pt opens Progress too");
   arrow.click(); await tick();
   ok(ev("curView") === "progress", "the arrow opens Progress");
   ok([...d.querySelectorAll(".tab.active")].map(t => t.dataset.v).join() === "diary", "Diary stays lit on Progress");
