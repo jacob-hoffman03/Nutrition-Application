@@ -92,6 +92,8 @@
       /* 2026.12.04-k: a tab is a root. Going to one starts its history fresh, so Back or a swipe never
          walks into a page from another tab: Progress › About you, then the Profile tab, then About you
          again used to read as "going back", and its Back button then landed on Progress. */
+      /* 2026.12.06-g: Progress opens from the arrow on Diary, so Back and a swipe return to Diary */
+      else if(v==="progress" && curView==="diary"){ navHist.length = 0; navHist.push("diary"); }
       else if(MAIN_TABS.indexOf(v)>=0) navHist.length = 0;
       else if(navHist[navHist.length-1]===v) navHist.pop();
       else{ navHist.push(curView); if(navHist.length>20) navHist.shift(); }

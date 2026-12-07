@@ -3,11 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <!-- 2026.12.03: Fuel's data never leaves the phone, and the browser enforces it. Scripts run only from
-     Fuel's own files (no inline or injected code), nothing can be sent anywhere (2026.12.06-f: the one
-     exception is reading the public news file when you open Social › News: connect-src 'self' + raw.githubusercontent.com),
+     Fuel's own files (no inline or injected code), nothing can be sent anywhere (connect-src 'none'),
      and pictures are only Fuel's own files and on-device photos. 2026.12.03-b: the Poppins font is
      Fuel's own file too (fonts/), so opening the app asks nothing of any other site. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://raw.githubusercontent.com; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -27,8 +26,8 @@
 <link rel="preload" href="fonts/poppins-latin-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-700.woff2" as="font" type="font/woff2" crossorigin>
 <!-- 2026.12.04-j: Light / Dark / Auto, set before the page draws so a dark phone never flashes white -->
-<script src="js/theme.js?v=2026.12.06-f"></script>
-<link rel="stylesheet" href="styles.css?v=2026.12.06-f">
+<script src="js/theme.js?v=2026.12.06-g"></script>
+<link rel="stylesheet" href="styles.css?v=2026.12.06-g">
 </head>
 <body>
 <div id="app">
@@ -71,6 +70,8 @@
            colors mean, the middle for the nutrition helper. -->
       <div class="prog-main dial" id="dial">
         <div class="dtip" id="dtip" role="status" aria-live="polite"></div>
+        <!-- 2026.12.06-g: Progress left the tab bar; this arrow beside the dial opens it -->
+        <button type="button" class="dprog" id="diaryToProg" aria-label="Open Progress"><span class="dprog-c"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9.5 5.5 6.5 6.5-6.5 6.5"/></svg></span><span class="dprog-l">Progress</span></button>
         <div class="ring">
           <div class="center" id="ringCenter" role="button" tabindex="0" aria-expanded="false" aria-controls="aiPanel">
             <span class="ctitle">Eaten</span>
@@ -394,7 +395,7 @@
 <!-- PROGRESS -->
   <section class="view" id="view-progress">
     <div class="topbar">
-      <div style="width:44px"></div>
+      <button class="tbtn" id="progBack" aria-label="Back to Diary">‹</button>
       <h1>Progress <button class="ginfo" id="progressInfo" aria-label="Progress information">i</button></h1>
       <button class="tbtn tedit" id="progEditBtn" aria-label="Rearrange panels">Edit</button>
     </div>
@@ -612,7 +613,6 @@
       <div class="punit" data-pid="tools">
         <div class="pfsec">Tools</div>
         <div class="card slim">
-          <button class="srow" id="socialRow"><span class="sleft"><span class="sicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><path d="M15.5 5.6a3 3 0 0 1 0 5.8"/><path d="M17.6 14.4c1.6.6 2.6 2.2 2.9 4.6"/></svg></span>Social</span><span class="sval"><b id="socialRowVal" style="color:var(--ink)"></b><span class="chev2">›</span></span></button>
           <button class="srow" id="grocRow"><span class="sleft"><span class="sicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 8h13l-1.2 11a2 2 0 0 1-2 1.8h-6.6a2 2 0 0 1-2-1.8L5.5 8z"/><path d="M8.5 10V6.5a3.5 3.5 0 0 1 7 0V10"/></svg></span>Groceries</span><span class="sval"><b id="grocRowVal" style="color:var(--ink)"></b><span class="chev2">›</span></span></button>
           <button class="srow" id="medalCaseRow"><span class="sleft"><span class="sicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="14.5" r="4.5"/><path d="m9.2 10.8-2.7-7.3h3.6l1.9 4.4 1.9-4.4h3.6l-2.7 7.3"/></svg></span>Medals</span><span class="sval"><b id="medalCaseRowVal" style="color:var(--ink)"></b><span class="chev2">›</span></span></button>
           <button class="srow" id="schedRow"><span class="sleft"><span class="sicon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5"/><path d="M3.5 12.5h17"/></svg></span>Work schedule</span><span class="sval"><b id="schedRowVal" style="color:var(--ink)"></b><span class="chev2">›</span></span></button>
@@ -754,48 +754,6 @@
     </div>
   </section>
 
-  <!-- SOCIAL (2026.12.06-f): Profile › Social. Share: your progress as picture cards in a stack, to send or
-       keep. News: nutrition research and news, gathered daily by .github/workflows/news.yml. -->
-  <section class="view vtabbed nosign" id="view-social">
-    <div class="topbar">
-      <button class="tbtn" id="socialBack" aria-label="Back">‹</button>
-      <h1>Social</h1>
-      <div style="width:44px"></div>
-    </div>
-    <div class="wotiles vtabs soc-tabs" id="socTabs" role="group" aria-label="Social">
-      <button type="button" class="wotile" data-vtab="share"><span>Share</span><b id="socTabShareN">0</b><small>progress cards</small></button>
-      <button type="button" class="wotile" data-vtab="news"><span>News</span><b id="socTabNewsN">–</b><small>new this week</small></button>
-    </div>
-    <div data-vpane="share">
-      <div class="sc-head"><b id="scWhich"></b><span>Tap or swipe the card for the next one</span></div>
-      <div class="sc-deck" id="scDeck" aria-label="Your progress cards"></div>
-      <div class="sc-dots" id="scDots" aria-hidden="true"></div>
-      <div class="sc-actions" id="scActions">
-        <button type="button" class="sc-btn sc-send" id="scSend"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3.5"/><path d="m7.5 8 4.5-4.5L16.5 8"/><path d="M5 12.5v6A2 2 0 0 0 7 20.5h10a2 2 0 0 0 2-2v-6"/></svg>Send</button>
-        <button type="button" class="sc-btn sc-keep" id="scSave"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 3.5h11v17l-5.5-4-5.5 4z"/></svg>Save</button>
-      </div>
-      <div class="card sc-empty" id="scEmpty" hidden>Log some food or a weigh-in and your progress cards show up here, ready to send.</div>
-      <div id="scSavedWrap" hidden>
-        <div class="pfsec">Saved <span class="sc-savedn" id="scSavedN"></span></div>
-        <div class="card sc-savedlist" id="scSaved"></div>
-      </div>
-      <div class="hint sc-note">Cards are made on your phone. Nothing is shared until you tap Send.</div>
-    </div>
-    <div data-vpane="news">
-      <div class="nw-top">
-        <div class="nw-filter" id="newsFilter" role="group" aria-label="Show">
-          <button type="button" class="chip sel" data-nf="all" aria-pressed="true">All</button>
-          <button type="button" class="chip" data-nf="research" aria-pressed="false">Research</button>
-          <button type="button" class="chip" data-nf="news" aria-pressed="false">News</button>
-        </div>
-        <button type="button" class="nw-refresh" id="newsRefresh">Refresh</button>
-      </div>
-      <div class="nw-status" id="newsStatus"></div>
-      <div id="newsList"></div>
-      <div class="hint sc-note">From ScienceDaily, Medical Xpress, the Harvard Nutrition Source and PubMed (newest trials and meta-analyses). Headlines open on the source's site. News is for learning, not medical advice.</div>
-    </div>
-  </section>
-
   <section class="view" id="view-snaps">
     <div class="topbar">
       <button class="tbtn" id="snapsBack" aria-label="Back">‹</button>
@@ -859,18 +817,18 @@
 
   <!-- NUTRITION CALENDAR (2026.09.27-i) -->
 
-  <!-- 2026.12.06-d: the tab bar keeps its original look (flat bar, accent dash over the active tab, raised +).
-       Diary and Progress sit on the left in one fused shape (.dock-fuse, drawn to fit by paintDockFuse;
-       2026.12.06-f), the + stays in the middle with a thick Foods button under it whose
-       shape loops up around the + (the .dock-loop drawing), and Profile is centred in the space on the right. -->
+  <!-- 2026.12.06-g: three fused buttons on the original flat bar. Middle: the + with Foods looped under it
+       (unchanged). Left: Diary, a small version of the same shape; its circle is a ring showing today's
+       calories against your goal. Right: Profile, the same shape with your photo in the circle.
+       Progress left the bar: the "Progress ›" arrow beside the Diary dial opens it. -->
   <nav class="tabbar dock" aria-label="Main"><div class="inner">
-    <svg class="dock-fuse" aria-hidden="true"><path class="df-base"/><path class="df-on"/></svg>
-    <button class="tab active" data-v="diary">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
-      Diary</button>
-    <button class="tab" data-v="progress">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="m7 14 4-4 3 3 5-6"/></svg>
-      Progress</button>
+    <div class="dock-side">
+      <button class="tab dock-mini active" data-v="diary" aria-label="Diary">
+        <svg class="mini-loop" viewBox="0 -10 72 68" aria-hidden="true"><path d="M9.71 30A4 4 0 0 0 13.4 24.46A24.5 24.5 0 1 1 58.6 24.46A4 4 0 0 0 62.29 30L63 30A9 9 0 0 1 72 39L72 44A14 14 0 0 1 58 58L14 58A14 14 0 0 1 0 44L0 39A9 9 0 0 1 9 30Z"/></svg>
+        <span class="mini-circ dock-ring" aria-hidden="true"><svg class="dr-svg" viewBox="0 0 36 36"><circle class="dr-track" cx="18" cy="18" r="14.5"/><circle class="dr-fill" id="dockRing" cx="18" cy="18" r="14.5" pathLength="100" stroke-dasharray="0 100"/></svg><svg class="dr-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V4H6.5A2.5 2.5 0 0 0 4 6.5v13z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg></span>
+        <span class="mini-lbl">Diary</span>
+      </button>
+    </div>
     <div class="dock-center">
       <button class="tabfab" id="tabFab" aria-label="Log food"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></button>
       <button class="tab dock-foods" data-v="foods">
@@ -879,10 +837,12 @@
       <svg class="dock-loop dl-w" viewBox="0 -32 96 90" aria-hidden="true"><path d="M13.53 22A5 5 0 0 0 18.07 14.89A33 33 0 1 1 77.93 14.89A5 5 0 0 0 82.47 22L83 22A13 13 0 0 1 96 35L96 40A18 18 0 0 1 78 58L18 58A18 18 0 0 1 0 40L0 35A13 13 0 0 1 13 22Z"/></svg>
       <svg class="dock-loop dl-n" viewBox="0 -32 88 90" aria-hidden="true"><path d="M11.14 22A4 4 0 0 0 14.69 16.16A33 33 0 1 1 73.31 16.16A4 4 0 0 0 76.86 22L78 22A10 10 0 0 1 88 32L88 40A18 18 0 0 1 70 58L18 58A18 18 0 0 1 0 40L0 32A10 10 0 0 1 10 22Z"/></svg>
     </div>
-    <div class="dock-solo">
-      <button class="tab dock-profile" data-v="profile" aria-label="Profile">
-        <span class="dock-av" id="dockAvatar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg></span>
-        Profile</button>
+    <div class="dock-side">
+      <button class="tab dock-mini dock-profile" data-v="profile" aria-label="Profile">
+        <svg class="mini-loop" viewBox="0 -10 72 68" aria-hidden="true"><path d="M9.71 30A4 4 0 0 0 13.4 24.46A24.5 24.5 0 1 1 58.6 24.46A4 4 0 0 0 62.29 30L63 30A9 9 0 0 1 72 39L72 44A14 14 0 0 1 58 58L14 58A14 14 0 0 1 0 44L0 39A9 9 0 0 1 9 30Z"/></svg>
+        <span class="mini-circ dock-av" id="dockAvatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/></svg></span>
+        <span class="mini-lbl">Profile</span>
+      </button>
     </div>
   </div></nav>
 </div>
@@ -1355,19 +1315,18 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.06-f"></script>
-<script src="js/app.js?v=2026.12.06-f"></script>
-<script src="js/gestures.js?v=2026.12.06-f"></script>
-<script src="js/autopilot.js?v=2026.12.06-f"></script>
-<script src="js/health.js?v=2026.12.06-f"></script>
-<script src="js/meals.js?v=2026.12.06-f"></script>
-<script src="js/combos.js?v=2026.12.06-f"></script>
-<script src="js/supps.js?v=2026.12.06-f"></script>
-<script src="js/workouts.js?v=2026.12.06-f"></script>
-<script src="js/drinks.js?v=2026.12.06-f"></script>
-<script src="js/assistant.js?v=2026.12.06-f"></script>
-<script src="js/talk.js?v=2026.12.06-f"></script>
-<script src="js/social.js?v=2026.12.06-f"></script>
-<script src="js/boot.js?v=2026.12.06-f"></script>
+<script src="js/core.js?v=2026.12.06-g"></script>
+<script src="js/app.js?v=2026.12.06-g"></script>
+<script src="js/gestures.js?v=2026.12.06-g"></script>
+<script src="js/autopilot.js?v=2026.12.06-g"></script>
+<script src="js/health.js?v=2026.12.06-g"></script>
+<script src="js/meals.js?v=2026.12.06-g"></script>
+<script src="js/combos.js?v=2026.12.06-g"></script>
+<script src="js/supps.js?v=2026.12.06-g"></script>
+<script src="js/workouts.js?v=2026.12.06-g"></script>
+<script src="js/drinks.js?v=2026.12.06-g"></script>
+<script src="js/assistant.js?v=2026.12.06-g"></script>
+<script src="js/talk.js?v=2026.12.06-g"></script>
+<script src="js/boot.js?v=2026.12.06-g"></script>
 </body>
 </html>

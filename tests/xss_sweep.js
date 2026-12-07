@@ -20,22 +20,17 @@ const ok = (c, n) => { if (c) { pass++; } else { fail++; console.log("  ✗ FAIL
   const code = fs.readdirSync(path.join(ROOT, "js")).filter(f => f.endsWith(".js")).map(f => fs.readFileSync(path.join(ROOT, "js", f), "utf8")).join("\n");
   const csp = (page.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/) || [])[1] || "";
   ok(/(^|; )script-src 'self'(;|$)/.test(csp), "policy: scripts only from Fuel's own files");
-  /* 2026.12.06-f: Social › News reads one public feed file; nothing else can be reached */
-  ok(/connect-src 'self' https:\/\/raw\.githubusercontent\.com;/.test(csp) && /object-src 'none'/.test(csp) && /base-uri 'none'/.test(csp) && /form-action 'none'/.test(csp), "policy: the app can only reach itself and the news feed file");
+  ok(/connect-src 'none'/.test(csp) && /object-src 'none'/.test(csp) && /base-uri 'none'/.test(csp) && /form-action 'none'/.test(csp), "policy: nothing can be sent anywhere");
   ok(/img-src 'self' data: blob:(;|$)/.test(csp), "policy: pictures only from Fuel and on-device photos");
   ok(/<meta name="referrer" content="no-referrer">/.test(page), "no referrer is sent with links you open");
   ok(!/<script(?![^>]*\bsrc=)[^>]*>/i.test(page), "no inline script blocks in the page");
   const handlers = (page + code).match(/<[^>]*\son[a-z]+\s*=\s*["'][^>]*>/gi) || [];
   ok(!handlers.length, "no inline on…= handlers (the policy would block them): " + handlers.slice(0, 2).join(" "));
-  /* 2026.12.06-f: the one exception is Social › News reading the public feed file (js/social.js only) */
-  const netFree = fs.readdirSync(path.join(ROOT, "js")).filter(f => f.endsWith(".js") && f !== "social.js").map(f => fs.readFileSync(path.join(ROOT, "js", f), "utf8")).join("\n");
-  ok(!/\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|importScripts)\s*\(/.test(netFree.replace(/\/\*[\s\S]*?\*\//g, "")), "Fuel's code makes no network calls (outside Social › News)");
-  const soc = fs.readFileSync(path.join(ROOT, "js", "social.js"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
-  ok(!/\b(XMLHttpRequest|sendBeacon|WebSocket|EventSource|importScripts)\s*\(/.test(soc) && (soc.match(/\bfetch\s*\(/g) || []).length === 1 && /const r = await fetch\(url, \{cache: "no-cache"\}\)/.test(soc), "News makes one plain GET (no data sent)");
+  ok(!/\b(fetch|XMLHttpRequest|sendBeacon|WebSocket|EventSource|importScripts)\s*\(/.test(code.replace(/\/\*[\s\S]*?\*\//g, "")), "Fuel's code makes no network calls");
   /* 2026.12.03-b: nothing loads from another site either. The Poppins font is Fuel's own file (fonts/)
      with its license beside it, so opening the app asks nothing of Google or anyone else. */
   const css = fs.readFileSync(path.join(ROOT, "styles.css"), "utf8");
-  ok((csp.match(/https?:\/\/[^\s;]+/g) || []).join() === "https://raw.githubusercontent.com", "policy: no other site is allowed for anything (only the news file's address, for connect)");
+  ok(!/https?:|\/\//.test(csp), "policy: no other site is allowed for anything");
   ok(/(^|; )font-src 'self'(;|$)/.test(csp) && /(^|; )style-src 'self' 'unsafe-inline'(;|$)/.test(csp), "policy: fonts and styles only from Fuel");
   const outside = page.match(/<(?:link|script|img|iframe|source|video|audio)\b[^>]*\b(?:href|src)="(?:https?:)?\/\/[^"]*"[^>]*>/gi) || [];
   ok(!outside.length, "the page loads nothing from another site: " + outside.slice(0, 2).join(" "));

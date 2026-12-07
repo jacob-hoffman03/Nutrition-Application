@@ -151,9 +151,12 @@ async function boot(o) {
     const { d, ev, $ } = await boot();
     const lit = () => [...d.querySelectorAll(".tab.active")].map(t => t.dataset.v).join();
     const tab = v => d.querySelector('.tab[data-v="' + v + '"]').click();
-    tab("progress"); await tick(20);
+    /* 2026.12.06-g: Progress left the tab bar; it opens from the arrow on Diary, and Diary stays lit */
+    tab("diary"); await tick(20); $("diaryToProg").click(); await tick(20);
+    ok(ev(`curView`) === "progress" && lit() === "diary" && ev(`window.__navHist.join()`) === "diary", "Progress opens from Diary's arrow, Diary lit, and Back leads to Diary");
     ev(`showView("body")`); await tick(20);
-    ok(ev(`curView`) === "body" && lit() === "progress", "About you opened from Progress keeps Progress lit");
+    ok(ev(`curView`) === "body" && lit() === "diary", "About you opened from Progress keeps Diary lit");
+    ok(ev(`window.__goBack()`) && ev(`curView`) === "progress" && ev(`window.__goBack()`) && ev(`curView`) === "diary", "Back walks About you › Progress › Diary");
     tab("profile"); await tick(20);
     ok(ev(`curView`) === "profile" && lit() === "profile" && ev(`window.__navHist.length`) === 0, "the Profile tab opens Profile itself, with no history behind it");
     $("pfBody").click(); await tick(20);

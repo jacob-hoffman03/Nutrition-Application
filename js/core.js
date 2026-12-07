@@ -261,7 +261,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.06-f";
+const APP_VERSION = "2026.12.06-g";
 
 /* ============ ASK SHEET (2026.12.04-k) ============
    The app's own question and notice, as a bottom sheet, in place of the browser's confirm(),
@@ -530,6 +530,8 @@ if(!S.mealTimes || typeof S.mealTimes!=="object"){
   delete S.mealTimes.supplements; /* write-only dead key from the MEALS loop */
 }
 delete S.logLagMin; /* 2026.09.27-b: log-lag option removed per Jay */
+delete S.socialSaved; /* 2026.12.06-g: Social (share cards) removed; its saved cards go with it */
+try{ localStorage.removeItem("fuel.news.v1"); }catch(e){} /* and News' cached feed */
 /* 2026.09.27-b: work/off day types. Work days run a different meal schedule,
    so meal times are learned separately per day type and the card shows today's type. */
 if(!S.dayTypeOv || typeof S.dayTypeOv!=="object") S.dayTypeOv = {};

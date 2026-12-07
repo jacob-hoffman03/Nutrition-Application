@@ -3227,13 +3227,27 @@ body:not(.reordering) #progOverview > .punit[data-pid="body"]:first-child > .pg-
 .wlg-proj{display:inline-block; width:16px; height:2px; border-radius:1px; background:repeating-linear-gradient(90deg, var(--acc-ink) 0 4px, transparent 4px 7px); margin-right:5px; vertical-align:3px;}
 .wt-tile b small{font-size:11px; font-weight:700; color:rgba(255,255,255,.78); letter-spacing:0;}
 
-/* ============ TAB BAR LAYOUT (2026.12.06-d) ============
-   The bar keeps its original look (flat bar, grey icons, accent dash over the active tab, raised +).
-   Left: Diary and Progress. Middle: the + with a thick Foods button under it whose shape loops up
-   around the +, so the + looks like it sits inside the button. Right: Profile, centred
-   in the space the other half's two tabs take, so the + stays dead centre. */
-.tabbar.dock .inner{display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) 96px minmax(0,2fr); align-items:stretch;} /* exact halves, so the + is dead centre */
-.dock .tab{min-width:0;}
+/* ============ DIARY › PROGRESS ARROW (2026.12.06-g) ============
+   Progress left the tab bar; a frosted arrow with its name sits in the space right of the dial, centred
+   on it. On phones narrower than ~380pt the dial gives up a little width so the arrow always has 56pt. */
+.prog-main.dial{width:min(100%, 272px, calc(100vw - 112px));}
+.dprog{position:absolute; z-index:3; left:100%; top:50%; width:calc((100vw - 100%) / 2); max-width:80px; transform:translateY(-50%);
+  display:flex; flex-direction:column; align-items:center; gap:4px; padding:6px 0; border:none; background:none;
+  color:light-dark(#fff, #fff); -webkit-tap-highlight-color:transparent;}
+.dprog-c{display:flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:50%;
+  background:rgba(255,255,255,.18); box-shadow:inset 0 0 0 1px rgba(255,255,255,.28); transition:transform .12s ease, background-color .15s ease;}
+.dprog-c svg{width:18px; height:18px; margin-left:1px;}
+.dprog-l{font-size:11px; font-weight:800; letter-spacing:.01em; opacity:.92;}
+.dprog:active .dprog-c{transform:scale(.92); background:rgba(255,255,255,.28);}
+@media (prefers-reduced-motion: reduce){ .dprog-c{transition:none;} }
+/* ============ TAB BAR (2026.12.06-g) ============
+   The original flat bar holding three fused buttons. Middle: the + with a thick Foods button whose shape
+   loops up around it. Left: Diary and right: Profile, small versions of the same shape (a circle fused to
+   a pill with the name), each centred in its half so the + stays dead centre. Diary's circle is a ring
+   of today's calories against your goal; Profile's shows your photo. The page you're on fills solid. */
+.tabbar.dock{padding-bottom:max(6px, calc(env(safe-area-inset-bottom) - 14px));} /* lower on iPhone, still clear of the home indicator */
+.tabbar.dock .inner{display:grid; grid-template-columns:minmax(0,1fr) 96px minmax(0,1fr); grid-template-rows:minmax(0,1fr); align-items:stretch;}
+.dock-side{min-width:0; display:flex; justify-content:center;}
 .dock-center{position:relative; min-width:0;}
 .dock .tabfab{position:absolute; z-index:2; left:50%; top:4px; margin:0 0 0 -27px;} /* same spot as before: the old translateY(-30px) still lifts it */
 .dock .tabfab{box-shadow:0 0 0 2.5px light-dark(#fff, #1c1c1e), 0 6px 14px -4px rgba(var(--acc-rgb),.55);} /* a thin cut between the + and the loop */
@@ -3252,77 +3266,31 @@ body:not(.reordering) #progOverview > .punit[data-pid="body"]:first-child > .pg-
 .dock .dock-foods.active{background:none; color:light-dark(#fff, #fff);}
 .dock .dock-foods.active ~ .dock-loop{fill:var(--acc);}
 .dock .dock-foods:active ~ .dock-loop{transform:scale(.97); transform-origin:50% 75%;}
-.dock-solo{min-width:0; display:flex; justify-content:center;}
-.dock .dock-profile{flex:none; width:50%;}
-.dock-av{display:flex; align-items:center; justify-content:center; width:23px; height:23px; border-radius:50%; overflow:hidden; flex:none;}
-.dock-av svg{width:23px; height:23px;}
-.dock-av.photo{box-shadow:0 0 0 1.5px light-dark(rgba(17,17,20,.12), rgba(255,255,255,.2));}
-.dock-av img{width:100%; height:100%; object-fit:cover; display:block;}
-.dock .dock-profile.active .dock-av.photo{box-shadow:0 0 0 2px var(--acc-ink);}
-/* 2026.12.06-f: lower on iPhone (the bar sat ~20pt above where it needs to clear the home indicator),
-   and Diary + Progress fused into one shape like Foods and the +: two rounded lobes joined by a pinched
-   waist, the page you're on filled solid. paintDockFuse() draws it to the tabs' real width. */
-.tabbar.dock{padding-bottom:max(6px, calc(env(safe-area-inset-bottom) - 14px));}
-.tabbar.dock .inner{position:relative; grid-template-rows:minmax(0,1fr);}
-.dock .inner > [data-v="diary"]{grid-column:1; grid-row:1;}
-.dock .inner > [data-v="progress"]{grid-column:2; grid-row:1;}
-.dock .inner > .dock-center{grid-column:3; grid-row:1;}
-.dock .inner > .dock-solo{grid-column:4; grid-row:1;}
-.dock-fuse{grid-column:1 / 3; grid-row:1; width:100%; height:100%; z-index:0; pointer-events:none; overflow:visible;}
-.dock-fuse .df-base{fill:light-dark(color-mix(in srgb, var(--acc) 20%, #fff), color-mix(in srgb, var(--acc) 30%, #1c1c1e)); transition:fill .18s ease;}
-.dock-fuse .df-on{fill:var(--acc); opacity:0; transition:transform .28s cubic-bezier(.3,.7,.2,1), opacity .18s ease;}
-.dock-fuse[data-on="diary"] .df-on, .dock-fuse[data-on="progress"] .df-on{opacity:1;}
-.dock .inner > [data-v="diary"], .dock .inner > [data-v="progress"]{z-index:1; color:var(--acc-ink); transition:color .18s ease;}
-.dock .inner > [data-v="diary"].active, .dock .inner > [data-v="progress"].active{color:light-dark(#fff, #fff);}
-.dock .inner > [data-v="diary"].active::before, .dock .inner > [data-v="progress"].active::before{display:none;}
-@media (max-width:340px){ .tabbar.dock .inner{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 88px minmax(0,2fr);} .dock .dock-foods{font-size:12.5px;} .dock-loop.dl-w{display:none;} .dock-loop.dl-n{display:block;} }
-@media (prefers-reduced-motion: reduce){ .dock .dock-foods, .dock-loop, .dock-fuse path, .dock .inner > .tab{transition:none;} }
-/* ============ SOCIAL (2026.12.06-f) ============ */
-.soc-tabs{grid-template-columns:repeat(2, 1fr);}
-.sc-head{display:flex; flex-direction:column; align-items:center; gap:2px; margin:6px 0 12px; text-align:center;}
-.sc-head b{font-size:17px; font-weight:800; color:var(--ink);}
-.sc-head span{font-size:12px; color:var(--muted);}
-.sc-deck{position:relative; width:min(78vw, 300px); aspect-ratio:4 / 5; margin:0 auto 36px; touch-action:pan-y;}
-.sc-card{position:absolute; inset:0; padding:0; border:none; background:none; border-radius:22px; overflow:hidden; cursor:pointer;
-  box-shadow:0 18px 40px -18px light-dark(rgba(17,17,20,.45), rgba(0,0,0,.8)), 0 2px 6px light-dark(rgba(17,17,20,.08), rgba(0,0,0,.4));
-  transform-origin:50% 100%; transition:transform .34s cubic-bezier(.3,.7,.2,1), opacity .25s ease; -webkit-tap-highlight-color:transparent;}
-.sc-card img{display:block; width:100%; height:100%; object-fit:cover; pointer-events:none; -webkit-user-select:none; user-select:none;}
-.sc-fallback{width:100%; height:100%; display:flex; flex-direction:column; justify-content:flex-end; gap:4px; padding:20px; box-sizing:border-box; text-align:left;
-  background:linear-gradient(160deg, var(--acc), var(--acc-deep)); color:light-dark(#fff, #fff);}
-.sc-fallback b{font-size:22px;} .sc-fallback span{font-size:13px; opacity:.8;}
-.sc-dots{display:flex; justify-content:center; gap:6px; margin:-14px 0 14px;}
-.sc-dots i{width:6px; height:6px; border-radius:3px; background:var(--line-2); transition:width .2s ease, background-color .2s ease;}
-.sc-dots i.on{width:18px; background:var(--acc);}
-.sc-actions{display:grid; grid-template-columns:1fr 1fr; gap:10px; max-width:340px; margin:0 auto;}
-.sc-btn{display:flex; align-items:center; justify-content:center; gap:7px; height:50px; border-radius:25px; border:none; font-size:15px; font-weight:800;}
-.sc-btn svg{width:19px; height:19px;}
-.sc-send{background:var(--acc); color:light-dark(#fff, #fff); box-shadow:var(--sh-acc);}
-.sc-keep{background:light-dark(color-mix(in srgb, var(--acc) 16%, #fff), color-mix(in srgb, var(--acc) 28%, #1c1c1e)); color:var(--acc-ink);}
-.sc-empty{text-align:center; color:var(--muted); font-size:14px; line-height:1.45; padding:22px 18px;}
-.sc-note{text-align:center; margin:16px 8px 8px;}
-.sc-savedn{color:var(--acc-ink);}
-.sc-savedlist{padding:6px 12px;}
-.sc-saved{display:flex; align-items:center; gap:12px; padding:8px 0; border-top:1px solid var(--line);}
-.sc-saved:first-child{border-top:none;}
-.sc-saved img, .sc-thumbfb{width:44px; height:55px; border-radius:8px; object-fit:cover; flex:none; background:var(--acc);}
-.sc-sv-tx{flex:1; min-width:0; display:flex; flex-direction:column;}
-.sc-sv-tx b{font-size:15px; color:var(--ink);} .sc-sv-tx span{font-size:12px; color:var(--muted);}
-.sc-sv-send{height:34px; padding:0 14px; border-radius:17px; border:none; background:var(--acc); color:light-dark(#fff, #fff); font-size:13px; font-weight:800; position:relative;}
-.sc-sv-send::after, .sc-sv-del::after{content:""; position:absolute; inset:-5px -3px;}
-.sc-sv-del{width:34px; height:34px; border-radius:17px; border:none; background:var(--fill); color:var(--muted); font-size:18px; position:relative;}
-.nw-top{display:flex; align-items:center; justify-content:space-between; gap:8px; margin:2px 0 6px;}
-.nw-filter{display:flex; gap:6px;}
-.nw-filter .chip{padding:7px 13px; border-radius:16px;}
-.nw-refresh{border:none; background:none; color:var(--acc-ink); font-size:14px; font-weight:700; padding:10px 4px; min-height:44px;}
-.nw-status{font-size:12px; color:var(--muted); margin:0 4px 4px;}
-.nw-card{padding:2px 14px;}
-.nw-item{display:flex; flex-direction:column; gap:4px; padding:13px 0; border-top:1px solid var(--line); text-decoration:none; color:var(--ink);}
-.nw-item:first-child{border-top:none;}
-.nw-item b{font-size:15px; line-height:1.32; font-weight:700;}
-.nw-sum{font-size:13px; line-height:1.4; color:var(--muted); display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}
-.nw-meta{display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted);}
-.nw-src{padding:2px 8px; border-radius:9px; font-size:11px; font-weight:800; background:var(--fill); color:light-dark(#3f3f46, #d3d3d5);}
-.nw-src.research{background:light-dark(color-mix(in srgb, var(--acc) 16%, #fff), color-mix(in srgb, var(--acc) 30%, #1c1c1e)); color:var(--acc-ink);}
-.nw-none{margin:14px 4px;}
-@media (prefers-reduced-motion: reduce){ .sc-card, .sc-dots i{transition:none;} }
+/* the small fused buttons: one button, so the circle and the pill both open the page */
+.dock .dock-mini{flex:none; position:relative; display:block; width:72px; height:100%; padding:0; border-radius:0; background:none;
+  color:var(--acc-ink); -webkit-tap-highlight-color:transparent; transition:transform .12s ease;}
+.dock .dock-mini::before{display:none;}
+.dock .dock-mini.active{background:none; color:var(--acc-ink);}
+.dock .dock-mini:active{transform:scale(.95);}
+.dock .mini-loop{position:absolute; left:0; top:-10px; width:72px; height:68px; z-index:0; pointer-events:none; overflow:visible;
+  fill:light-dark(color-mix(in srgb, var(--acc) 20%, #fff), color-mix(in srgb, var(--acc) 30%, #1c1c1e));
+  filter:drop-shadow(0 -1px 3px light-dark(rgba(17,17,20,.06), rgba(0,0,0,.3))); transition:fill .18s ease;}
+.dock .dock-mini.active .mini-loop{fill:var(--acc);}
+.dock .mini-circ{position:absolute; z-index:1; left:50%; top:-3px; width:36px; height:36px; margin-left:-18px; border-radius:50%; overflow:hidden;
+  display:flex; align-items:center; justify-content:center; background:var(--card); color:var(--acc-ink);
+  box-shadow:0 0 0 2.5px light-dark(#fff, #1c1c1e), 0 3px 8px -3px rgba(var(--acc-rgb),.45);} /* the thin cut, as round the + */
+.dock .mini-lbl{position:absolute; z-index:1; left:0; right:0; top:40px; height:18px; line-height:18px; text-align:center; font-size:12px; font-weight:800; letter-spacing:0;}
+.dock .dock-mini.active .mini-lbl{color:light-dark(#fff, #fff);}
+/* Diary: today's calories as a ring around the diary icon */
+.dock .dr-svg{position:absolute; inset:0; width:100%; height:100%; transform:rotate(-90deg);}
+.dock .dr-track{fill:none; stroke:light-dark(color-mix(in srgb, var(--acc) 20%, #fff), color-mix(in srgb, var(--acc) 30%, #1c1c1e)); stroke-width:3.5;}
+.dock .dr-fill{fill:none; stroke:var(--acc-ink); stroke-width:3.5; stroke-linecap:round; transition:stroke-dasharray .5s ease;}
+.dock .dock-ring[data-full] .dr-fill{stroke-linecap:butt;}
+.dock .dock-ring[data-empty] .dr-fill{stroke-opacity:0;} /* nothing eaten: no stray dot from the round cap */
+.dock .dr-ico{position:relative; width:15px; height:15px; stroke-width:2.2;}
+/* Profile: your photo, or the person icon */
+.dock .dock-av svg{width:20px; height:20px; stroke-width:2;}
+.dock .dock-av img{width:100%; height:100%; object-fit:cover; display:block;}
+@media (max-width:340px){ .tabbar.dock .inner{grid-template-columns:minmax(0,1fr) 88px minmax(0,1fr);} .dock .dock-foods{font-size:12.5px;} .dock-loop.dl-w{display:none;} .dock-loop.dl-n{display:block;} }
+@media (prefers-reduced-motion: reduce){ .dock .dock-foods, .dock-loop, .dock .dock-mini, .dock .mini-loop, .dock .dr-fill{transition:none;} }
 @media (max-width:350px){ .pf-met b{font-size:16px; white-space:nowrap;} } /* "124.0 lb" stays on one line on small phones */
