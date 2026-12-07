@@ -135,7 +135,7 @@ const GEN = `(function(){
   const wk = ev(`weekDays(0)`).filter(x => !x.locked && raw(x.k).cal > 0 && x.k < T);
   if(wk.length){ const a = Math.round(wk.reduce((s,x)=>s+raw(x.k).cal,0)/wk.length);
     ok($("anaAvg").textContent.replace(/,/g,"").indexOf(a + "/day average") === 0, "This week's average uses finished days: " + $("anaAvg").textContent + " (want " + a + ")"); }
-  else ok(/so far today|no logged days/.test($("anaAvg").textContent), "with no finished day this week, it says today so far: " + $("anaAvg").textContent);
+  else ok(/today so far|so far today|no logged days/.test($("anaAvg").textContent), "with no finished day this week, it says today so far: " + $("anaAvg").textContent);
   const wkTot = ev(`weekDays(0).filter(x=>!x.locked).reduce((a,x)=>a+x.cal,0)`);
   ok(String($("anaTotal").textContent).replace(/,/g,"") === String(Math.round(wkTot)), "the week total headline matches: " + $("anaTotal").textContent + " vs " + Math.round(wkTot));
 

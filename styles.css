@@ -3367,3 +3367,48 @@ body:has(.sheet.open) #toast{top:calc(76px + env(safe-area-inset-top)); bottom:a
 .zonenow::before{content:""; position:absolute; left:0; right:0; top:0; height:5px; background:var(--zg, transparent);}
 .zonerow.cur{background:light-dark(#f4f4f8, #29292b); margin:0 -10px; padding:12px 10px; border-radius:5px; border-bottom-color:transparent;}
 .zonerow .znow{display:inline-block; font-size:11px; font-weight:800; color:var(--ink); background:light-dark(#e4e4ea, #3a3a3d); border-radius:4px; padding:1px 6px; margin-left:4px; vertical-align:1px;}
+/* ============ WEIGHT PAGE (2026.12.07-a) ============
+   A .view like Progress, so the title bar clears the Dynamic Island and the tab bar stays. The header
+   panel runs under the status bar in the accent colour with the Progress weight gauge, larger, the
+   trend in its middle and this week's weigh-ins on its ring. The log card tucks over its bottom edge. */
+#view-weight > .topbar{position:relative; top:auto; height:calc(var(--vtop) + 25px); background:none; -webkit-backdrop-filter:none; backdrop-filter:none; border-bottom:0; color-scheme:light; z-index:3;}
+#view-weight > .topbar :is(h1, .tbtn){color:#fff;}
+#view-weight > .wtd-hero{margin:calc(-1 * (var(--vtop) + 39px)) -14px 0; padding:calc(var(--vtop) + 34px) 26px calc(22px + var(--hero-tuck)); border-radius:0 0 var(--hero-r) var(--hero-r); box-shadow:var(--hero-sh);
+  display:flex; flex-direction:column; align-items:center; text-align:center; color:#fff; color-scheme:light;}
+#wtdHero{--st:light-dark(rgba(255,255,255,.88), rgba(255,255,255,.88)); --st-good:#5ff0b0; --st-warn:#ffd166; --st-bad:#ff8fa0;}
+#wtdHero[data-st="good"]{--st:var(--st-good);}
+#wtdHero[data-st="warn"]{--st:var(--st-warn);}
+#wtdHero[data-st="bad"]{--st:var(--st-bad);}
+#wtdHero[data-st="reached"]{--st:#ffe17a;}
+#wtdHero[data-st="none"] .wtchip{display:none;}
+#wtdHero .wtchip{margin:0 0 2px;}
+.bodycard .wtcircle.wtgauge.wtd-gauge{width:188px; height:188px; margin:26px auto 22px; cursor:default; color:#fff;}
+.wtd-gauge > .wtd-eyebrow{position:relative; z-index:2; margin:0 0 1px; font-size:11px; font-weight:800; letter-spacing:.18em; color:rgba(255,255,255,.78);}
+.bodycard .wtd-gauge .wtc-num{font-size:44px; font-weight:800; letter-spacing:-1.2px; text-shadow:0 1px 10px rgba(0,0,0,.2);}
+.bodycard .wtd-gauge .wtc-unit{font-size:16px; color:rgba(255,255,255,.78); margin-left:3px;}
+.wtd-gauge .wtc-pct{margin-top:8px;}
+.wtd-gauge .wtweek{inset:-15px; width:calc(100% + 30px); height:calc(100% + 30px);}
+#view-weight .wtd-hero .wtd-status{color:#fff; font-size:15px; font-weight:700; margin:0 auto; max-width:320px; line-height:1.45;}
+#view-weight .wtd-hero .wtd-sub{color:rgba(255,255,255,.75); font-size:12.5px; font-weight:600; margin-top:6px;}
+#view-weight > .wtd-log{position:relative; z-index:2; margin:calc(-1 * var(--hero-tuck)) 0 12px; box-shadow:0 6px 18px rgba(17,17,20,.14);}
+.wtd-cardttl{display:flex; align-items:center; margin:0 0 10px;}
+.wtd-cardttl b{font-size:15px; font-weight:800;}
+#view-weight .wtd-log .wlogrow{margin-top:0;}
+#view-weight .wlogrow input{border-radius:10px; background:var(--fill); border-color:transparent;}
+#view-weight .wlogbtn{border-radius:10px;}
+/* pill switches, like Weight / Energy / Macros on Progress */
+#view-weight .wtd-seg{display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:0; padding:3px; margin:10px 0 0; border-radius:99px; background:var(--fill);}
+#view-weight .wtd-seg button{min-height:34px; border:0; border-radius:99px; background:none; padding:0 6px; font:inherit; font-size:13px; font-weight:800; color:var(--muted); cursor:pointer;}
+#view-weight .wtd-seg button.on{background:var(--acc); color:#fff; box-shadow:0 2px 8px rgba(var(--acc-rgb),.35);}
+#view-weight #wtSeg{margin:0 0 12px;}
+#view-weight .wrange{display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); padding:3px; margin:0 0 6px; border-radius:99px; background:var(--fill);}
+#view-weight .wrange button{min-height:30px; border-radius:99px; font-size:12.5px; font-weight:800;}
+#view-weight .wrange button.on{background:light-dark(#fff, #3a3a3d); color:var(--ink); box-shadow:0 1px 4px rgba(0,0,0,.12);}
+#view-weight #wtViewTrend .card, #view-weight #wtViewHistory .card{margin-top:0;}
+#view-weight > .pgsec{margin-top:20px;}
+#view-weight #wtViewTrend > .pgsec{margin-top:8px;}
+#view-weight .wstatgrid{margin-top:0;}
+#view-weight .wstat{border-radius:12px;}
+#view-weight #wtSetsCard:not(:has(#wtSets > *)){display:none;}
+@media (max-width:350px){ .bodycard .wtcircle.wtgauge.wtd-gauge{width:160px; height:160px;} .bodycard .wtd-gauge .wtc-num{font-size:38px;} }
+#view-weight #wtSets > .rangenote:first-child{margin-top:0;}

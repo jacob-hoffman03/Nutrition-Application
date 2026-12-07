@@ -3466,6 +3466,15 @@ function paintWtHero(gs, p, cur, start, g, pct){
     }).join("");
   } else days.forEach(d => { if(have[d.k]) n++; });
   const wi = document.getElementById("roadWiVal"); if(wi) wi.textContent = n + "/7";
+  /* 2026.12.07-a: the Weight page's header gauge is the same gauge, at its own size */
+  const dh = document.getElementById("wtdHero");
+  if(dh){
+    dh.setAttribute("data-st", st.k);
+    const dc = document.getElementById("wtdChip"); if(dc) dc.lastElementChild.textContent = st.t;
+    ["wtdFill", "wtdFill2"].forEach(id => { const el = document.getElementById(id); if(el){ el.style.top = top + "%"; el.setAttribute("data-lvl", lvl); } });
+    const dw = document.getElementById("wtdWeek"); if(dw && wk) dw.innerHTML = wk.innerHTML;
+    const dp = document.getElementById("wtdPct"); if(dp) dp.textContent = gs.set && cur > 0 ? lvl + "% there" : "";
+  }
   /* 2026.12.06-p: judged against the days that have passed, not all 7: "2/7" on a Tuesday morning is
      every chance so far, and read red. Today only counts once you've weighed in. */
   const T = todayStr(), first = Object.keys(have).sort()[0] || T; /* days before your first weigh-in weren't chances */
@@ -3541,16 +3550,16 @@ document.querySelectorAll("#wtSeg button").forEach(b=>{
 document.getElementById("wkGrade").onclick = ()=> openInfo("weekgrade");
 document.getElementById("pgWkPrev").onclick = ()=>{ if(weekOffset<MAX_WEEKS_BACK){ weekOffset++; paintWeek(); } };
 document.getElementById("pgWkNext").onclick = ()=>{ if(weekOffset>0){ weekOffset--; paintWeek(); } };
-/* Weight detail: full-screen sheet opened by tapping the Progress weight circle. */
+/* Weight: a page of its own (2026.12.07-a; it was a full-screen sheet), opened by tapping the Progress
+   weight circle. Back, the edge swipe and the tab bar all leave it like any other page. */
 function openWtDetail(){
-  document.getElementById("wtDetail").classList.add("open");
-  document.getElementById("wtDetail").querySelector(".wtd-scroll").scrollTop = 0;
+  if(curView!=="weight") showView("weight");
   paintWeightChart(S.weights||[]); /* 2026.11.25-e: now visible, so draw at its true width */
   if(wRange===0){ const sc = document.getElementById("wChartScroll"); if(sc) sc.scrollLeft = sc.scrollWidth; }
 }
 function closeWtDetail(){
-  document.getElementById("wtDetail").classList.remove("open");
   closeWtGoalEdit();
+  if(curView==="weight"){ if(!(window.__goBack && window.__goBack())) showView("progress"); }
 }
 document.getElementById("wtCircle").onclick = openWtDetail;
 document.getElementById("wtDetailBack").onclick = closeWtDetail;
@@ -6148,7 +6157,7 @@ document.getElementById("wipeBtn").onclick = async ()=>{
 let curView = "diary";
 let viewReturn = "diary"; /* 2026.10.11-d: subview backs return to the tab you came from */
 const MAIN_TABS = ["diary","progress","foods","profile"];
-const SUB_VIEWS = ["quit","medals","info","goals","body","snaps","worksched","analysis","settings","groceries","health","hmetric"]; /* 2026.10.21-e (audit): "calendar" had no view section — a stray showView("calendar") would have blanked the screen */
+const SUB_VIEWS = ["weight","quit","medals","info","goals","body","snaps","worksched","analysis","settings","groceries","health","hmetric"]; /* 2026.10.21-e (audit): "calendar" had no view section — a stray showView("calendar") would have blanked the screen */
 /* 2026.09.22-o: body no longer scrolls — the active .view owns the scroll, so
    scroll helpers target it instead of window. */
 function activeViewEl(){ return document.querySelector(".view.active"); }
@@ -6172,6 +6181,8 @@ function showView(v){
   if(litTab==="progress") litTab = "diary"; /* 2026.12.06-g: Progress opens from Diary, so Diary stays lit */
   document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("active", t.dataset.v===litTab));
   if(v==="progress"){ weekOffset = 0; renderProgress(); } /* always open on the current 7 days 2026.09.21-j */
+  if(v==="weight") renderProgress(); /* 2026.12.07-a: the Weight page is painted with Progress */
+  if(curView!=="weight" && typeof closeWtGoalEdit==="function") closeWtGoalEdit();
   if(v==="profile") renderProfile();
   if(v==="groceries"){ renderGroceries(); grocTabInit(); }
   if(v==="health" && typeof renderHealth==="function") renderHealth();
