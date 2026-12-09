@@ -177,3 +177,29 @@
 })(typeof window!=="undefined" ? window : globalThis);
 if(typeof module!=="undefined" && module.exports) module.exports = { fuelDarkColor: globalThis.fuelDarkColor || (typeof window!=="undefined" && window.fuelDarkColor),
   fuelAccentDark: globalThis.fuelAccentDark || (typeof window!=="undefined" && window.fuelAccentDark) };
+
+/* ============ FULL-SCREEN HEIGHT ON THE HOME SCREEN (2026.12.08-a) ============
+   Opened from the iPhone home screen, iOS sometimes reports 100dvh short (after the keyboard, a
+   rotation or coming back from the background) and the app stopped above the bottom of the
+   screen: the tab bar floated up over the page with a black strip under it. A home-screen app
+   always fills the whole screen, so there the height is taken from the screen itself and kept
+   in --app-h; styles.css sizes html, body and #app with it. In Safari it's left to 100dvh. */
+(function(){
+  "use strict";
+  if(typeof window === "undefined" || typeof document === "undefined") return;   /* tests load this file in Node */
+  const standalone = navigator.standalone === true ||
+    (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+  if(!standalone || !window.screen) return;
+  const root = document.documentElement;
+  function fit(){
+    const s = window.screen, long = Math.max(s.width, s.height), short = Math.min(s.width, s.height);
+    if(!(long > 0) || short > 500) return;               /* phones only: an iPad app can share the screen */
+    const portrait = window.matchMedia ? window.matchMedia("(orientation: portrait)").matches : window.innerWidth <= short + 1;
+    const h = portrait ? long : short;
+    /* never shorter than what the browser itself reports (other devices, split view) */
+    root.style.setProperty("--app-h", Math.max(h, window.innerHeight || 0) + "px");
+  }
+  fit();
+  ["resize", "orientationchange", "pageshow", "focusout"].forEach(e => window.addEventListener(e, () => setTimeout(fit, 60)));
+  document.addEventListener("visibilitychange", () => { if(!document.hidden) setTimeout(fit, 60); });
+})();
