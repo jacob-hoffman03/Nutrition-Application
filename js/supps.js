@@ -52,6 +52,14 @@ const SUPP_RULES = [
   {key:"collagen", re:/collagen/i, slot:"morning", short:"any time", why:"Any time of day works."}
 ];
 const SUPP_NUT_RULE = {"Vitamin D":"vitd","Iron":"iron","Calcium":"calcium","Zinc":"zinc","Magnesium":"magnesium","Vitamin B12":"bvit","Vitamin C":"vitc"};
+/* 2026.12.08-b: a label amount in the daily value's unit. IU converts by the nutrient's own factor
+   (vitamin D: 40 IU = 1 mcg); it was taken as mg, so a cup of milk's 120 IU of vitamin D counted
+   as 120 mg and the plan said food "already covered" it (571,429%). */
+function suppAmtIn(x, dv){
+  const u = String(x.u||"").toLowerCase(), amt = +x.amt||0;
+  if(u==="iu") return dv.iu>0 ? amt/dv.iu : 0;
+  return amt*(WT2MG[u]||1)/(WT2MG[dv.unit]||1);
+}
 function suppRule(f){
   if(!f) return null;
   const n = String(f.n||"");
@@ -62,7 +70,7 @@ function suppRule(f){
     let best = null;
     (f.nutrs||[]).forEach(x=>{
       const disp = canonNutr(x.n), k = SUPP_NUT_RULE[disp], dv = NUTR_DV[disp]; if(!k || !dv) return;
-      const amt = (+x.amt||0)*(WT2MG[String(x.u||"").toLowerCase()]||1)/(WT2MG[dv.unit]||1), pct = amt/dv.dv;
+      const amt = suppAmtIn(x, dv), pct = amt/dv.dv;
       if(!best || pct>best.pct) best = {k, pct};
     });
     if(best) r = SUPP_RULES.find(x=>x.key===best.k);
@@ -99,7 +107,7 @@ function foodNutrShare(disp){
   for(let i=1;i<=7;i++){ const k = addDays(T,-i); if(typeof isLocked==="function" && isLocked(k)) continue;
     const ms = ((S.days[k]||{}).meals)||{}; let food = 0, any = false;
     MEALS.forEach(m=>{ if(m==="supplements") return; (ms[m]||[]).forEach(e=>{ if(!e || e.kind==="supp") return; any = true;
-      (e.nutrs||[]).forEach(x=>{ if(canonNutr(x.n)===disp) food += (+x.amt||0)*(WT2MG[String(x.u||"").toLowerCase()]||1)/(WT2MG[dv.unit]||1); }); }); });
+      (e.nutrs||[]).forEach(x=>{ if(canonNutr(x.n)===disp) food += suppAmtIn(x, dv); }); }); });
     if(any) vals.push(food); }
   if(vals.length<3) return null;
   return {pct: vals.reduce((a,v)=>a+v,0)/vals.length/target*100, days: vals.length, unit: dv.unit};
@@ -152,7 +160,9 @@ function suppPlan(ds){
   const slots = {morning:[], midday:[], evening:[], night:[]};
   items.forEach(it=>slots[it.slot].push(it));
   SUPP_SLOTS.forEach(s=>slots[s].sort((a,b)=>b.prio-a.prio || a.f.n.localeCompare(b.f.n)));
-  const nowSlot = suppSlotOfHour(hr);
+  /* 2026.12.08-b: midnight to 4 AM is before the new day's first slot: nothing of today's is due yet.
+     It read as Night, the last slot, so at 12:30 AM every supplement, caffeine too, showed as due. */
+  const nowSlot = hr<4 ? null : suppSlotOfHour(hr);
   return {items, slots, nowSlot, isT, fatMeal};
 }
 /* supplements that belong with this meal (not yet taken that day) — for meal ideas and the plan */
@@ -182,7 +192,12 @@ function suppDueHtml(ds){
   const skip = it=> it.taken || it.lateWarn || (it.rule.key==="protein" && it.prio<1);
   const due = p.items.filter(it=>!skip(it) && SUPP_SLOTS.indexOf(it.slot)<=cur).sort((a,b)=>b.prio-a.prio);
   const later = p.items.filter(it=>!skip(it) && SUPP_SLOTS.indexOf(it.slot)>cur);
-  if(!due.length && !later.length) return p.items.some(it=>it.taken) ? '<div class="supnext"><span class="sn-done">All of today\'s supplements are in ✓</span></div>' : "";
+  if(!due.length && !later.length){
+    /* 2026.12.08-b: caffeine held back after 2 pm isn't "in": it said "All of today's supplements are in ✓" */
+    const held = p.items.filter(it=>!it.taken && it.lateWarn);
+    if(held.length) return '<div class="supnext"><span class="sn-done">'+esc(held.map(it=>it.f.n).join(", "))+' left: too late for caffeine today.</span></div>';
+    return p.items.some(it=>it.taken) ? '<div class="supnext"><span class="sn-done">All of today\'s supplements are in ✓</span></div>' : "";
+  }
   /* 2026.12.02-o: one row each for Due and Later; the chips swipe sideways instead of wrapping */
   return '<div class="supnext">'+
     (due.length ? '<div class="sn-row"><span class="sn-l">Due</span><div class="sn-scroll">'+due.map(it=>'<button class="sn-chip" data-sn="'+esc(it.f.n)+'" title="'+esc(it.rule.short)+'"><i aria-hidden="true">+</i>'+esc(it.f.n)+'</button>').join("")+'</div></div>' : "")+

@@ -355,9 +355,11 @@ function woFuelSession(s, eats, need, live, now){
   else before.got = bK>=150 ? 0.5 : 0;
   const lastPre = before.got===1 && pre.length ? pre[pre.length-1].t : null;
   const by = Math.max(s.end+120, lastPre!=null ? lastPre+300 : 0);
-  const after = {p:sum(s.start, by+1), by, pend:false, late:false, got:null};
+  /* 2026.12.08-b: future = a session logged for later today. Its after-window is still to do, but not
+     due: at 10 AM a 5:30 PM session read "Get 21 g protein by 7:30 PM" in the due colour. */
+  const after = {p:sum(s.start, by+1), by, pend:false, late:false, got:null, future:false};
   if(after.p>=need) after.got = 1;
-  else if(live && now<=by) after.pend = true;
+  else if(live && now<=by){ after.pend = true; after.future = now < s.start; }
   else{
     const lp = sum(s.start, s.end+361);
     if(lp>=need){ after.got = 0.5; after.p = lp; }
@@ -391,7 +393,7 @@ function woFuelWhy(f, side){
    short = before or after came up short, ok = both covered */
 function woFuelAlert(ds){
   const fu = woFuel(ds); if(!fu) return null;
-  const due = fu.find(f=>f.after.pend);
+  const due = fu.find(f=>f.after.pend && !f.after.future);
   if(due) return {kind:"due", f:due, fu};
   const sh = fu.find(f=>(f.after.got!=null && f.after.got<1) || (f.before.got!=null && f.before.got<1));
   if(sh) return {kind:"short", f:sh, fu};
@@ -708,8 +710,9 @@ function woFuelStep(f, side){
 /* the one thing to take away: what to do now, or next time */
 function woFuelTake(f){
   const b = f.before, a = f.after;
-  if(a.pend) return a.late ? "Still worth eating protein now." : "Protein in the next "+Math.max(1, Math.round((a.by-woNowMin())/60))+" h counts in full.";
+  if(a.pend && !a.future) return a.late ? "Still worth eating protein now." : "Protein in the next "+Math.max(1, Math.round((a.by-woNowMin())/60))+" h counts in full.";
   if(b.pend) return "Plan a protein meal 1–4 h before you train.";
+  if(a.future) return "Then protein within 2 h after you finish.";
   if(a.got===1 && b.got===1) return "Fed before and after ✓";
   if(a.got!=null && a.got<1) return "Next time: protein within 2 h after training counts in full.";
   return "Next time: a protein meal 1–4 h before training.";
@@ -870,7 +873,9 @@ function woInfoHTML(ds){
     <div class="irow wosrcs">10+ hard sets per muscle a week grows more (Schoenfeld et al. 2017); muscles that also worked count half a set (Pelland et al. 2024); sets taken closer to failure grow more (Robinson et al. 2024); each muscle twice a week (Schoenfeld, Ogborn &amp; Krieger 2016). Protein 1.6 g/kg a day (Morton et al. 2018). Before training: a meal with protein and carbs in the 4 h before; after: 0.25 g/kg (20–40 g) protein within 2 h, or within about 5 h of a protein meal you had before (ISSN, Kerksick et al. 2017; Aragon &amp; Schoenfeld 2013). An energy deficit lowers muscle building (Areta et al. 2014); one night without sleep cut it 18% (Lamon et al. 2021). Recovery: a hard session's load fades over about 72 h, 48 h before the same muscle goes hard again (NSCA); HRV 7-day average vs your normal, flagged below −0.5 SD (Plews et al. 2013). Calories: Compendium of Physical Activities (Herrmann et al. 2024) and ACSM's running and walking equations; 1-rep max: Epley. Scores are estimates from your log, not medical advice.</div></details>`;
   return h;
 }
-function woInfoContent(){ return {t:"Training", b:woInfoHTML(viewDate())}; }
+/* 2026.12.08-b: opened from Info, the sheet is the day you're viewing. It kept the day of the last
+   workout opened from the diary, so its sleep chips wrote to that day while showing this one. */
+function woInfoContent(){ woInfoDs = viewDate(); woInfoTab = null; return {t:"Training", b:woInfoHTML(woInfoDs)}; }
 function woOpenInfo(ds){
   woInfoDs = ds || viewDate(); woInfoTab = null;
   document.querySelectorAll(".sheet.open").forEach(x=>x.classList.remove("open"));

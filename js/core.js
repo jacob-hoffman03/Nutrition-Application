@@ -41,6 +41,11 @@ const ICONS = {
 const FLAGI = '<svg class="fico" viewBox="0 0 24 24"><path d="M6 3v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M8.5 4H20l-2.8 3.8L20 11.5H8.5z" fill="currentColor"/></svg>';
 const KEY = "fuel.v1";
 const FLAG_KEY = "fuel.flags.v1"; /* tiny key for one-time flags: a full-storage save failure can never block these */
+/* 2026.12.08-b: every one-time migration's flag. A blank start (a new phone, or Erase) has nothing to
+   migrate, so it marks them all done. Erase used to clear them and mark only zeroReset, so the next
+   launch ran every migration over the new diary, and the November fresh start (foodFresh1) wiped it
+   when a food matched the old library's names. */
+const ONE_TIME_FLAGS = ["zeroReset", "testPurge", "ggAbbr", "crabFix", "mealSplit1", "foodFresh1", "snap1", "liq1", "imgDedup"];
 /* storage-full guard: progress photos are the bulk of the state; if the phone is out of
    localStorage, drop the oldest photos until the state fits so food/weight/training logs survive */
 function isQuotaErr(e){ return !!e && (e.code===22 || e.code===1014 || e.name==="QuotaExceededError" || e.name==="NS_ERROR_DOM_QUOTA_REACHED"); }
@@ -288,7 +293,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.08-a";
+const APP_VERSION = "2026.12.08-b";
 
 /* ============ ASK SHEET (2026.12.04-k) ============
    The app's own question and notice, as a bottom sheet, in place of the browser's confirm(),
@@ -531,7 +536,8 @@ else { if(!/^#[0-9a-fA-F]{6}$/.test(s.profile.theme)) s.profile.theme = DEFAULT_
   normalizeData(s);
   return s; } } catch(e){ corruptBoot = (raw!==null && raw!==""); corruptRaw = raw||""; }
   if(raw && String(raw).trim() && String(raw).trim()!=="null" && !corruptBoot){ corruptBoot = true; corruptRaw = raw; } /* 2026.10.21-e (audit): valid JSON without goals is damage, not a fresh install — stash + snapshot-restore it like a parse failure */
-  flagSet("zeroReset",1); /* fresh boot / unreadable state: nothing to reset, mark it done */
+  if(corruptBoot) flagSet("zeroReset",1); /* unreadable state: nothing to reset, mark it done */
+  else ONE_TIME_FLAGS.forEach(k=>flagSet(k,1)); /* fresh boot or Erase: nothing to migrate either */
   freshBoot = true; /* fresh install: the blank state below is the whole story */
   return {zeroResetDone:1, days:{}, customFoods:[], favorites:[], weights:[], pmWeights:[], goals:defGoals(), training:{sched:{}, done:{}, deloads:{}}, profile:{name:DEFAULT_PROFILE.name, img:DEFAULT_PROFILE.img, theme:DEFAULT_PROFILE.theme, photos:[]}, bottles:[], waterV2:1, recipes:[], groceries:[], mealTimes:{breakfast:[], lunch:[], dinner:[], snacks:[]}};
 }
@@ -701,6 +707,8 @@ if(!flagGet().foodFresh1){
   const hasPersonal = (arr)=> (arr||[]).some(f=>f && PERSONAL_FOODS.indexOf(f.n)>=0);
   let sig = hasPersonal(S.customFoods) || (S.favorites||[]).some(n=>PERSONAL_FOODS.indexOf(n)>=0);
   if(!sig){ outer: for(const k in (S.days||{})){ const d=S.days[k]; if(!d||!d.meals) continue; for(const m in d.meals){ if(hasPersonal(d.meals[m])){ sig = true; break outer; } } } }
+  /* 2026.12.08-b: a diary with any day after the fresh start is new, whatever its foods are called */
+  if(sig && Object.keys(S.days||{}).some(k=>k > "2026-11-01")) sig = false;
   if(sig){
     S.days = {}; S.customFoods = []; S.favorites = []; S.recipes = [];
     S.mealTimes = {breakfast:[], lunch:[], dinner:[], snacks:[]};
@@ -795,8 +803,10 @@ function profHash(){ const p=S.goals.profile; return [p.weightLb,p.heightIn,p.ag
 
 if(!S.goals.profHash) S.goals.profHash = profHash();
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
-const dstr = d => d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
-const todayStr = () => dstr(new Date());
+/* 2026.12.08-b: declarations, not consts, so they work above this line too: the boot migrations' saves
+   snapshot through todayStr(), which threw there and skipped the day's first snapshot */
+function dstr(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function todayStr(){ return dstr(new Date()); }
 /* ============ PROFILE COMPLETENESS + LIVE AGE (2026.11.25-c) ============
    Nothing is calculated from assumptions: the calorie goal, macros, water and
    nutrient targets all stay blank until the profile has sex, age, height,
@@ -1047,6 +1057,11 @@ function setFoodPhoto(name, img){
 const AMT_PLURAL = {cup:"cups", slice:"slices", bar:"bars", scoop:"scoops", tortilla:"tortillas", bottle:"bottles", jar:"jars",
   piece:"pieces", can:"cans", packet:"packets", serving:"servings", link:"links", strip:"strips", patty:"patties", egg:"eggs",
   block:"blocks", item:"items", container:"containers", pouch:"pouches", cookie:"cookies", muffin:"muffins", bagel:"bagels", wrap:"wraps", sandwich:"sandwiches", glass:"glasses"};
+/* 2026.12.08-b: a unit after a typed number agrees with it ("2 servings", "3 capsules", "1.5 cups";
+   the amount chips read "2 serving"). Like the diary's amounts: more than one is plural, one or part
+   of one is singular ("⅔ cup", "0.5 serving"), and none is plural. */
+const UNIT_PLURAL = {capsule:"capsules", tablet:"tablets", softgel:"softgels", gummy:"gummies", "dropper (mL)":"droppers (mL)"};
+function plUnit(u, q){ u = String(u||""); q = +q||0; if(!(q > 1.005 || q===0)) return u; const k = u.toLowerCase(); return AMT_PLURAL[k] || UNIT_PLURAL[k] || u; }
 /* Serving quantity parser (2026.12.01): reads the amount at the front of a serving
    text and returns {q, rest} — q is the number, rest is whatever follows it.
    Handles whole numbers ("1"), decimals ("2.5"), fractions ("1/2"), mixed numbers
@@ -1473,6 +1488,11 @@ function totals(k){
 }
 const mealCals = k => { const d = S.days[k] || emptyDay(); const o={}; MEALS.forEach(m=>o[m]=(d.meals[m]||[]).reduce((a,e)=>a+(+e.cal||0),0)); return o; }; /* 2026.10.21-e (audit): same NaN guard totals() has */
 const r1 = n => Math.round(n*10)/10;
+/* 2026.12.08-b: signed numbers in one place. The sign follows the number as shown, so a value that
+   rounds to nothing reads "+0.0" and never "−0.0" (a −0.02 lb day showed a red "−0.0"), and a
+   negative always gets the real minus sign, never a hyphen. sgnFix(v, 2) keeps 2 decimals. */
+function sgnFix(v, d){ const s = Math.abs(+v||0).toFixed(d==null ? 1 : d); return (v<0 && +s>0 ? "−" : "+")+s; }
+function sgnInt(v){ const n = Math.round(Math.abs(+v||0)); return (v<0 && n>0 ? "−" : "+")+n.toLocaleString(); }
 const tgtTxt = v => v>0 ? r1(v) : "–"; /* 2026.11.25-c: an unset target reads "–", never a fake 0 */
 const barW = (v,goal) => (goal>0 ? Math.min(v/goal*100,100) : 0)+"%"; /* never NaN when a goal is 0 */
 function esc(s){ return String(s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
@@ -1887,15 +1907,17 @@ function ringPaint(eCal, mCal, tCal, xw, def, band){
   dialFill(surp, sFrac);
   surp.style.stroke = hasSur && eCal > onHi ? CLR.deep : hasSur && eCal >= onLo ? CLR.good : CLR.mid; /* the surplus laid over maintenance: yellow while it fills (2026.12.02-ab) */
   /* on a bulk the outer arc stops at maintenance and the rest shows as surplus; maintaining, maintenance is the whole goal */
-  const mPct = mCal>0 ? Math.round((hasSur || xw ? Math.min(mFrac,1) : mFrac)*100) : null;
-  const wPct = xw ? Math.round((hasSur ? Math.min(wFrac,1) : wFrac)*100) : null;
+  /* 2026.12.08-b: a stage reads 100% only once it's full (6 kcal short of maintenance read "100%") */
+  const pc = f => { const p = Math.round(f*100); return f<1 && p>=100 ? 99 : p; };
+  const mPct = mCal>0 ? pc(hasSur || xw ? Math.min(mFrac,1) : mFrac) : null;
+  const wPct = xw ? pc(hasSur ? Math.min(wFrac,1) : wFrac) : null;
   const mp = $("maintPctH"); if(mp) mp.textContent = mPct===null ? "–" : mPct+"%";
   const wl = $("workLblH"), wp = $("workPctH");
   if(wl) wl.textContent = xw ? "  ·  WORKOUT " : "";
   if(wp) wp.textContent = xw ? wPct+"%" : "";
-  const sp = $("surpPctH"); if(sp) sp.textContent = cut ? "−"+Math.round(def).toLocaleString() : hasSur ? Math.round(sFrac*100)+"%" : mCal>0 ? "OFF" : "–";
+  const sp = $("surpPctH"); if(sp) sp.textContent = cut ? "−"+Math.round(def).toLocaleString() : hasSur ? pc(sFrac)+"%" : mCal>0 ? "OFF" : "–";
   const ca = $("calArcs");
-  if(ca) ca.setAttribute("aria-label", mPct===null ? "Your calorie goal" : (cut ? "Goal " : "Maintenance ")+mPct+"%"+(xw ? ", workout "+wPct+"%" : "")+(hasSur ? ", surplus "+Math.round(sFrac*100)+"%" : "")+(cut ? ", "+Math.round(def)+" kcal under maintenance" : "")+". Your calorie goal");
+  if(ca) ca.setAttribute("aria-label", mPct===null ? "Your calorie goal" : (cut ? "Goal " : "Maintenance ")+mPct+"%"+(xw ? ", workout "+wPct+"%" : "")+(hasSur ? ", surplus "+pc(sFrac)+"%" : "")+(cut ? ", "+Math.round(def)+" kcal under maintenance" : "")+". Your calorie goal");
 }
 /* 2026.12.02-ad: the orange chip above "Eaten": "+600 workout" (the time is in its label and Gain or lose). A tap leaves it out of
    that day (and back in); the tap stays on the chip, not the helper behind it. */
@@ -2037,8 +2059,8 @@ function paintOutlook(){
   const o = weightOutlook(viewDate());
   const unit = typeof wUnit==="function" ? wUnit() : "lb";
   /* lb in, your unit out, with a sign; today's number gets 2 decimals (0.05 lb is real at noon) */
-  const W = (lb, dp) => { const v = Math.abs(unit==="kg" ? lb*KG_PER_LB : lb); return (lb>=0 ? "+" : "−") + v.toFixed(dp==null ? 1 : dp) + " " + unit; };
-  const K = v => (v>=0 ? "+" : "−") + Math.abs(Math.round(v)).toLocaleString();
+  const W = (lb, dp) => sgnFix(unit==="kg" ? lb*KG_PER_LB : lb, dp) + " " + unit;
+  const K = sgnInt;
   /* 2026.12.02-s: the colour is the verdict against your plan, on the shared scale: moving the way
      your plan does is green, holding steady when you plan to move (or drifting when you plan to hold)
      is yellow, moving the wrong way is red */
@@ -2483,7 +2505,9 @@ function alcData(d){
   a = Object.assign({shot:0, beer:0, cocktail:0}, a||{});
   let logged = 0;
   if(typeof drinkAlc==="function") MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{ const x = drinkAlc(e); if(x) logged += x.std; }));
-  const std = a.shot*1 + a.beer*1 + a.cocktail*1.5 + logged;
+  /* 2026.12.08-b: to the tenth it's shown in, so every limit judges the number you see. Raw, a 12 oz
+     beer is 1.0003 drinks: two read "2 drinks: more than 2 today", and four 0.99 shots missed a binge at 4. */
+  const std = Math.round((a.shot*1 + a.beer*1 + a.cocktail*1.5 + logged)*10)/10;
   const kcal = a.shot*97 + a.beer*150 + a.cocktail*200;
   return {a, std, kcal, logged};
 }
@@ -2780,18 +2804,18 @@ function openCloseSheet(){
      else your recent eating. Never today's partial log: an empty morning once projected −25 lb. */
   let proj = "";
   const tr = typeof trendState==="function" ? trendState() : null;
+  const wu = typeof wUnit==="function" ? wUnit() : "lb", wd = v => typeof wDisp==="function" ? wDisp(v) : v;
   if(tr && tr.conf==="solid" && tr.rateWk!=null){
-    const lb5 = tr.rateWk*5, sgn = lb5>=0 ? "+" : "−";
-    const disp = Math.abs(lb5) < 0.05 ? "~0" : sgn+Math.abs(r1(lb5));
+    const lb5 = tr.rateWk*5;
     /* 2026.12.06-p: the weeks the trend really covers (it said "the last 4 weeks" on day 15), in your units */
-    const wu = typeof wUnit==="function" ? wUnit() : "lb", wd = v => typeof wDisp==="function" ? wDisp(v) : v;
-    const disp2 = Math.abs(lb5) < 0.05 ? "~0" : sgn+Math.abs(r1(wd(lb5)));
+    const disp2 = Math.abs(lb5) < 0.05 ? "~0" : sgnFix(wd(lb5));
     proj = '<div class="closerow"><span>In 5 weeks<small> at your weigh-ins\u2019 pace</small></span><b>'+disp2+' '+wu+'</b></div>'+
-      '<div class="rangenote">Your weight has moved '+(tr.rateWk>=0 ? "+" : "−")+Math.abs(r1(wd(tr.rateWk)))+' '+wu+' a week over the last '+trendWeeks(tr)+' weeks.</div>';
+      '<div class="rangenote">Your weight has moved '+sgnFix(wd(tr.rateWk))+' '+wu+' a week over the last '+trendWeeks(tr)+' weeks.</div>';
   } else if(mCal>0 && n>=2){
-    const sur = Math.round(avg - (dg.maint || mCal)), lb5 = sur*35/3500, sgn = sur>=0 ? "+" : "−"; /* 2026.12.04-c: against maintenance, not a cut's goal */
-    proj = '<div class="closerow"><span>In 5 weeks<small> eating like this</small></span><b>'+sgn+Math.abs(r1(lb5))+' lb</b></div>'+
-      '<div class="rangenote">Your recent days average '+sgn+Math.abs(sur).toLocaleString()+' kcal against maintenance.</div>';
+    const sur = Math.round(avg - (dg.maint || mCal)), lb5 = sur*35/3500; /* 2026.12.04-c: against maintenance, not a cut's goal */
+    /* 2026.12.08-b: in your units (it said "lb" to a kg user) */
+    proj = '<div class="closerow"><span>In 5 weeks<small> eating like this</small></span><b>'+(Math.abs(lb5) < 0.05 ? "~0" : sgnFix(wd(lb5)))+' '+wu+'</b></div>'+
+      '<div class="rangenote">Your recent days average '+sgnInt(sur)+' kcal against maintenance.</div>';
   }
   document.getElementById("closeBody").innerHTML =
     '<div class="closehi">'+hi+'</div>'+
@@ -3297,7 +3321,7 @@ function uiTabs(tabs, cur){
 function scoreDayLbl(ds){ return ds===todayStr() ? "today" : ds===addDays(todayStr(),-1) ? "yesterday" : new Date(ds+"T12:00:00").toLocaleDateString(undefined,{weekday:"short", month:"short", day:"numeric"}); }
 function adhSectionHTML(){
   const a = adherenceStats(), td = adherenceToday(), o = adherenceOutlook(), wu = typeof wUnit==="function" ? wUnit() : "lb";
-  const pace = v => (v>=0 ? "+" : "−")+(typeof wDisp==="function" ? wDisp(Math.abs(v)) : Math.round(Math.abs(v)*10)/10).toFixed(1)+" "+wu+"/wk";
+  const pace = v => sgnFix(typeof wDisp==="function" ? wDisp(v) : v)+" "+wu+"/wk";
   const cap = uiCap(`<b>Adherence</b>: logged days whose calories landed on goal: ${ON_GOAL_TXT}. The same count as This week and Consistency on Progress.`);
   if(a.pct===null) return cap + `<div class="woempty">No logged days in the last 2 weeks yet. Log meals and this fills in.</div>`;
   const kc = v => Math.round(v).toLocaleString();
@@ -3315,7 +3339,7 @@ function adhSectionHTML(){
   if(miss.length) h += `<div class="wowhy womiss">Misses: ${miss.join(" · ")}.${a.under>a.over && goalPhase()!=="maintain" ? " On a "+PHASE_LABEL[goalPhase()].toLowerCase()+", coming in under is what slows the gain." : ""}</div>`;
   let head = `<div class="irow">Hit your next logged day and it reads <b>${a.ifHit}%</b>; miss it and it's ${a.ifMiss}%.</div>`;
   if(o && o.rate!=null){
-    head += `<div class="irow">Your logged days average ${o.bal>=0 ? "+" : "−"}${kc(Math.abs(o.bal))} kcal vs maintenance: about <b>${pace(o.rate)}</b>, vs your plan's ${pace(o.plan)}.</div>`;
+    head += `<div class="irow">Your logged days average ${sgnInt(o.bal)} kcal vs maintenance: about <b>${pace(o.rate)}</b>, vs your plan's ${pace(o.plan)}.</div>`;
     if(o.weeks) head += `<div class="irow">At that pace you'd reach ${typeof wDisp==="function" ? wDisp(o.goal) : o.goal} ${wu} in about ${o.weeks} week${o.weeks>1?"s":""} (around ${o.eta}). Your weigh-ins are the real check.</div>`;
   } else if(o) head += `<div class="irow">${3-o.n} more fully logged day${3-o.n>1?"s":""} and this shows where your eating is taking your weight.</div>`;
   h += uiFold("Where it's heading", o && o.rate!=null ? pace(o.rate) : "", head, false);

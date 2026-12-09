@@ -3,3 +3,6 @@ node_modules/
 tests/fixtures/
 fuel-data-*.json
 .DS_Store
+# Local tool settings: Claude Code's preview config and the Obsidian vault folder
+.claude/
+.obsidian/

@@ -68,6 +68,9 @@ function autoCheckStall(){
   if(!kind) return;
   var quiet = addDays(todayStr(), -14);
   if(a.props.some(function(p){ return p.kind === kind && p.d >= quiet; })) return; /* acted or dismissed in the last 14d: stay quiet */
+  /* 2026.12.08-b: the new card replaces any goal card still unanswered. Both showed ("Raise the goal to
+     2,642 kcal?" over "…2,742 kcal?"), and applying the older one after the newer lowered the goal. */
+  a.props.forEach(function(p){ if(!p.done){ p.done = 1; p.stale = 1; } });
   a.props.unshift({id: uid(), d: todayStr(), kind: kind, from: es, to: to, text: txt, done: 0});
   if(a.props.length > 12) a.props.length = 12;
 }
@@ -133,7 +136,9 @@ function paintAutoZone(){
   if(!z) return;
   var a = autoState(), g = S.goals || {};
   var fmtD = function(ds){ var p = String(ds || "").split("-"); if(p.length !== 3) return ds || ""; var mo = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"]; return (mo[parseInt(p[1], 10) - 1] || "") + " " + parseInt(p[2], 10); };
-  var maintVal = function(t){ var m = /→\s*([\d,]+)\s*kcal/.exec(t); return m ? parseInt(m[1].replace(/,/g, ""), 10) : null; };
+  /* 2026.12.08-b: maintenance lines only. "Goal → 2,742 kcal (+150 — your call)." matched too and was
+     listed as maintenance, with a made-up change against the line before it. */
+  var maintVal = function(t){ var m = /^Maintenance\b[^→]*→\s*([\d,]+)\s*kcal/.exec(t); return m ? parseInt(m[1].replace(/,/g, ""), 10) : null; };
   /* 1. squares */
   var sq = document.getElementById("autoSqs");
   if(sq){

@@ -45,6 +45,7 @@ let aiLast = null;  /* the last change the helper made, for Undo */
 /* ---------- formatting ---------- */
 const aiN = v => Math.round(+v||0).toLocaleString();
 const aiG = v => (Math.round((+v||0)*10)/10).toLocaleString();
+const aiS = v => { const r = Math.round((+v||0)*10)/10; return (r<0 ? "−" : "+")+Math.abs(r).toLocaleString(); }; /* 2026.12.08-b: signed, never "−0" */
 function aiDayLbl(ds){
   const T = todayStr();
   if(ds===T) return "today";
@@ -79,7 +80,8 @@ function aiNorm(s){
   ].forEach(r=>{ s = s.replace(r[0], r[1]); });
   s = s.replace(/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty)\b/g, w=>String(AI_NUMW[w]));
   s = s.replace(/\b(\d+)\s+(\d)\/([2348])\b/g, (m,a,b,c)=> +b<+c ? String(Math.round((+a + b/c)*100)/100) : m);
-  s = s.replace(/(^|[^\d\/.])(\d)\/([2348])(?![\d\/])/g, (m,pre,b,c)=> +b<+c ? pre+String(Math.round(b/c*100)/100) : m);
+  /* 2026.12.08-b: "on 1/2" is a date (Jan 2), not a half: "what did I eat on 1/2" answered for today */
+  s = s.replace(/(^|[^\d\/.])(\d)\/([2348])(?![\d\/])/g, (m,pre,b,c,off,str)=> +b<+c && !/\b(?:on|since|from|until|till|through|between)\s*$/.test(str.slice(0, off)+pre) ? pre+String(Math.round(b/c*100)/100) : m);
   s = s.replace(/\b(\d+(?:\.\d+)?) and (?:a|1) half\b/g, (m,a)=>String(+a+0.5));
   s = s.replace(/\bhalf (?:of )?(?:an?|the|1)\b/g, "0.5").replace(/\b(?:a|1) half\b/g, "0.5").replace(/\b(?:a|1) quarter\b/g, "0.25");
   s = s.replace(/\ba couple(?: of)?\b/g, "2").replace(/\ba few\b/g, "3").replace(/\ba dozen\b/g, "12");
@@ -88,7 +90,8 @@ function aiNorm(s){
 }
 /* plain text for matching: words, numbers, and the ' " a height needs */
 function aiPlain(n){
-  return String(n||"").replace(/'s\b/g,"").replace(/[^a-z0-9.%'" ]+/g," ").replace(/\.(?!\d)/g," ").replace(/\s+/g," ").trim();
+  /* 2026.12.08-b: a slash between digits stays ("on 1/2"): aiPeriod's dates need it, and it was blanked */
+  return String(n||"").replace(/'s\b/g,"").replace(/[^a-z0-9.%'"\/ ]+/g," ").replace(/(^|[^\d])\/|\/(?!\d)/g,"$1 ").replace(/\.(?!\d)/g," ").replace(/\s+/g," ").trim();
 }
 function aiIsQ(p, raw){
   return /^(what|how|when|which|why|who|where|did|do|does|is|are|was|were|can|could|should|will|would|am|have|has)\b/.test(p) || /\?\s*$/.test(String(raw||""));
@@ -101,8 +104,10 @@ function aiPeriod(p){
   const one = (ds, label)=>({from:ds, to:ds, one:true, label:label||aiDayLbl(ds)});
   const rng = (a, b, label)=>({from:a, to:b, one:a===b, label});
   if(/\bday before yesterday\b/.test(p)) return one(addDays(T,-2));
-  if(/\byesterday\b|\blast night\b/.test(p)) return one(addDays(T,-1), "yesterday");
-  if(/\btoday\b|\bthis morning\b|\btonight\b|\bso far\b|\bright now\b|\bthis afternoon\b|\bthis evening\b/.test(p)) return one(T, "today");
+  if(/\byesterday\b/.test(p)) return one(addDays(T,-1), "yesterday");
+  /* 2026.12.08-b: night: last night's sleep is filed under this morning (see aiHealthQ) */
+  if(/\blast night\b/.test(p)) return Object.assign(one(addDays(T,-1), "yesterday"), {night:true});
+  if(/\btoday\b|\bthis morning\b|\btonight\b|\bright now\b|\bthis afternoon\b|\bthis evening\b/.test(p)) return one(T, "today");
   let m = p.match(/\b(?:last|past|previous)\s+(\d+)\s+days?\b/);
   if(m){ const k = Math.max(1, Math.min(365, +m[1])); return rng(addDays(T,-(k-1)), T, "the last "+k+" days"); }
   m = p.match(/\b(?:last|past|previous)\s+(\d+)\s+weeks?\b/);
@@ -117,6 +122,8 @@ function aiPeriod(p){
   if(/\bthis month\b/.test(p)) return rng(first, T, "this month");
   if(/\blast month\b|\bprevious month\b/.test(p)){ const lm = addDays(first,-1); return rng(lm.slice(0,8)+"01", lm, "last month"); }
   if(/\b(?:past|last) month\b/.test(p)) return rng(addDays(T,-29), T, "the last 30 days");
+  /* 2026.12.08-b: after the week and month phrases: "this week so far" answered for today */
+  if(/\bso far\b/.test(p)) return one(T, "today");
   m = p.match(/\b(last |on |this )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/) ||
       p.match(/\b(last |on |this )(sun|mon|tues?|wed|thu(?:rs?)?|fri|sat)\b/);
   if(m){
@@ -133,8 +140,9 @@ function aiPeriod(p){
     return one(ds);
   };
   if(m) return mk(+m[1], +m[2], m[3]);
-  m = p.match(/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b/);
-  if(m) return mk(AI_MON.indexOf(m[1])+1, +m[2]);
+  /* 2026.12.08-b: a month's name or its short form, whole: "maybe 2 eggs" read as May 2, "decaf 2" as Dec 2 */
+  m = p.match(/\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b/);
+  if(m) return mk(AI_MON.indexOf(m[1].slice(0,3))+1, +m[2]);
   return null;
 }
 function aiMealOf(p){
@@ -170,7 +178,10 @@ const AI_STOP = new Set(["a","an","the","of","my","some","with","and","for","to"
   "have","log","add","track","record","serving","servings","piece","pieces","x","me","it","that","this","about","like","around","from"]);
 function aiStem(w){
   if(w.length<=3) return w;
-  if(/ies$/.test(w)) return w.slice(0,-3)+"y";
+  /* 2026.12.08-b: cookie and cookies (brownie, smoothie, veggie) share a stem. "cookies" was "cooky"
+     and "cookie" stayed "cookie", so "2 cookies" missed a food named Cookie. */
+  if(/ies$/.test(w)) return w.length<=4 ? w.slice(0,-1) : w.slice(0,-3)+"y";
+  if(/[^aeiou]ie$/.test(w)) return w.slice(0,-2)+"y";
   if(/(sh|ch|x|ss|o)es$/.test(w)) return w.slice(0,-2);
   if(/[^su]s$/.test(w)) return w.slice(0,-1);
   return w;
@@ -254,11 +265,13 @@ const AI_UNIT = {g:"g", kg:"kg", oz:"oz", lb:"lb", ml:"ml", cup:"cup", cups:"cup
 const AI_UNIT_RE = "g|kg|oz|lb|ml|cups?|tbsp|tablespoons?|tsp|teaspoons?|servings?|scoops?|slices?|pieces?|bowls?|plates?|cans?|bars?|glass(?:es)?|x|calories";
 /* "2 eggs", "200 g chicken", "rice x2", "a banana" -> {q, u, rest} */
 function aiQty(chunk){
-  const s = String(chunk||"").trim();
+  /* 2026.12.08-b: "a tbsp of peanut butter" is 1 tbsp; it looked for a food called “tbsp of peanut butter”.
+     w keeps the unit word as said ("slices", "servings"), for aiServ. */
+  const s = String(chunk||"").trim().replace(/^(?:maybe|about|around|roughly|approximately|approx|like|~)\s*(?=\d)/, "").replace(new RegExp("^an?\\s+(?=(?:"+AI_UNIT_RE+")\\b)"), "1 ");
   let m = s.match(new RegExp("^(\\d+(?:\\.\\d+)?)\\s*("+AI_UNIT_RE+")?\\b\\s*(?:of\\s+)?(.*)$"));
-  if(m && m[3].trim()) return {q:+m[1], u:m[2] ? (AI_UNIT[m[2]] || "n") : "n", rest:m[3].trim()};
+  if(m && m[3].trim()) return {q:+m[1], u:m[2] ? (AI_UNIT[m[2]] || "n") : "n", rest:m[3].trim(), w:m[2]||""};
   m = s.match(new RegExp("^(.*?)\\s+(?:x\\s*)?(\\d+(?:\\.\\d+)?)\\s*("+AI_UNIT_RE+")?$"));
-  if(m && m[1].trim() && !/\d$/.test(m[1])) return {q:+m[2], u:m[3] ? (AI_UNIT[m[3]] || "n") : "n", rest:m[1].trim()};
+  if(m && m[1].trim() && !/\d$/.test(m[1])) return {q:+m[2], u:m[3] ? (AI_UNIT[m[3]] || "n") : "n", rest:m[1].trim(), w:m[3]||""};
   m = s.match(/^(?:an?|1)\s+(.+)$/);
   if(m) return {q:1, u:"n", rest:m[1]};
   return {q:null, u:null, rest:s};
@@ -282,6 +295,13 @@ function aiServ(f, qy){
     if(sm && +sm[1]>0) return {serv:round2(q/(+sm[1])), how:trimNum(q)+" "+qy.u};
     return {serv:q, how:"", warn:"I counted "+trimNum(q)+" "+qy.u+" as "+trimNum(q)+" servings of “"+f.n+"” ("+f.s+"). Adjust it below."};
   }
+  /* 2026.12.08-b: when the serving is a count of pieces ("2 large" eggs, "3 cookies"), a bare number,
+     "pieces" or the serving's own word counts pieces: "log 2 eggs" logged 2 servings, 4 eggs.
+     "2 servings" stays servings; cups and spoons are measures, not pieces. */
+  const hh = qy.u==="n" && typeof foodHH==="function" ? foodHH(f) : null, w = String(qy.w||"").toLowerCase().replace(/s$/,"");
+  if(hh && hh.q>0 && Math.abs(hh.q-1)>1e-9 && !/^(cups?|c|tbsp|tbs|tablespoons?|tsp|teaspoons?|fl)$/i.test(hh.unit)
+     && (!w || w==="piece" || w===hh.unit.toLowerCase().replace(/s$/,"")))
+    return {serv:round2(q/hh.q), how:typeof hhAmountTxt==="function" ? hhAmountTxt(f, q) : ""};
   return {serv:q, how:""};
 }
 function aiEntry(f, serv, ds){
@@ -316,7 +336,8 @@ function aiQuickLog(q, meal, ds, name, photo){
     cards:[{type:"undo"}], mood:"happy"};
 }
 function aiAfterLog(ds){
-  const goal = goalTotal(); if(!(goal>0)) return "";
+  if(!(goalTotal()>0)) return "";
+  const goal = dayGoal(ds); /* 2026.12.08-b: the day's goal, as the ring has it (a workout's extra, a sick day) */
   const left = goal - totals(ds).cal, when = ds===todayStr() ? " today" : "";
   const cheer = typeof talkCheer==="function" ? talkCheer(ds) : ""; /* 🎉 when a log crosses a goal (js/talk.js) */
   return (left>=0 ? aiN(left)+" kcal left"+when+"." : aiN(-left)+" kcal over"+when+".")+(cheer ? " "+cheer : "");
@@ -485,11 +506,11 @@ function aiWeightQ(per){
   let t = "Your latest weigh-in is <b>"+aiW(last.w)+"</b>, "+aiDayLbl(last.d)+".";
   if(per && !per.one){
     const inR = ws.filter(w=>w.d>=per.from && w.d<=per.to);
-    if(inR.length>=2){ const ch = inR[inR.length-1].w - inR[0].w; t += " Over "+per.label+": "+(ch>=0?"+":"−")+aiW(Math.abs(ch))+" ("+inR.length+" weigh-ins)."; }
+    if(inR.length>=2){ const ch = inR[inR.length-1].w - inR[0].w; t += " Over "+per.label+": "+aiS(wDisp(ch))+" "+wUnit()+" ("+inR.length+" weigh-ins)."; }
     else t += " There aren't enough weigh-ins in "+per.label+" to compare. More data needed.";
   }
   const tr = weightTrend();
-  if(tr && tr.rateWk!=null) t += " Trend: <b>"+(tr.rateWk>=0?"+":"−")+aiG(Math.abs(wDisp(tr.rateWk)))+" "+wUnit()+" a week</b> over "+tr.spanD+" days.";
+  if(tr && tr.rateWk!=null) t += " Trend: <b>"+aiS(wDisp(tr.rateWk))+" "+wUnit()+" a week</b> over "+tr.spanD+" days.";
   else t += " I need a few more weigh-ins to show a trend. More data needed.";
   const gw = S.goals.weight;
   if(gw>0){ const d = gw - (curBodyWeight() || last.w); t += /* 2026.12.04-c: a held one-off reading isn't your weight */ " Goal weight "+aiW(gw)+": "+(Math.abs(d)<0.5 ? "you're there." : aiW(Math.abs(d))+" to "+(d>0?"gain":"lose")+"."); }
@@ -499,6 +520,8 @@ function aiHealthQ(metric, per){
   const h = typeof hlLoad==="function" ? hlLoad() : null;
   if(!h) return aiNeed("I don't have any Apple Health data yet", "Import your Health export in Profile → Apple Health and I can answer about steps, calories burned, heart rate and sleep.", {cards:[{type:"go", v:"profile", label:"Open Profile"}]});
   let mk = {steps:"st", burn:"kcal", hr:"hra", rhr:"rhr", hrv:"hrv", sleep:"slp"}[metric];
+  /* 2026.12.08-b: a night's sleep is filed under the morning you woke, so last night is today's */
+  if(mk==="slp" && per && per.night) per = {from:todayStr(), to:todayStr(), one:true, label:"last night", night:true};
   const fmt = (k, v)=> k==="slp" ? aiG(v)+" hours" : aiN(v)+" "+HL_M[k].u;
   if(per && per.one){
     const k = per.from;
@@ -514,11 +537,13 @@ function aiHealthQ(metric, per){
       }
       if(mk==="st") return d.st>0 ? {t:"Steps: <b>"+aiN(d.st)+"</b>"+so+"."} : aiNeed("no steps in today's export yet");
     }
-    if(k > h.lastFull) return aiNeed("your Health data runs through "+hlDate(h.lastFull), "Re-import a fresh export to see "+per.label+".");
+    const nightIn = mk==="slp" && h.days[k] && HL_M.slp.get(h.days[k])!=null; /* this morning's export already has last night */
+    if(k > h.lastFull && !nightIn) return aiNeed("your Health data runs through "+hlDate(h.lastFull), "Re-import a fresh export to see "+per.label+".");
     const d = h.days[k]; let v = d ? HL_M[mk].get(d) : null;
     if(v==null && mk==="kcal" && d){ v = HL_M.ae.get(d); if(v!=null) mk = "ae"; }
-    if(v==null) return aiNeed("no "+HL_M[mk].n.toLowerCase()+" recorded "+aiOnDay(k));
-    return {t:esc(HL_M[mk].n)+" "+aiOnDay(k)+": <b>"+fmt(mk, v)+"</b>."};
+    const when = per.night ? "last night" : aiOnDay(k);
+    if(v==null) return aiNeed("no "+HL_M[mk].n.toLowerCase()+" recorded "+when);
+    return {t:esc(HL_M[mk].n)+" "+when+": <b>"+fmt(mk, v)+"</b>."};
   }
   let keys;
   if(per){ keys = []; const a = per.from>hlFrom(h) ? per.from : hlFrom(h), b = per.to<h.lastFull ? per.to : h.lastFull; for(let k=a, i=0; k<=b && i<400; k=addDays(k,1), i++) keys.push(k); }
@@ -605,7 +630,10 @@ function aiStreakQ(){
 function aiAdhQ(){
   const a = adherenceStats();
   if(a.pct==null) return aiNeed(a.n ? "your goal isn't set, so there's nothing to score against" : "no logged days in the last 2 weeks", "", a.n ? {opts:["Set up my goal"]} : null);
-  return {t:"In the last 2 weeks you hit your goal (within 10% on calories, 90% of protein) on <b>"+a.hit+" of "+a.n+"</b> logged days, "+a.pct+"%.", mood: a.pct>=60 ? "happy" : "idle"};
+  /* 2026.12.08-b: the count is calories in the shared on-goal band (dayHit); it described an old rule */
+  const b = goalBand(todayStr()), pc = v => Math.round(v*100)+"%";
+  const how = !b ? "" : b.kind==="cut" ? " ("+pc(ON_GOAL.cutLo)+" to "+pc(ON_GOAL.cutHi)+" of your target)" : b.kind==="gain" ? " (from maintenance up to "+pc(ON_GOAL.hi)+" of your goal)" : " (within 10% of your goal)";
+  return {t:"In the last 2 weeks you landed on your calorie goal"+how+" on <b>"+a.hit+" of "+a.n+"</b> logged days, "+a.pct+"%.", mood: a.pct>=60 ? "happy" : "idle"};
 }
 function aiTiredQ(ds){
   const r = tiredLevel(ds);
@@ -620,7 +648,7 @@ function aiSummary(per){
   let t = a.t;
   const st = streak(); if(st>1) t += " You're on a <b>"+st+"-day</b> logging streak.";
   const ad = adherenceStats(); if(ad.pct!=null && ad.n>=3) t += " In the last 2 weeks you hit your goal on "+ad.hit+" of "+ad.n+" logged days.";
-  const tr = weightTrend(); if(tr && tr.rateWk!=null) t += " Weight trend: "+(tr.rateWk>=0?"+":"−")+aiG(Math.abs(wDisp(tr.rateWk)))+" "+wUnit()+" a week.";
+  const tr = weightTrend(); if(tr && tr.rateWk!=null) t += " Weight trend: "+aiS(wDisp(tr.rateWk))+" "+wUnit()+" a week.";
   return {t, mood:a.mood, opts:a.opts};
 }
 function aiMetricOf(p){
@@ -769,6 +797,8 @@ function aiLookupSay(p){
 
 /* ---------- logging by text ---------- */
 const AI_LOGV = /^(?:(?:can|could|would|will) you\s+|please\s+)*(?:log|add|track|record|enter|save|put)\b\s*(?:in\s+)?/;
+/* 2026.12.08-b: "I ate too much" / "I had a lot today" is how you feel, not a food: aiLogSay leaves it to aiChat */
+const AI_OVEREAT = /\bi (?:have )?(?:ate|had|eaten) (?:way |so |far |much )?(?:too much|too many)\b|\bi (?:ate|had) (?:so much|a lot|a ton|tons)(?:\s+(?:today|tonight|yesterday|last night|this weekend|again))?$|\bi overate\b|\bbinge|\bi blew it\b|\bi messed up\b/;
 const AI_ATEV = /^(?:i\s+)?(?:just\s+|also\s+|then\s+)?(?:ate|had|have had|have eaten|drank|grabbed|am eating|am having|snacked on|finished)\b\s*/;
 function aiStripLog(s){
   return s
@@ -781,6 +811,7 @@ function aiStripLog(s){
     .replace(/\s+/g, " ").trim();
 }
 function aiLogSay(p){
+  if(AI_OVEREAT.test(p)) return null;
   let s = p.replace(/^(?:ok|okay|so|um|also|and)\s+/, ""), verb = false, said = false;
   if(AI_LOGV.test(s)){ verb = true; s = s.replace(AI_LOGV, ""); }
   else if(AI_ATEV.test(s)){ verb = said = true; s = s.replace(AI_ATEV, ""); }
@@ -873,7 +904,7 @@ function aiFinishLog(items, miss, meal, ds, verb){
     const act = aiDoLog(card.items, meal, ds, aiPhoto); aiPhoto = null; aiLast = act;
     const kc = card.items.reduce((a,it)=>a+it.f.cal*it.serv, 0);
     AIM.msgs.push({r:"a", t:"Logged "+esc(card.items.map(i=>i.f.n).join(", "))}); aiSaveMem();
-    return {t:"Logged "+aiList(rows.map(r=>"<b>"+esc(r.f.n)+"</b>"+(Math.abs(r.serv-1)>0.01 ? " ×"+trimNum(r.serv) : "")+(r.how==="usual" ? " (your usual)" : "")))+
+    return {t:"Logged "+aiList(rows.map(r=>"<b>"+esc(r.f.n)+"</b>"+(r.how && r.how!=="usual" ? " ("+esc(r.how)+")" : Math.abs(r.serv-1)>0.01 ? " ×"+trimNum(r.serv) : "")+(r.how==="usual" ? " (your usual)" : "")))+
       " to "+MEAL_LABEL[meal]+(ds!==todayStr() ? " ("+esc(aiDayLbl(ds))+")" : "")+": <b>"+aiN(kc)+" kcal</b>. "+aiAfterLog(ds),
       cards:[{type:"undo"}], mood:"happy"};
   }
@@ -955,7 +986,10 @@ function aiFacts(n, p){
   }
   if(/\b(?:i am|sex is|sex|gender is|gender)\s+(?:a\s+)?(?:male|man|guy|dude|boy)\b/.test(q)) f.sex = "m";
   else if(/\b(?:i am|sex is|sex|gender is|gender)\s+(?:a\s+)?(?:female|woman|girl|lady)\b/.test(q)) f.sex = "f";
-  m = q.match(/\b(\d{2})\s*(?:years? old|yrs? old|yrs\b|yo\b|y o\b)/) || q.match(/\b(?:i am|age(?: is)?|aged)\s+(\d{2})\b(?!\s*(?:lb|kg|g|cm|in|inches|%|calories|oz|ft|feet|foot|'|"|\.\d))/);
+  /* 2026.12.08-b: "i am 16" is an age when nothing follows it, or more about you does (", male", "and 180 lb").
+     "i am 16 hours into my fast" and "i am 20 minutes late" set your age. */
+  m = q.match(/\b(\d{2})\s*(?:years? old|yrs? old|yrs\b|yo\b|y o\b)/) || q.match(/\b(?:age(?: is)?|aged)\s+(\d{2})\b(?!\s*(?:lb|kg|g|cm|in|inches|%|calories|oz|ft|feet|foot|'|"|\.\d))/)
+    || q.match(/\bi am\s+(\d{2})(?=\s*$|\s+(?:and|years?|yrs?|male|female|man|woman|guy|girl|i|my|now)\b|\s+\d)/);
   if(m && +m[1]>=10 && +m[1]<=100) f.age = +m[1];
   if(/\b(i am|height|tall|stand)\b/.test(q)){ const h = aiHeight(n, q, false); if(h && h>=48 && h<=96) f.heightIn = h; }
   const wre = /\b(?:i weigh|weigh in at|weighed|weighing|my weight is|weight is|weight|i am)\s*(\d{2,3}(?:\.\d+)?)\s*(lb|kg)?\b/g;
@@ -964,7 +998,8 @@ function aiFacts(n, p){
     const unit = wm[2] || (/\b(weigh|weight)/.test(wm[0]) ? ((S.goals.profile||{}).units==="met" ? "kg" : "lb") : null);
     if(unit){ const lb = unit==="kg" ? +wm[1]*2.20462 : +wm[1]; if(lb>60 && lb<700){ f.weightLb = lb; break; } }
   }
-  if(!f.weightLb && (m = q.match(/\b(\d{2,3}(?:\.\d+)?)\s*(lb|kg)\b/)) && !/\b(gain|lose|goal|target|reach|get to|lift|bench|squat|deadlift|press|curl|week)\b/.test(q)){
+  /* 2026.12.08-b: a change isn't a weight: "I've lost 80 lbs this year" logged an 80 lb weigh-in */
+  if(!f.weightLb && (m = q.match(/\b(\d{2,3}(?:\.\d+)?)\s*(lb|kg)\b/)) && !/\b(gain|gained|gaining|lose|lost|losing|dropped|goal|target|reach|get to|lift|bench|squat|deadlift|press|curl|week)\b|\b(?:down|up)\s+\d/.test(q)){
     const lb = m[2]==="kg" ? +m[1]*2.20462 : +m[1]; if(lb>60 && lb<700) f.weightLb = lb;
   }
   m = q.match(/(\d{1,2}(?:\.\d+)?)\s*%\s*(?:body\s*)?fat\b|\bbody\s*fat(?: percentage)?(?: is| of| at)?\s*(\d{1,2}(?:\.\d+)?)/);
@@ -972,7 +1007,10 @@ function aiFacts(n, p){
   const act = aiActOf(q, false); if(act) f.act = act;
   /* 2026.12.04-c: losing is a plan now: "lose 1 lb a week" → −1, "cut" / "lose weight" → −0.5 */
   const negR = String(n||"").match(/[−-]\s*(\d(?:\.\d+)?)\s*(lb|kg)\s*(?:a|per|each|\/)?\s*(?:week|wk)\b/); /* "−0.5 lb/week": the plain text drops the sign */
-  if(negR) f.rate = -(+negR[1]*(negR[2]==="kg" ? 2.20462 : 1));
+  /* 2026.12.08-b: "30 days into my bulk" says how it's going, not what to set (it set +0.5 lb a week) */
+  const ongoing = /\b(?:into|through|since|during)\s+(?:my|the|this)\s+(?:bulk|bulking|cut|cutting|diet)\b/.test(q);
+  if(ongoing){ /* nothing to change */ }
+  else if(negR) f.rate = -(+negR[1]*(negR[2]==="kg" ? 2.20462 : 1));
   else if(/\b(lose|losing|cut|cutting|deficit|shred|slim down|drop weight|lean out)\b/.test(q) && !/\bgoal weight\b/.test(p)){
     m = q.match(/\b(?:lose|losing|drop|cut)\s+(\d(?:\.\d+)?)\s*(lb|kg)?\s*(?:a|per|each|every)?\s*(?:week|wk)\b/) || q.match(/(\d(?:\.\d+)?)\s*(lb|kg)\s*(?:a|per|each)?\s*(?:week|wk)\b/);
     f.rate = m ? -(+m[1]*(m[2]==="kg" ? 2.20462 : 1)) : (/\b(aggressive|fast|quick)\b/.test(q) ? -1 : -0.5);
@@ -1217,8 +1255,8 @@ function aiChat(p){
   if(/\b(you are|you're) (awesome|great|cool|smart|the best|amazing|helpful|nice)\b|\bgood (bot|job)\b|\blove you\b/.test(p)) return {t:"Thank you! That made my day.", mood:"happy"};
   if(/\b(you are|you're) (dumb|stupid|useless|bad|wrong|annoying)\b|\bthat is (wrong|not right)\b|\bnot what i (meant|asked)\b/.test(p))
     return {t:"Sorry about that. Try asking it another way, or use one of the buttons below. I do best with specific questions like “protein left today”.", mood:"sad"};
-  if(/\bi (ate|had) (way )?too much\b|\bi overate\b|\bbinge|\bi blew it\b|\bi messed up\b/.test(p)){
-    const goal = goalTotal(), t = totals(todayStr());
+  if(AI_OVEREAT.test(p)){
+    const goal = goalTotal()>0 ? dayGoal(todayStr()) : 0, t = totals(todayStr());
     return {t:(goal>0 && t.cal>goal ? "You're "+aiN(t.cal-goal)+" kcal over today. " : "")+"Hey, be kind to yourself. One day doesn't make a trend, and a single big day barely moves your weight. Logging it honestly is the hard part, and you did it. Tomorrow's a fresh start, and I'm here for it.", mood:"idle"};
   }
   let dm = p.match(/\b(long|rough|hard|tough|bad|busy|stressful|good|great|awesome|nice|productive) (day|week|night|shift)\b/);
@@ -1599,7 +1637,7 @@ function aiSend(text){
 function aiGreet(){
   const ds = todayStr();
   if(!profileReady()) return {t:aiHello()+" I'm your nutrition helper. I can't work out your calorie goal yet. More data needed: your "+esc(profileMissingText())+". Want to set it up?", opts:["Set up my goal","What can you do?"], mood:"happy"};
-  const t = totals(ds), goal = goalTotal(), left = goal - t.cal;
+  const t = totals(ds), goal = dayGoal(ds), left = goal - t.cal;
   let s = aiHello()+" ";
   s += t.cal>0 ? (left>=0 ? "<b>"+aiN(left)+" kcal left</b> today" : "<b>"+aiN(-left)+" kcal over</b> today") : "Nothing logged yet today, <b>"+aiN(goal)+" kcal</b> to go";
   if(S.goals.protein>0){ const pl = S.goals.protein - t.p; s += pl>0 ? " and "+aiN(pl)+" g of protein to go." : ", and your protein is done."; } else s += ".";

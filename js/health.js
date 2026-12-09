@@ -173,6 +173,8 @@ function hlAttr(buf, name, from, to){
   const s = k+name.length+3, e = buf.indexOf("\"", s);
   return (e<0 || e>to) ? null : buf.slice(s, e);
 }
+/* "2025-12-07" → "2025-12-08" (by the calendar, so a clock change can't skip or repeat a day) */
+function hlNextDay(d){ return new Date(Date.UTC(+d.slice(0,4), +d.slice(5,7)-1, +d.slice(8,10)+1)).toISOString().slice(0,10); }
 /* "2025-10-03 08:14:22 -0700" → epoch ms */
 function hlMs(s){
   if(!s || s.length<19) return NaN;
@@ -231,12 +233,15 @@ function hlParser(){
       const s = hlAttr(buf, "startDate", i, j), e = hlAttr(buf, "endDate", i, j);
       const mins = (hlMs(e)-hlMs(s))/60000;
       if(!(mins>0 && mins<1440)) return;
-      const night = e.slice(0,10), src = hlAttr(buf, "sourceName", i, j) || "?";
+      /* 2026.12.08-b: a sample belongs to the night it starts in, and from 6 pm that's the night that ends
+         the next morning. watchOS writes one sample per sleep stage; keyed by their end, the stages
+         before midnight went to the night before (8 h read 6.67 h, and bedtime 11:50 PM for 10:30). */
+      const sd = s.slice(0,10), hh = +s.slice(11,13) + (+s.slice(14,16))/60;
+      const night = hh>=18 ? hlNextDay(sd) : sd, src = hlAttr(buf, "sourceName", i, j) || "?";
       bump(sleep, night, src, mins);
       /* 2026.12.04-f: when you fell asleep, as clock hours on the night's scale (23.5 = 11:30 pm,
          24.5 = 12:30 am), so the Drinks panel can time caffeine and alcohol from your own bedtime.
          Only 6 pm to 6 am counts: an afternoon nap isn't a bedtime. */
-      const sd = s.slice(0,10), hh = +s.slice(11,13) + (+s.slice(14,16))/60;
       const at = sd===night ? 24+hh : (sd<night && hlMs(e)-hlMs(s) < 864e5 ? hh : NaN);
       if(at>=18 && at<=30){ const o = bed[night] || (bed[night] = {}); if(!(o[src]<=at)) o[src] = at; }
       recs++; return;

@@ -250,8 +250,8 @@ function talkWins(){
   const st = typeof streak==="function" ? streak() : 0;
   if(st>=2) out.push("you’ve logged "+st+" days in a row");
   if(g.protein>0 && t.p>=g.protein) out.push("you hit your protein ("+aiN(t.p)+" g)");
-  const goal = goalTotal();
-  if(goal>0 && t.cal>=goal*0.9 && t.cal<=goal*1.1) out.push("your calories are right in your zone");
+  /* 2026.12.08-b: the shared on-goal band (calOnGoal), the one the ring and the week squares use */
+  if(goalTotal()>0 && calOnGoal(T, t.cal)) out.push("your calories are right in your zone");
   const wc = typeof waterCalc==="function" ? waterCalc(T) : null;
   if(wc && wc.target>0 && !wc.unset && fluidOz(T) >= wc.target*8) out.push("you hit your water");
   return out;
@@ -283,13 +283,13 @@ function talkCelebrate(p){
   return {t, mood:"happy"};
 }
 function talkDayWrap(){
-  const T = todayStr(), t = totals(T), g = S.goals||{}, goal = goalTotal();
+  const T = todayStr(), t = totals(T), g = S.goals||{}, goal = goalTotal()>0 ? dayGoal(T) : 0; /* 2026.12.08-b: the day's goal, as the ring has it */
   talkSet("win");
   if(!(t.cal>0)) return {t:"Nothing’s logged for today yet. If you ate, tell me what and I’ll add it, so tomorrow’s numbers are right.", opts:["Log food"]};
   const wins = talkWins(), notes = [];
   if(goal>0){
     const d = t.cal - goal;
-    if(Math.abs(d) <= goal*0.1) notes.push("you finished right around your goal ("+aiN(t.cal)+" of "+aiN(goal)+" kcal)");
+    if(calOnGoal(T, t.cal)) notes.push("you finished right around your goal ("+aiN(t.cal)+" of "+aiN(goal)+" kcal)");
     else if(d<0) notes.push("you came in "+aiN(-d)+" kcal under your goal");
     else notes.push("you went "+aiN(d)+" kcal over, which is fine for one day");
   }
@@ -414,10 +414,10 @@ function talkFallback(p, isQ){
 function talkCheer(ds){
   if(ds!==todayStr()) return "";
   talkMem();
-  const T = todayStr(), t = totals(T), g = S.goals||{}, goal = goalTotal(), c = AIM.cele[T] || (AIM.cele[T] = {});
+  const T = todayStr(), t = totals(T), g = S.goals||{}, goal = goalTotal()>0 ? dayGoal(T) : 0, c = AIM.cele[T] || (AIM.cele[T] = {});
   const out = [];
   if(g.protein>0 && t.p>=g.protein && !c.p){ c.p = 1; out.push(talkPick(["🎉 That puts you over your protein goal for today!","💪 Protein goal: done! Nice work.","🎉 You just hit your protein for the day!"])); }
-  if(goal>0 && t.cal>=goal*0.95 && t.cal<=goal*1.05 && !c.k){ c.k = 1; out.push(talkPick(["🎯 Right in your calorie zone. That’s a well-fueled day.","🎯 Calories on target. Nicely done."])); }
+  if(goal>0 && calOnGoal(T, t.cal) && !c.k){ c.k = 1; out.push(talkPick(["🎯 Right in your calorie zone. That’s a well-fueled day.","🎯 Calories on target. Nicely done."])); }
   /* keep the memory small: only today's flags */
   Object.keys(AIM.cele).forEach(k=>{ if(k!==T) delete AIM.cele[k]; });
   if(out.length) aiSaveMem();

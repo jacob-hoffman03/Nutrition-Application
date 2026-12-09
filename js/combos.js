@@ -237,7 +237,7 @@ function ingStep(it, dir){
   let q = +it.q||0;
   if(it.u==="g") q += dir*10;
   else if(it.u==="oz") q += dir*0.5;
-  else if(dir>0) q = q<1 ? Math.min(1, q*2) : q+1;     /* ¼ → ½ → 1 → 2 → 3 */
+  else if(dir>0) q = q<=0 ? 0.25 : q<1 ? Math.min(1, q*2) : q+1;     /* ¼ → ½ → 1 → 2 → 3; from 0 (typed or cleared) it starts at ¼ (2026.12.08-b: 0×2 stayed 0) */
   else q = q>1 ? q-1 : Math.max(0.25, q/2);             /* 2 → 1 → ½ → ¼, never 0 (× removes it) */
   it.q = Math.max(0, Math.round(q*100)/100);
 }
