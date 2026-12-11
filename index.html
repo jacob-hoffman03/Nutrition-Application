@@ -26,8 +26,8 @@
 <link rel="preload" href="fonts/poppins-latin-600.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/poppins-latin-700.woff2" as="font" type="font/woff2" crossorigin>
 <!-- 2026.12.04-j: Light / Dark / Auto, set before the page draws so a dark phone never flashes white -->
-<script src="js/theme.js?v=2026.12.10-d"></script>
-<link rel="stylesheet" href="styles.css?v=2026.12.10-d">
+<script src="js/theme.js?v=2026.12.10-e"></script>
+<link rel="stylesheet" href="styles.css?v=2026.12.10-e">
 </head>
 <body>
 <div id="app">
@@ -899,13 +899,14 @@
           <button data-r="7">W</button><button data-r="30">M</button><button data-r="90" class="on">3M</button><button data-r="365">Y</button><button data-r="0">All</button>
         </div>
         <div class="hl-span" id="wSpan"></div>
-        <div class="hl-read" id="wRead"></div>
+        <div class="hl-read nosign" id="wRead"></div>
         <div class="wchart-scroll" id="wChartScroll">
           <svg id="weightChart" width="100%" height="200" viewBox="0 0 340 200" preserveAspectRatio="none" style="margin-top:8px"></svg>
         </div>
-        <div id="wGoalLegend" class="wlegend" style="display:none" aria-hidden="true"></div>
+        <div id="wGoalLegend" class="hl-key wkey" style="display:none" aria-hidden="true"></div>
         <div class="wtd-pace" id="wTrendPace" style="display:none"></div>
       </div>
+      <div class="hl-stats" id="wTrendStats"></div>
       <div class="pgsec"><span>Target</span></div>
       <div class="card wtd-goal">
         <div class="srow" id="wtGoalRow" role="button" tabindex="0" style="cursor:pointer;"><span style="display:flex; align-items:center; gap:8px;">Weight goal<button class="ginfo" id="wtGoalInfo" aria-label="How the goal bar works">i</button></span><span class="sval"><b id="wtGoalVal" style="color:var(--ink)"></b><span class="chev2">›</span></span></div>
@@ -1369,18 +1370,18 @@
   </form>
 </div>
 
-<script src="js/core.js?v=2026.12.10-d"></script>
-<script src="js/app.js?v=2026.12.10-d"></script>
-<script src="js/gestures.js?v=2026.12.10-d"></script>
-<script src="js/autopilot.js?v=2026.12.10-d"></script>
-<script src="js/health.js?v=2026.12.10-d"></script>
-<script src="js/meals.js?v=2026.12.10-d"></script>
-<script src="js/combos.js?v=2026.12.10-d"></script>
-<script src="js/supps.js?v=2026.12.10-d"></script>
-<script src="js/workouts.js?v=2026.12.10-d"></script>
-<script src="js/drinks.js?v=2026.12.10-d"></script>
-<script src="js/assistant.js?v=2026.12.10-d"></script>
-<script src="js/talk.js?v=2026.12.10-d"></script>
-<script src="js/boot.js?v=2026.12.10-d"></script>
+<script src="js/core.js?v=2026.12.10-e"></script>
+<script src="js/app.js?v=2026.12.10-e"></script>
+<script src="js/gestures.js?v=2026.12.10-e"></script>
+<script src="js/autopilot.js?v=2026.12.10-e"></script>
+<script src="js/health.js?v=2026.12.10-e"></script>
+<script src="js/meals.js?v=2026.12.10-e"></script>
+<script src="js/combos.js?v=2026.12.10-e"></script>
+<script src="js/supps.js?v=2026.12.10-e"></script>
+<script src="js/workouts.js?v=2026.12.10-e"></script>
+<script src="js/drinks.js?v=2026.12.10-e"></script>
+<script src="js/assistant.js?v=2026.12.10-e"></script>
+<script src="js/talk.js?v=2026.12.10-e"></script>
+<script src="js/boot.js?v=2026.12.10-e"></script>
 </body>
 </html>

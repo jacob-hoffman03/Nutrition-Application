@@ -63,12 +63,13 @@ const sleep = ms => new Promise(r=>setTimeout(r, ms));
   ev("wRange = 0");
   ev("paintWeightChart(sortedWeights())");
   const svg = doc.getElementById("weightChart").innerHTML;
-  const hollow = (svg.match(/stroke="#a9a9ba"/g) || []).length;
-  const solids = (svg.match(/r="3\.2" fill="(?!#fff)/g) || []).length;
-  ok(hollow >= 1, "at least one hollow (light day before) dot, got " + hollow);
-  ok(solids >= 1, "at least one solid (fed day before) dot, got " + solids);
+  /* 2026.12.10-e: Health style: one dot style; a light or full day before is named in the readout */
+  const dots = (svg.match(/class="hl-dot w-dot"/g) || []).length;
+  ok(dots >= 1, "weigh-in dots drawn, got " + dots);
+  const tips = ev("JSON.stringify(document.getElementById('weightChart')._tip.pts.map(p=>p.fr))");
+  ok(JSON.parse(tips).some(f => f >= 0 && f <= 0.6), "a light day before is known for the readout");
   const wlg = doc.getElementById("wGoalLegend");
-  ok(wlg.style.display !== "none" && wlg.textContent.includes("light day before"), "dot legend visible with the key");
+  ok(wlg.style.display !== "none" && wlg.textContent.includes("morning weigh-in"), "the key is visible");
 
   /* --- Maintenance sparkline in the Autopilot card --- */
   ev("paintAutoZone()");

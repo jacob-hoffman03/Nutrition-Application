@@ -2424,8 +2424,13 @@ function paintWtSets(){
    weight), tap the same spot again to hide it. 2026.11.25-e */
 /* 2026.12.10-d: like the Health charts, the weigh-in you tap is named in the readout line above the chart,
    and marked in it with a guide and a ring (it was a dark bubble drawn over the dots) */
+/* two lines: the weigh-in, then how it sat against the trend and what the day before was like */
 function wReadTxt(p, wu){
-  return new Date(p.d+"T12:00:00").toLocaleDateString(undefined,{weekday:"short", month:"short", day:"numeric"}) + " · " + wDisp(p.w).toFixed(1) + " " + wu + (p.tw!=null ? " · trend " + wDisp(p.tw).toFixed(1) : "");
+  const off = p.tw!=null ? wDisp(p.w) - wDisp(p.tw) : 0;
+  const sub = [p.tw!=null ? (Math.abs(off) < 0.1 ? "on the trend ("+wDisp(p.tw).toFixed(1)+")" : Math.abs(off).toFixed(1)+" "+wu+" "+(off>0 ? "above" : "below")+" the trend ("+wDisp(p.tw).toFixed(1)+")") : "",
+    p.fr>=0.85 ? "after a full day" : p.fr>=0 && p.fr<=0.6 ? "after a light day" : ""].filter(Boolean).join(" · ");
+  return "<b>"+esc(new Date(p.d+"T12:00:00").toLocaleDateString(undefined,{weekday:"short", month:"short", day:"numeric"}) + " · " + wDisp(p.w).toFixed(1) + " " + wu)+"</b>"
+    + "<small>"+esc(sub || "\u00a0")+"</small>";
 }
 function wChartTip(svg, e){
   const t = svg._tip; if(!t || !t.pts.length) return;
@@ -2435,9 +2440,9 @@ function wChartTip(svg, e){
   const old = svg.querySelector("#wTip"); if(old) old.remove();
   svg._tipD = best.d;
   svg.insertAdjacentHTML("beforeend",
-    `<g id="wTip" pointer-events="none"><line class="w-guide" x1="${best.x.toFixed(1)}" y1="${t.PT}" x2="${best.x.toFixed(1)}" y2="${t.H - t.PB}"/>`+
+    `<g id="wTip" pointer-events="none"><rect class="hl-sel" x="${(best.x-8).toFixed(1)}" y="${t.PT}" width="16" height="${t.H - t.PB - t.PT}" rx="5"/>`+
     `<circle cx="${best.x.toFixed(1)}" cy="${best.y.toFixed(1)}" r="5.5" fill="${tc("#fff", "bg")}" stroke="${THEME.ink}" stroke-width="2.5"/></g>`);
-  const rd = document.getElementById("wRead"); if(rd) rd.textContent = wReadTxt(best, t.wu);
+  const rd = document.getElementById("wRead"); if(rd) rd.innerHTML = wReadTxt(best, t.wu);
 }
 function paintWeightChart(w){
   const svg = document.getElementById("weightChart"), wu = wUnit();
@@ -2558,114 +2563,92 @@ function paintWeightChart(w){
     const gy = Y(flag.v), last = pts[pts.length-1], ly = last ? Y(last.w) : gy+99;
     const above = gy-PT >= 14 && !(ly < gy && gy-ly < 18);
     const ty = above ? gy-5 : Math.min(gy+13, H-PB-3);
-    s += `<line x1="${PL}" y1="${gy.toFixed(1)}" x2="${W-PR+6}" y2="${gy.toFixed(1)}" stroke="${tc("#c9c9d4", "art")}" stroke-width="1.5" stroke-dasharray="6,5"/>`;
-    goalLbl = `<text x="${(W-PR-6).toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="end" fill="${tc("#6b6b77")}" font-size="10" font-weight="700" stroke="${tc("#fff", "bg")}" stroke-width="3" stroke-linejoin="round" paint-order="stroke">${flag.auto ? "Milestone" : "Goal"} ${f1(flag.v)} ${wu}</text>`;
+    s += `<line class="w-goal" x1="${PL}" y1="${gy.toFixed(1)}" x2="${W-PR+6}" y2="${gy.toFixed(1)}" stroke-dasharray="6,5"/>`;
+    goalLbl = `<text class="hl-ax w-goallbl" x="${(W-PR-2).toFixed(1)}" y="${ty.toFixed(1)}" text-anchor="end">${flag.auto ? "Milestone" : "Goal"} ${f1(flag.v)} ${wu}</text>`;
   }
-  /* the projection cone and today's divider sit under everything else */
+  /* 2026.12.10-e: drawn like the Health heart-rate chart. Each morning weigh-in is a dot, joined to the
+     trend by a faint stem (how far that morning sat from it, like Health's daily low-to-high bar); the
+     trend is one line; the goal and the pace toward it are dashed. Gone: the shaded area, the cone, the
+     today divider, the green/red stems and the fed/light dot styles, which made it hard to read. What they
+     said is in the readout when you tap a weigh-in (above or below trend, after a light or full day). */
   const ink = THEME.ink;
-  if(proj){
-    const x0 = X(proj.t0), x1 = X(proj.t0 + proj.days*864e5);
-    if(proj.hi !== proj.lo) s += `<path d="M${x0.toFixed(1)},${Y(proj.w0).toFixed(1)}L${x1.toFixed(1)},${Y(proj.hi).toFixed(1)}L${x1.toFixed(1)},${Y(proj.lo).toFixed(1)}Z" fill="${ink}" opacity="0.10"/>`;
-    s += `<line x1="${x0.toFixed(1)}" y1="${PT}" x2="${x0.toFixed(1)}" y2="${H-PB}" stroke="${tc("#c9c9d4", "art")}" stroke-width="1" stroke-dasharray="2,4"/>`;
-  }
-  /* Sinkers and floaters (The Hacker's Diet): a thin stem from the trend to each weigh-in shows how far
-     that morning sat from your trend. Green when it sits on your goal's side, red when it's the other
-     way: water, salt and meal timing, not fat. */
-  const sdir = gsC.set && !gsC.reached ? gsC.dir : Math.sign((gsC.plan && gsC.plan.rateWk) || 0);
-  const cGood = tc("#12a46b"), cBad = tc("#e0566f"), cMid = tc("#b5b5c3", "art");
   let stemsDrawn = false;
   pts.forEach(p => {
     const tv = tlMap[p.d]; if(tv == null || Math.abs(p.w - tv) < 0.05) return;
-    const x = X(T(p)).toFixed(1), off = Math.sign(p.w - tv);
-    s += `<line class="wstem" x1="${x}" y1="${Y(tv).toFixed(1)}" x2="${x}" y2="${Y(p.w).toFixed(1)}" stroke="${!sdir ? cMid : off===sdir ? cGood : cBad}" stroke-width="1.6" stroke-linecap="round" opacity="0.6"/>`;
+    const x = X(T(p)).toFixed(1);
+    s += `<line class="wstem" x1="${x}" y1="${Y(tv).toFixed(1)}" x2="${x}" y2="${Y(p.w).toFixed(1)}" stroke="${ink}"/>`;
     stemsDrawn = true;
-  });
-  /* Water-weight context (2026.10.18-c): every weigh-in is a dot, styled by what you ate the day BEFORE
-     it: solid = fed day, hollow = light day, faint = in between (2026.12.06-b: drawn even with no calorie
-     goal; they used to vanish without one) */
-  const gt = goalTotal();
-  let dotsDrawn = false;
-  pts.forEach(p=>{
-    const prev = gt>0 ? dayTotals(addDays(p.d,-1)) : null;
-    const fr = prev && prev.foodLogged ? prev.cal/gt : -1;
-    const cx = X(T(p)).toFixed(1), cy = Y(p.w).toFixed(1);
-    if(fr>=0.85){ s += `<circle cx="${cx}" cy="${cy}" r="3.2" fill="${ink}"/>`; dotsDrawn = true; }
-    else if(fr>=0 && fr<=0.60){ s += `<circle cx="${cx}" cy="${cy}" r="3.2" fill="${tc("#fff", "bg")}" stroke="${tc("#a9a9ba", "art")}" stroke-width="1.4"/>`; dotsDrawn = true; }
-    else { s += `<circle cx="${cx}" cy="${cy}" r="2.8" fill="${ink}" opacity="0.38"/>`; }
   });
   /* night weights (2026.10.18-e): faint slate dots, no line — context only */
   let pmDrawn = false;
   pmPts.forEach(p=>{
-    s += `<circle cx="${X(T(p)).toFixed(1)}" cy="${Y(p.w).toFixed(1)}" r="2.8" fill="#8383a8" opacity="0.55"/>`;
+    s += `<circle class="w-night" cx="${X(T(p)).toFixed(1)}" cy="${Y(p.w).toFixed(1)}" r="2.8" fill="#8383a8" opacity="0.55"/>`;
     pmDrawn = true;
   });
-  /* the trend: one line in the theme colour over a fading fill */
+  /* the trend */
   const mxy = tl.map(q => [X(T(q)), Y(q.w)]);
-  if(mxy.length>=2){
-    const straight = "M"+mxy.map(q=>q[0].toFixed(1)+","+q[1].toFixed(1)).join("L");
-    s += `<defs><linearGradient id="wtAreaG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ink}" stop-opacity="0.24"/><stop offset="1" stop-color="${ink}" stop-opacity="0"/></linearGradient></defs>`;
-    s += `<path d="${straight}L${mxy[mxy.length-1][0].toFixed(1)},${H-PB}L${mxy[0][0].toFixed(1)},${H-PB}Z" fill="url(#wtAreaG)"/>`;
-    s += `<path d="${straight}" fill="none" stroke="${ink}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
-  }
+  if(mxy.length>=2) s += `<path class="w-trend" d="M${mxy.map(q=>q[0].toFixed(1)+","+q[1].toFixed(1)).join("L")}" stroke="${ink}"/>`;
+  /* the pace toward your goal, carried on from the trend's end */
   if(proj){
     const x1 = X(proj.t0 + proj.days*864e5), y1 = Y(proj.w1);
-    s += `<line x1="${X(proj.t0).toFixed(1)}" y1="${Y(proj.w0).toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="${ink}" stroke-width="2.2" stroke-dasharray="5,5" stroke-linecap="round" opacity="0.85"/>`;
-    if(proj.hits){
-      s += `<circle cx="${x1.toFixed(1)}" cy="${y1.toFixed(1)}" r="5" fill="${tc("#fff", "bg")}" stroke="${ink}" stroke-width="2.2"/>`;
-      if(proj.eta){
-        const up = y1 - PT > 26;
-        goalLbl += `<text x="${Math.min(x1, W-PR-4).toFixed(1)}" y="${(up ? y1-11 : y1+18).toFixed(1)}" text-anchor="end" fill="${ink}" font-size="10" font-weight="800" stroke="${tc("#fff", "bg")}" stroke-width="3" stroke-linejoin="round" paint-order="stroke">≈${esc(proj.eta)}</text>`;
-      }
-    }
+    s += `<line class="w-proj" x1="${X(proj.t0).toFixed(1)}" y1="${Y(proj.w0).toFixed(1)}" x2="${x1.toFixed(1)}" y2="${y1.toFixed(1)}" stroke="${ink}" stroke-dasharray="5,5"/>`;
   }
-  /* the newest trend point, with a soft halo */
-  if(mxy.length){
-    const e = mxy[mxy.length-1];
-    s += `<circle cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="9" fill="${ink}" opacity="0.16"/>`+
-         `<circle cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="4.5" fill="${ink}" stroke="${tc("#fff", "bg")}" stroke-width="1.5"/>`;
-  }
+  /* the morning weigh-ins, on top */
+  const r = pts.length > 60 ? 2.6 : 3.4;
+  pts.forEach(p=>{ s += `<circle class="hl-dot w-dot" cx="${X(T(p)).toFixed(1)}" cy="${Y(p.w).toFixed(1)}" r="${r}" fill="${ink}"/>`; });
+  /* where the trend is now */
+  if(mxy.length){ const e = mxy[mxy.length-1]; s += `<circle class="hl-dot" cx="${e[0].toFixed(1)}" cy="${e[1].toFixed(1)}" r="4.6" fill="${ink}"/>`; }
   if(pts.length===1){
     const x = X(T(pts[0])), y = Y(pts[0].w);
-    s += `<text x="${x.toFixed(1)}" y="${(flag && Y(flag.v) < y && y-Y(flag.v) < 26 ? y+18 : y-12).toFixed(1)}" text-anchor="${x > W-PR-40 ? "end" : "middle"}" fill="${ink}" font-size="11" font-weight="700">${f1(pts[0].w)} ${wu}</text>`;
+    s += `<text class="hl-ax" x="${x.toFixed(1)}" y="${(flag && Y(flag.v) < y && y-Y(flag.v) < 26 ? y+18 : y-12).toFixed(1)}" text-anchor="${x > W-PR-40 ? "end" : "middle"}" style="fill:var(--ink); font-weight:800">${f1(pts[0].w)} ${wu}</text>`;
   }
   svg.innerHTML = s + goalLbl; /* the goal's label on top of everything */
   svg.setAttribute("role","img");
   /* All mode renders on the wide canvas; other ranges keep the fluid 340 layout */
   if(allMode){ svg.setAttribute("width", W); svg.setAttribute("viewBox", `0 0 ${W} ${H}`); }
   else { svg.setAttribute("width", "100%"); svg.setAttribute("viewBox", `0 0 ${W} ${H}`); }
-  /* tap-to-read (2026.11.25-e): remember each morning weigh-in's position */
-  svg._tip = {pts: pts.map(p => ({x: X(T(p)), y: Y(p.w), d: p.d, w: p.w, tw: tlMap[p.d]})), H, PT, PB, wu};
+  /* tap-to-read (2026.11.25-e): remember each morning weigh-in's position, and what the day before was like */
+  const gt = goalTotal();
+  svg._tip = {pts: pts.map(p => {
+    const prev = gt>0 ? dayTotals(addDays(p.d,-1)) : null, fr = prev && prev.foodLogged ? prev.cal/gt : -1;
+    return {x: X(T(p)), y: Y(p.w), d: p.d, w: p.w, tw: tlMap[p.d], fr};
+  }), H, PT, PB, wu};
   svg._tipD = null;
   /* the range in words under the control, and the newest weigh-in in the readout until you tap another */
   const wsp = document.getElementById("wSpan"), wrd = document.getElementById("wRead");
   if(wsp) wsp.textContent = dFmtR(tStart)+" – "+dFmtR(tEnd)+" · "+pts.length+" weigh-in"+(pts.length===1 ? "" : "s");
-  if(wrd){ const lp = svg._tip.pts[svg._tip.pts.length-1]; wrd.textContent = lp ? wReadTxt(lp, wu) : "No weigh-ins in this range"; }
+  if(wrd){ const lp = svg._tip.pts[svg._tip.pts.length-1]; if(lp) wrd.innerHTML = wReadTxt(lp, wu); else wrd.textContent = "No weigh-ins in this range"; }
   if(!svg._wired){ svg._wired = true; svg.style.cursor = "pointer"; svg.addEventListener("click", e => wChartTip(svg, e)); }
   const wsc = document.getElementById("wChartScroll");
   if(wsc && allMode && wScrollEnd){ wsc.scrollLeft = wsc.scrollWidth; wScrollEnd = false; }
+  /* the key, Health style: only what's drawn */
   const wlg = document.getElementById("wGoalLegend");
-  if(wlg){ /* legend slot carries the dot keys (2026.10.18-c, night dots -e) */
+  if(wlg){
     const parts = [];
-    if(dotsDrawn) parts.push('<span><i class="wlg-dot fed"></i>fed day before</span><span><i class="wlg-dot light"></i>light day before</span>');
-    if(pmDrawn) parts.push('<span><i class="wlg-dot night"></i>night</span>');
-    if(stemsDrawn) parts.push('<span><i class="wlg-stem good"></i>toward your goal</span><span><i class="wlg-stem bad"></i>away from it</span>');
-    if(proj) parts.push('<span><i class="wlg-proj"></i>'+(proj.plan ? "plan's pace" : "your pace")+'</span>');
-    if(pts.length) parts.push('<span class="wlg-note">'+(dotsDrawn ? "Water weight shows up in the dots first. " : "")+(stemsDrawn ? "Stems show how far each morning sat from your trend. " : "")+"Tap the chart for a weigh-in.</span>");
-    if(parts.length){ wlg.innerHTML = parts.join(""); wlg.style.display = ""; }
-    else wlg.style.display = "none";
+    if(pts.length) parts.push('<span><i class="wk-dot"></i>morning weigh-in</span>');
+    if(mxy.length>=2) parts.push('<span><i class="wk-line"></i>trend</span>');
+    if(pmDrawn) parts.push('<span><i class="wk-dot night"></i>night weight</span>');
+    if(flag) parts.push('<span><i class="wk-dash goal"></i>'+(flag.auto ? "milestone" : "goal")+'</span>');
+    if(proj) parts.push('<span><i class="wk-dash"></i>'+(proj.plan ? "plan's pace" : "your pace")+'</span>');
+    if(parts.length){ wlg.innerHTML = parts.join(""); wlg.style.display = ""; } else wlg.style.display = "none";
   }
   svg.setAttribute("aria-label",`Weight chart: ${pts.length} weigh-in${pts.length===1 ? "" : "s"}, ${dFmtR(tStart)} to ${dFmtR(tEnd)}`+(flag?`, ${flag.auto?"auto milestone":"goal"} ${f1(flag.v)} ${wu}`:""));
-  /* pace line under the chart: range rate + change. Records (high/low/avg)
-     live in the Stats view — the chart stays a clean daily glance. The goal
-     projection is hidden when the trend is flat or moving away from the goal. */
-  const wtp = document.getElementById("wTrendPace");
-  if(wtp){
-    if(pts.length>=2){
-      const st = wRangeStats(pts);
-      const sgn = v => sgnFix(wDisp(v));
-      let phtml = `Pace: <b>${st.rateWk==null?"\u2014":sgn(st.rateWk)+" "+wu+"/wk"}</b>`;
-      wtp.innerHTML = phtml; wtp.style.display = "";
-    } else { wtp.style.display = "none"; }
+  /* under the chart: the range's numbers in Health-style tiles (the one "Pace:" line used to sit here) */
+  const wtp = document.getElementById("wTrendPace"); if(wtp){ wtp.innerHTML = ""; wtp.style.display = "none"; }
+  const wts = document.getElementById("wTrendStats");
+  if(wts){
+    if(!pts.length){ wts.innerHTML = ""; }
+    else {
+      let lo = pts[0], hi = pts[0]; pts.forEach(p=>{ if(p.w<lo.w) lo = p; if(p.w>hi.w) hi = p; });
+      const st = wRangeStats(pts), sgn = v => sgnFix(wDisp(v)), dS = d => new Date(d+"T12:00:00").toLocaleDateString(undefined,{month:"short", day:"numeric"});
+      const ch = tl.length>=2 ? tl[tl.length-1].w - tl[0].w : null;
+      const tile = (l, v, sub, cls) => `<div class="hl-stat"><span>${l}</span><b${cls ? ` class="${cls}"` : ""}>${v}</b><small>${esc(sub)}</small></div>`;
+      const tone = v => v==null || Math.abs(v)<0.05 || !gsC.set ? "" : Math.sign(v)===gsC.dir ? "w-good" : "w-bad";
+      wts.innerHTML = tile("Lowest", f1(lo.w)+` <em>${wu}</em>`, dS(lo.d))
+        + tile("Highest", f1(hi.w)+` <em>${wu}</em>`, dS(hi.d))
+        + tile("Trend change", ch==null ? "–" : sgn(ch)+` <em>${wu}</em>`, "since "+dS(tl[0] ? tl[0].d : pts[0].d), tone(ch))
+        + tile("Pace", st.rateWk==null ? "–" : sgn(st.rateWk)+` <em>${wu}/wk</em>`, proj && proj.eta ? "goal ≈ "+proj.eta : "in this range", tone(st.rateWk));
+    }
   }
 }
 function paintWtStats(){
@@ -2748,8 +2731,14 @@ function wkReadout(box, i){
   if(r.future){ el.textContent = when+" · still ahead"; return; }
   if(r.locked){ el.textContent = when+" · not counted (day locked)"; return; }
   if(!r.has){ el.textContent = when+" · nothing logged"; return; }
-  const st = !r.done ? "so far" : !(r.g>0) ? "" : r.over ? (b.m.limit ? "over the limit" : "over") : r.hit ? (b.m.limit ? "under the limit" : "on goal") : "short";
-  el.textContent = when+" · "+b.rnd(r.v).toLocaleString()+" "+b.u+(st ? " · "+st : "");
+  /* 2026.12.10-e: measured against that day's own goal (a workout day's is higher), named in the line */
+  const g = (b.gOf||[])[i], bd = (b.bOf||[])[i], f = v => b.rnd(v).toLocaleString();
+  const st = !r.done ? "so far" : !(g>0) ? ""
+    : bd ? (r.hit ? "on goal" : r.over ? "over "+f(bd.hi) : "short of "+f(bd.lo))
+    : b.m.limit ? (r.over ? "over the "+f(g)+" limit" : "under the limit")
+    : r.hit ? "on goal" : "short of "+f(g);
+  const wo = bd && r.done && typeof dayDial==="function" && dayDial(r.k).xw>0 ? " · workout day" : "";
+  el.textContent = when+" · "+f(r.v)+" "+b.u+(st ? " · "+st : "")+wo;
 }
 function barKeyHTML(goalTxt, hitTxt, isLimit, band){
   if(!goalTxt) return "";
@@ -2833,22 +2822,29 @@ function paintWeekChart(days, tots, key){
   /* 2026.12.10-d: drawn like the Health charts: a fitted scale on the left with gridlines, rounded bars,
      calories' on-goal range as a shaded band, the goal as a dashed line, and a readout above that names the
      day you tap (the numbers used to crowd the tops of the bars). Each bar's tint uses its own day's goal. */
-  const line = m.line(), band = m.cut && line>0 ? goalBand(todayStr()) : null;
+  /* 2026.12.10-e: each day's own goal and on-goal range, drawn over that day's column. One band from today's
+     goal made a workout day look on goal while it was short of its own, higher goal */
+  const line = m.line();
   const box = $("bars7");
   box.className = "bars7 wkc m-"+key;
   const rows = s.rows, n = rows.length, tdy = todayStr();
+  const gOf = rows.map(r => r.locked ? 0 : (+m.goal(r.k)||0)), bOf = rows.map((r,i) => m.cut && gOf[i]>0 ? goalBand(r.k) : null);
   const W = 320, HT = 172, L = 36, R = 4, T = 10, B = 34, pw = W-L-R, ph = HT-T-B;
-  const tk = hlTicks(0, Math.max(...rows.map(r=>r.v), line, band ? band.hi : 0, 1), true), top = tk[tk.length-1];
+  const tk = hlTicks(0, Math.max(...rows.map(r=>r.v), ...gOf, ...bOf.map(b=>b ? b.hi : 0), 1), true), top = tk[tk.length-1];
   const Y = v => T + ph - Math.min(v, top)/top*ph, cw = pw/n, X = i => L + cw*(i+0.5), bw = Math.max(8, Math.min(24, cw-14));
   const tick = v => v>=10000 ? Math.round(v/1000)+"k" : hlFmt(v, v%1 ? 1 : 0);
   let svg = '<svg class="hl-chart wk-chart" viewBox="0 0 '+W+' '+HT+'" role="img" aria-label="'+esc(m.lbl)+' by day, '+esc(rnd(s.total).toLocaleString())+' '+esc(u)+' this week">';
   tk.forEach(v=>{ const y = Y(v).toFixed(1);
     svg += '<line class="hl-grid" x1="'+L+'" x2="'+(W-R)+'" y1="'+y+'" y2="'+y+'"/><text class="hl-ax" x="'+(L-5)+'" y="'+(+y+3.5)+'" text-anchor="end">'+tick(v)+'</text>'; });
-  if(band){ const b0 = Y(band.hi), b1 = Y(band.lo); if(b1>b0) svg += '<rect class="wk-band" x="'+L+'" y="'+b0.toFixed(1)+'" width="'+pw+'" height="'+(b1-b0).toFixed(1)+'"/>'; }
+  /* runs of days with the same range (or goal) draw as one piece, so a steady week reads as one band and line */
+  const runs = (vals, same) => { const out = []; vals.forEach((v,i)=>{ const l = out[out.length-1]; if(v && l && same(l.v, v) && l.j===i-1) l.j = i; else if(v) out.push({v, i, j:i}); }); return out; };
+  runs(bOf, (a,b) => Math.round(a.lo)===Math.round(b.lo) && Math.round(a.hi)===Math.round(b.hi)).forEach(r=>{
+    const b0 = Y(r.v.hi), b1 = Y(r.v.lo); if(b1>b0) svg += '<rect class="wk-band" x="'+(L+cw*r.i).toFixed(2)+'" y="'+b0.toFixed(1)+'" width="'+(cw*(r.j-r.i+1)).toFixed(2)+'" height="'+(b1-b0).toFixed(1)+'"/>'; });
   if(!rows.some(r=>r.k===wkSel)) wkSel = rows.some(r=>r.k===tdy) ? tdy : ((rows.filter(r=>r.has).pop()||{}).k || null);
   const si = rows.findIndex(r=>r.k===wkSel);
   svg += '<rect class="hl-sel" x="'+(si>=0 ? (L+cw*si).toFixed(2) : -99)+'" y="'+T+'" width="'+cw.toFixed(2)+'" height="'+(ph+B-4)+'" rx="8"/>';
-  if(line>0) svg += '<line class="wk-goal" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(line).toFixed(1)+'" y2="'+Y(line).toFixed(1)+'"/>';
+  const goalRuns = runs(gOf, (a,b) => Math.round(a)===Math.round(b));
+  goalRuns.forEach(r=>{ const y = Y(r.v).toFixed(1); svg += '<line class="wk-goal" x1="'+(L+cw*r.i+2).toFixed(2)+'" x2="'+(L+cw*(r.j+1)-2).toFixed(2)+'" y1="'+y+'" y2="'+y+'"/>'; });
   rows.forEach((r,i)=>{
     const dt = new Date(r.k+"T12:00:00"), isT = r.k===tdy, x = X(i);
     const cls = "bcol"+(isWorkDayAuto(r.k) ? " work" : "")+(isT ? " today" : "")+(r.future ? " future" : "")
@@ -2861,7 +2857,7 @@ function paintWeekChart(days, tots, key){
       + '<rect class="hl-hit" data-wk="'+i+'" x="'+(L+cw*i).toFixed(2)+'" y="0" width="'+cw.toFixed(2)+'" height="'+HT+'"/></g>';
   });
   box.innerHTML = svg + '</svg>';
-  box._wk = {rows, m, u, rnd, L, cw};
+  box._wk = {rows, m, u, rnd, L, cw, gOf, bOf};
   wkReadout(box, si);
   if(!box._wired){ box._wired = true;
     const pick = e => { const h = e.target.closest && e.target.closest(".hl-hit"); if(!h) return; const i = +h.getAttribute("data-wk"), b = box._wk; if(!b) return;
@@ -2870,7 +2866,10 @@ function paintWeekChart(days, tots, key){
     box.addEventListener("pointerover", e=>{ if(e.pointerType!=="touch") pick(e); });
   }
   const kEl = $("bars7Key");
-  if(kEl) kEl.innerHTML = line>0 ? barKeyHTML((m.limit ? "Limit " : "Goal ")+rnd(line).toLocaleString()+" "+u, m.limit ? "over the limit" : "reached the goal", !!m.limit, !!m.cut) : "";
+  /* one goal in the key unless the days' goals really differ (stamped goals can sit a few kcal apart) */
+  const gs = gOf.filter(g=>g>0), gNow = gOf[rows.findIndex(r=>r.k===tdy)] || gs[gs.length-1] || 0;
+  const oneGoal = gs.length && Math.max(...gs) - Math.min(...gs) <= Math.max(1, gNow*0.02);
+  if(kEl) kEl.innerHTML = gs.length ? barKeyHTML(oneGoal ? (m.limit ? "Limit " : "Goal ")+rnd(gNow).toLocaleString()+" "+u : (m.limit ? "Each day's limit" : "Each day's goal"), m.limit ? "over the limit" : "reached the goal", !!m.limit, !!m.cut) : "";
   /* vs the week before: one quiet line */
   const note = $("dbNote");
   if(note){

@@ -63,12 +63,15 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 80));
   const svg = $("weightChart");
   const stems = svg.querySelectorAll("line.wstem");
   ok(stems.length >= 10, "a stem from the trend to each weigh-in: " + stems.length);
-  ok([...stems].some(l => l.getAttribute("stroke") === "#12a46b") && [...stems].some(l => l.getAttribute("stroke") === "#e0566f"), "green on the goal's side, red on the other");
+  /* 2026.12.10-e: Health style: faint stems in the theme colour (they were green/red), the detail in the readout */
+  ok([...stems].every(l => l.getAttribute("stroke") === ev("THEME.ink")), "stems are one colour, like Health's day ranges");
   ok([...svg.querySelectorAll("line")].some(l => l.getAttribute("stroke-dasharray") === "5,5"), "a dashed projection carries the trend forward");
-  ok(/your pace|plan's pace/.test($("wGoalLegend").textContent) && /toward your goal/.test($("wGoalLegend").textContent), "the legend explains the stems and the projection");
+  ok(/your pace|plan's pace/.test($("wGoalLegend").textContent) && /morning weigh-in/.test($("wGoalLegend").textContent) && /trend/.test($("wGoalLegend").textContent), "the key names the weigh-ins, the trend and the projection");
+  ok(/above the trend|below the trend|on the trend/.test($("wRead").textContent), "the readout says where the newest weigh-in sat against the trend: " + $("wRead").textContent);
+  ok($("wTrendStats").querySelectorAll(".hl-stat").length === 4 && /Lowest/.test($("wTrendStats").textContent) && /Pace/.test($("wTrendStats").textContent), "Health-style tiles under the chart");
   const tl = ev(`JSON.stringify(wTrendLine(goodWeights().good).slice(-1)[0])`), last = JSON.parse(tl);
   ok(Math.abs(parseFloat($("wtTrendNum").textContent) - last.w) < 0.051, "the TREND headline is where the line ends: " + $("wtTrendNum").textContent);
-  ok(svg.querySelector("#wtAreaG"), "the area under the trend fades out");
+  ok(!svg.querySelector("#wtAreaG") && svg.querySelector("path.w-trend"), "one trend line, no shaded area (Health style)");
   const first = ev(`S.weights.slice().sort((a,b)=>a.d<b.d?-1:1)[0].d`);
   ev(`wRange = 365; renderProgress();`); await tick();
   const al = svg.getAttribute("aria-label");

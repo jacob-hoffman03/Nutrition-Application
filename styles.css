@@ -3479,3 +3479,31 @@ body:has(.sheet.open) #toast{top:calc(76px + env(safe-area-inset-top)); bottom:a
 #wkRead{margin-top:10px;}
 .bkey-sw:not(.hit):not(.over):not(.band){background:var(--acc-ink); opacity:.42;}
 .bkey .bkey-sw.band:not(.hit){background:var(--good); opacity:.25;}
+
+/* ============ WEIGHT CHART, HEALTH STYLE (2026.12.10-e) ============
+   Like the Health heart-rate chart: dots for the morning weigh-ins on faint stems to the trend line, the
+   goal and the pace toward it dashed, a key of only what's drawn, and the range's numbers in tiles below. */
+#weightChart .wstem{stroke-width:3px; stroke-linecap:round; opacity:.3;}
+#weightChart .w-trend{fill:none; stroke-width:2.5px; stroke-linecap:round; stroke-linejoin:round;}
+#weightChart .w-proj{stroke-width:2px; stroke-linecap:round; opacity:.75;}
+#weightChart .w-goal{stroke:var(--muted); stroke-width:1.3px; opacity:.7;}
+#weightChart .w-goallbl{font-weight:800; paint-order:stroke; stroke:var(--card); stroke-width:3px; stroke-linejoin:round;}
+#weightChart .hl-dot{stroke:var(--card); stroke-width:1.5px;}
+.wkey{margin-top:10px;}
+.wkey i{background:none;}
+.wkey .wk-dot{width:9px; height:9px; border-radius:50%; background:var(--acc-ink);}
+.wkey .wk-dot.night{background:#8383a8; opacity:.7;}
+.wkey .wk-line{width:16px; height:3px; border-radius:2px; background:var(--acc-ink);}
+.wkey .wk-dash{width:16px; height:2px; border-radius:1px; background:repeating-linear-gradient(90deg, var(--acc-ink) 0 4px, transparent 4px 7px);}
+.wkey .wk-dash.goal{background:repeating-linear-gradient(90deg, var(--muted) 0 4px, transparent 4px 7px);}
+#wTrendStats{margin-top:10px;}
+#wTrendStats:empty{display:none;}
+.hl-stat b em{font-style:normal; font-size:12.5px; font-weight:700; color:var(--muted); margin-left:1px;}
+.hl-stat b.w-good{color:var(--good-ink, var(--good));}
+.hl-stat b.w-bad{color:var(--bad-ink, var(--bad));}
+/* the Stats tab's tiles read the same */
+#view-weight .wstat{background:var(--card); border-radius:var(--radius); padding:12px;}
+#view-weight .wstat span{display:block; font-size:12px; color:var(--muted); font-weight:700;}
+#view-weight .wstat b{display:block; font-size:20px; font-weight:800; letter-spacing:-.3px; margin-top:3px; font-variant-numeric:tabular-nums;}
+#wRead b{display:block; font-weight:700;}
+#wRead small{display:block; font-size:12px; font-weight:600; color:var(--muted); margin-top:1px;}
