@@ -293,7 +293,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.10-a";
+const APP_VERSION = "2026.12.10-b";
 
 /* ============ ASK SHEET (2026.12.04-k) ============
    The app's own question and notice, as a bottom sheet, in place of the browser's confirm(),
@@ -2671,6 +2671,10 @@ function openCal(key){
   const d = parseYMD(calSel);
   calView = new Date(d.getFullYear(), d.getMonth(), 1);
   document.getElementById("calSheetTitle").textContent = key==="nicotine" ? "Last day you vaped" : "Last day you drank";
+  /* 2026.12.10-b: a running counter can be reset here, back to "–"; setting a date starts it again */
+  const running = !!streakGet(key).lastUse;
+  document.getElementById("calReset").hidden = !running;
+  document.getElementById("calSet").textContent = running ? "Save date" : "Start counter";
   paintCal();
   document.getElementById("calSheet").classList.add("open");
 }
@@ -2707,6 +2711,10 @@ document.getElementById("calNext").onclick = function(){
   if(v <= cap){ calView = v; paintCal(); }
 };
 document.getElementById("calCancel").onclick = closeCal;
+document.getElementById("calReset").onclick = function(){
+  const k = calKey; if(!k) return;
+  closeCal(); streakSlip(k); /* clears the start: the counter reads "–" until a date is set again */
+};
 document.getElementById("calScrim").onclick = closeCal;
 document.getElementById("calSet").onclick = function(){
   if(!calKey || !calSel) return;
