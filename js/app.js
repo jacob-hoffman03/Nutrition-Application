@@ -4268,9 +4268,9 @@ function infoContent(k){
   if(k==="streakinfo") return {t:"Streaks", b:
     `<div class="irow">Tap a circle to set the <b>last day</b> you vaped or drank — the count is full days since that date, figured from the real calendar.</div>
      <div class="irow">The ring <b>fills toward 30 days clean</b> — its color blends smoothly through the phases as you build the streak: <b style="color:${tc("#c02c33")}">red</b> → <b style="color:${tc("#a5470f")}">orange</b> → <b style="color:${tc("#8a5d00")}">yellow</b> → <b style="color:${tc("#5a7d1a")}">yellow-green</b> → <b style="color:${tc("#0e7a4a")}">green</b> (nicotine) or <b style="color:${tc("#5a7d1a")}">yellow-green</b> → <b style="color:${tc("#0e7a4a")}">green</b> → <b style="color:${tc("#0a5c37")}">deep green</b> (alcohol).</div>
-     <div class="irow">Slipped? Reset that streak below — the count just restarts.</div>
-     <div class="slipline"><b>Nicotine</b><button class="slipbtn" data-slip="nicotine">Log a slip</button></div>
-     <div class="slipline"><b>Alcohol</b><button class="slipbtn" data-slip="alcohol">Log a slip</button></div>`};
+     <div class="irow">Started one by mistake, or slipped? <b>Reset</b> stops that streak and clears it. Tap its circle to start again.</div>
+     <div class="slipline"><b>Nicotine</b><button class="slipbtn" data-slip="nicotine">Reset</button></div>
+     <div class="slipline"><b>Alcohol</b><button class="slipbtn" data-slip="alcohol">Reset</button></div>`};
   if(k==="nicphase") return {t:"Nicotine phases", b:
     `<div class="irow phrow"><span class="pdot" style="background:#e8484d"></span><span><b>The first 3 days · Peak withdrawal</b><span>Nicotine fully leaves your body (~72h). Cravings hit hardest around day 2–3 — the worst of it, and the shortest part (Cleveland Clinic; NCI).</span></span></div>
      <div class="irow phrow"><span class="pdot" style="background:#ed7d27"></span><span><b>Days 4–14 · Easing off</b><span>Physical symptoms fade over 1–2 weeks. Cravings still come in waves, but each one passes in minutes whether you act on it or not.</span></span></div>

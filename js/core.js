@@ -41,7 +41,7 @@ const ICONS = {
 const FLAGI = '<svg class="fico" viewBox="0 0 24 24"><path d="M6 3v18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/><path d="M8.5 4H20l-2.8 3.8L20 11.5H8.5z" fill="currentColor"/></svg>';
 const KEY = "fuel.v1";
 const FLAG_KEY = "fuel.flags.v1"; /* tiny key for one-time flags: a full-storage save failure can never block these */
-/* 2026.12.08-b: every one-time migration's flag. A blank start (a new phone, or Erase) has nothing to
+/* 2026.12.10-a: every one-time migration's flag. A blank start (a new phone, or Erase) has nothing to
    migrate, so it marks them all done. Erase used to clear them and mark only zeroReset, so the next
    launch ran every migration over the new diary, and the November fresh start (foodFresh1) wiped it
    when a food matched the old library's names. */
@@ -293,7 +293,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.08-b";
+const APP_VERSION = "2026.12.10-a";
 
 /* ============ ASK SHEET (2026.12.04-k) ============
    The app's own question and notice, as a bottom sheet, in place of the browser's confirm(),
@@ -707,7 +707,7 @@ if(!flagGet().foodFresh1){
   const hasPersonal = (arr)=> (arr||[]).some(f=>f && PERSONAL_FOODS.indexOf(f.n)>=0);
   let sig = hasPersonal(S.customFoods) || (S.favorites||[]).some(n=>PERSONAL_FOODS.indexOf(n)>=0);
   if(!sig){ outer: for(const k in (S.days||{})){ const d=S.days[k]; if(!d||!d.meals) continue; for(const m in d.meals){ if(hasPersonal(d.meals[m])){ sig = true; break outer; } } } }
-  /* 2026.12.08-b: a diary with any day after the fresh start is new, whatever its foods are called */
+  /* 2026.12.10-a: a diary with any day after the fresh start is new, whatever its foods are called */
   if(sig && Object.keys(S.days||{}).some(k=>k > "2026-11-01")) sig = false;
   if(sig){
     S.days = {}; S.customFoods = []; S.favorites = []; S.recipes = [];
@@ -803,7 +803,7 @@ function profHash(){ const p=S.goals.profile; return [p.weightLb,p.heightIn,p.ag
 
 if(!S.goals.profHash) S.goals.profHash = profHash();
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
-/* 2026.12.08-b: declarations, not consts, so they work above this line too: the boot migrations' saves
+/* 2026.12.10-a: declarations, not consts, so they work above this line too: the boot migrations' saves
    snapshot through todayStr(), which threw there and skipped the day's first snapshot */
 function dstr(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
 function todayStr(){ return dstr(new Date()); }
@@ -1057,7 +1057,7 @@ function setFoodPhoto(name, img){
 const AMT_PLURAL = {cup:"cups", slice:"slices", bar:"bars", scoop:"scoops", tortilla:"tortillas", bottle:"bottles", jar:"jars",
   piece:"pieces", can:"cans", packet:"packets", serving:"servings", link:"links", strip:"strips", patty:"patties", egg:"eggs",
   block:"blocks", item:"items", container:"containers", pouch:"pouches", cookie:"cookies", muffin:"muffins", bagel:"bagels", wrap:"wraps", sandwich:"sandwiches", glass:"glasses"};
-/* 2026.12.08-b: a unit after a typed number agrees with it ("2 servings", "3 capsules", "1.5 cups";
+/* 2026.12.10-a: a unit after a typed number agrees with it ("2 servings", "3 capsules", "1.5 cups";
    the amount chips read "2 serving"). Like the diary's amounts: more than one is plural, one or part
    of one is singular ("⅔ cup", "0.5 serving"), and none is plural. */
 const UNIT_PLURAL = {capsule:"capsules", tablet:"tablets", softgel:"softgels", gummy:"gummies", "dropper (mL)":"droppers (mL)"};
@@ -1488,7 +1488,7 @@ function totals(k){
 }
 const mealCals = k => { const d = S.days[k] || emptyDay(); const o={}; MEALS.forEach(m=>o[m]=(d.meals[m]||[]).reduce((a,e)=>a+(+e.cal||0),0)); return o; }; /* 2026.10.21-e (audit): same NaN guard totals() has */
 const r1 = n => Math.round(n*10)/10;
-/* 2026.12.08-b: signed numbers in one place. The sign follows the number as shown, so a value that
+/* 2026.12.10-a: signed numbers in one place. The sign follows the number as shown, so a value that
    rounds to nothing reads "+0.0" and never "−0.0" (a −0.02 lb day showed a red "−0.0"), and a
    negative always gets the real minus sign, never a hyphen. sgnFix(v, 2) keeps 2 decimals. */
 function sgnFix(v, d){ const s = Math.abs(+v||0).toFixed(d==null ? 1 : d); return (v<0 && +s>0 ? "−" : "+")+s; }
@@ -1907,7 +1907,7 @@ function ringPaint(eCal, mCal, tCal, xw, def, band){
   dialFill(surp, sFrac);
   surp.style.stroke = hasSur && eCal > onHi ? CLR.deep : hasSur && eCal >= onLo ? CLR.good : CLR.mid; /* the surplus laid over maintenance: yellow while it fills (2026.12.02-ab) */
   /* on a bulk the outer arc stops at maintenance and the rest shows as surplus; maintaining, maintenance is the whole goal */
-  /* 2026.12.08-b: a stage reads 100% only once it's full (6 kcal short of maintenance read "100%") */
+  /* 2026.12.10-a: a stage reads 100% only once it's full (6 kcal short of maintenance read "100%") */
   const pc = f => { const p = Math.round(f*100); return f<1 && p>=100 ? 99 : p; };
   const mPct = mCal>0 ? pc(hasSur || xw ? Math.min(mFrac,1) : mFrac) : null;
   const wPct = xw ? pc(hasSur ? Math.min(wFrac,1) : wFrac) : null;
@@ -2505,7 +2505,7 @@ function alcData(d){
   a = Object.assign({shot:0, beer:0, cocktail:0}, a||{});
   let logged = 0;
   if(typeof drinkAlc==="function") MEALS.forEach(m=>((d.meals||{})[m]||[]).forEach(e=>{ const x = drinkAlc(e); if(x) logged += x.std; }));
-  /* 2026.12.08-b: to the tenth it's shown in, so every limit judges the number you see. Raw, a 12 oz
+  /* 2026.12.10-a: to the tenth it's shown in, so every limit judges the number you see. Raw, a 12 oz
      beer is 1.0003 drinks: two read "2 drinks: more than 2 today", and four 0.99 shots missed a binge at 4. */
   const std = Math.round((a.shot*1 + a.beer*1 + a.cocktail*1.5 + logged)*10)/10;
   const kcal = a.shot*97 + a.beer*150 + a.cocktail*200;
@@ -2557,9 +2557,13 @@ const PHASE_NAME = {
   nicotine:{red:"Peak withdrawal", orange:"Easing off", yellow:"Rewiring", green:"New normal"},
   alcohol:{red:"Clearing out", orange:"Recalibrating", yellow:"Repairing", green:"Thriving"}
 };
+/* 2026.12.10-a: reset stops the streak. It clears the last-use date and the quit tracker's start
+   (fuel.quit.<key>.v1), so the circle goes back to "tap to set your last day" and the healing rings
+   empty too. It used to restart the count at 0, which left a streak started by mistake running. */
 function streakSlip(key){
-  streakGet(key).lastUse = todayStr();
-  save(); renderStreaks(); closeInfoSheet();
+  streakGet(key).lastUse = null;
+  try{ localStorage.removeItem("fuel.quit."+key+".v1"); }catch(e){}
+  save(); renderStreaks(); if(typeof paintPfStreaks==="function") paintPfStreaks(); closeInfoSheet();
 }
 /* streak progress ring (2026.10.09-f): ring fills toward 30 days clean (fill = min(days/30,1));
    color lerps smoothly through the quit tracker's phase colors as the ring grows. */
@@ -2813,7 +2817,7 @@ function openCloseSheet(){
       '<div class="rangenote">Your weight has moved '+sgnFix(wd(tr.rateWk))+' '+wu+' a week over the last '+trendWeeks(tr)+' weeks.</div>';
   } else if(mCal>0 && n>=2){
     const sur = Math.round(avg - (dg.maint || mCal)), lb5 = sur*35/3500; /* 2026.12.04-c: against maintenance, not a cut's goal */
-    /* 2026.12.08-b: in your units (it said "lb" to a kg user) */
+    /* 2026.12.10-a: in your units (it said "lb" to a kg user) */
     proj = '<div class="closerow"><span>In 5 weeks<small> eating like this</small></span><b>'+(Math.abs(lb5) < 0.05 ? "~0" : sgnFix(wd(lb5)))+' '+wu+'</b></div>'+
       '<div class="rangenote">Your recent days average '+sgnInt(sur)+' kcal against maintenance.</div>';
   }
