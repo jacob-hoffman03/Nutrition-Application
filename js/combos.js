@@ -342,6 +342,7 @@ function comboSave(){
   const rec = {n, s:sTxt, img:cPhotoData, kind:"food", unit:null, nutrs:[], xw:false, createdAt:Date.now(),
     ing:cIng.map(it=>({n:it.n, q:Math.round((+it.q||0)*100)/100, u:it.u, snap:it.snap})), mk:Math.round(mk*100)/100};
   comboApply(rec); /* numbers, weight and price all from the ingredients; never a location or grocery item */
+  const was = [cEditing].filter(Boolean);
   if(cEditing){
     const ix = S.customFoods.findIndex(x=>x.n===cEditing);
     if(ix>=0){ rec.createdAt = S.customFoods[ix].createdAt || rec.createdAt; S.customFoods[ix] = rec; }
@@ -353,7 +354,7 @@ function comboSave(){
   save(); renderFoods();
   if(comboAfterSave(rec)) return; /* made as an ingredient of another food */
   $c("csheet").classList.remove("open");
-  if(customFromSheet){ customFromSheet = false; renderSheetResults($c("sheetSearch").value); sheet.classList.add("open"); }
+  if(customFromSheet) sheetBackAfterSave(was, rec); /* js/app.js */
   if(typeof showToast==="function") showToast("Saved "+rec.n+" · "+Math.round(rec.cal)+" kcal");
 }
 

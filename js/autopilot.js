@@ -326,7 +326,7 @@ function qtSeed(){
 function qtHours(key, nowMs){
   var s = qtGet(key); if(!s || !s.start) return null;
   var t = new Date(s.start).getTime(); if(isNaN(t)) return null;
-  return Math.max(0, ((nowMs==null?Date.now():nowMs) - t)/36e5);
+  return Math.max(0, wallMs(t, nowMs)/36e5); /* wall-clock hours (2026.12.10-c) */
 }
 function qtDayNum(h){ return Math.floor(h/24)+1; } /* "Day 2": the day you're on, as the phase ranges count them */
 function qtDaysFree(h){ return Math.floor(h/24); } /* whole days done: the number Profile shows (2026.12.04-k) */
@@ -420,7 +420,7 @@ function qtRenderTracker(key){
     var t = (tEl && tEl.value) || "00:00";
     var iso = d+"T"+t+":00";
     if(isNaN(new Date(iso).getTime())) return;
-    qtSet(key, {start:iso}); qtSelIdx[key] = -1; renderQuit();
+    qtSet(key, {start:iso}); qtSync(key, d); qtSelIdx[key] = -1; renderQuit();
   };
   var rs = document.getElementById("qt-"+key+"-reset");
   if(rs) rs.onclick = async function(){
@@ -428,8 +428,13 @@ function qtRenderTracker(key){
     var n = new Date();
     var iso = n.getFullYear()+"-"+String(n.getMonth()+1).padStart(2,"0")+"-"+String(n.getDate()).padStart(2,"0")
       +"T"+String(n.getHours()).padStart(2,"0")+":"+String(n.getMinutes()).padStart(2,"0")+":00";
-    qtSet(key, {start:iso}); qtSelIdx[key] = -1; renderQuit();
+    qtSet(key, {start:iso}); qtSync(key, iso.slice(0,10)); qtSelIdx[key] = -1; renderQuit();
   };
+}
+/* 2026.12.10-c: the Quit page's Start, Save and Restart also set the streak's last-use day, so the
+   Profile circle and its date sheet see the same counter (the sheet read only lastUse) */
+function qtSync(key, ymd){
+  try{ streakGet(key).lastUse = ymd; save(); if(typeof renderStreaks==="function") renderStreaks(); if(typeof paintPfStreaks==="function") paintPfStreaks(); }catch(e){}
 }
 function renderQuit(){
   qtSeed();

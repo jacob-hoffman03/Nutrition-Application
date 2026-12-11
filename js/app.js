@@ -456,7 +456,12 @@ function showToast(msg, btn, fn){
   clearTimeout(toastTimer); toastTimer = setTimeout(hideToast, 5000);
 }
 function hideToast(){ document.getElementById("toast").style.display = "none"; clearTimeout(toastTimer); }
-function servUnitLabel(f){ return (f.kind==="supp" && (f.cUnit||f.unit)) ? (f.cUnit||f.unit) : "serving"; }
+/* 2026.12.10-c: a supplement's unit names the amount only when one serving is one of it. With a "2 softgels"
+   serving the box read "1 softgel" per serving, so typing 2 logged 4 softgels and twice the nutrients */
+function servUnitLabel(f){
+  const u = f.kind==="supp" && (f.cUnit||f.unit); if(!u) return "serving";
+  const p = parseServQty(f.s); return !p || Math.abs(p.q-1)<1e-9 ? u : "serving";
+}
 function dServings(){
   if(dMode==="kcal" && sheetFood && sheetFood.cal>0) return Math.max(0, dQty)/sheetFood.cal;
   if(dMode==="prot" && sheetFood && sheetFood.p>0) return Math.max(0, dQty)/sheetFood.p;
@@ -471,7 +476,8 @@ function paintDModes(){
   box.querySelectorAll(".chip").forEach(c=>{
     const m = c.dataset.m;
     c.classList.toggle("sel", m===dMode);
-    c.style.display = (m==="prot" && !(f && f.p>0)) ? "none" : "";
+    /* 2026.12.10-c: no Calories mode for a 0-kcal food: 20 "kcal" of black coffee logged 20 cups */
+    c.style.display = ((m==="prot" && !(f && f.p>0)) || (m==="kcal" && !(f && f.cal>0))) ? "none" : "";
   });
   const qi = document.getElementById("dQty");
   qi.placeholder = dMode==="kcal" ? "target kcal" : dMode==="prot" ? "target protein g" : "";
@@ -479,6 +485,7 @@ function paintDModes(){
 }
 function setDMode(m){
   if(m==="prot" && !(sheetFood && sheetFood.p>0)) return;
+  if(m==="kcal" && !(sheetFood && sheetFood.cal>0)) return;
   dMode = m;
   dQty = m==="serv" ? 1 : Math.max(1, Math.round(m==="kcal" ? sheetFood.cal : sheetFood.p));
   paintDModes(); paintDPresets(); updateDetail();
@@ -576,7 +583,7 @@ function stepQty(dir){
   const hhStep = dUnit==="hh" ? (/^(cups?|c)$/i.test((foodHH(sheetFood)||{}).unit||"") ? 0.25 : (foodHH(sheetFood)||{}).q<1 ? 0.25 : 0.5) : 0;
   const step = dMode==="kcal" ? 10 : dMode==="prot" ? 1 : hhStep ? hhStep : (dUnit==="g"||dUnit==="gx"||dUnit==="ml") ? 10 : (dUnit==="oz"||dUnit==="ozx"||dUnit==="floz") ? 0.5 : 1;
   let v = round2((dQty||0) + dir*step);
-  if(v < step) v = step;
+  if(v < step) v = dir<0 ? Math.min(dQty||step, step) : step; /* 2026.12.10-c: − at ½ serving stays ½ (it jumped to 1) */
   if(v > 99999) v = 99999;
   dQty = v; updateDetail();
 }
@@ -593,12 +600,24 @@ document.getElementById("dEditBtn").onclick = ()=>{
   editCustomFood(sheetFood.n);
   if(wasSheet) customFromSheet = true; /* after saving, return to a refreshed search list */
 };
-document.getElementById("dRemoveBtn").onclick = ()=>{
+document.getElementById("dRemoveBtn").onclick = async ()=>{
   if(!sheetFood) return;
   const nm = sheetFood.n;
-  if(isCustom(nm)) delCustomFood(nm); else delDefaultFood(nm);
-  showSearch(); renderSheetResults(document.getElementById("sheetSearch").value);
+  if(isCustom(nm)) await delCustomFood(nm); else await delDefaultFood(nm);
+  /* 2026.12.10-c: waits for your answer. The list redrew before you confirmed, so a removed food stayed
+     listed; Cancel keeps you on the food */
+  if(findFood(nm)) return;
+  sheetFood = null; showSearch();
 };
+/* back to the add sheet after Edit. If it was showing the food you just edited, it shows the saved one
+   (2026.12.10-c: it kept the old name and numbers, and Add logged a food that no longer existed) */
+function sheetBackAfterSave(was, rec){
+  customFromSheet = false;
+  const det = document.getElementById("sheetDetail");
+  if(sheetFood && was.indexOf(sheetFood.n)>=0 && det && det.style.display!=="none"){ const f = findFood(rec.n); if(f) openDetail(f); else showSearch(); }
+  else renderSheetResults(document.getElementById("sheetSearch").value);
+  sheet.classList.add("open");
+}
 /* ---- serving presets: up to 3 recent (qty,unit) combos per food, one-tap ---- */
 function paintDPresets(){
   const f = sheetFood, box = document.getElementById("dPresets");
@@ -800,7 +819,8 @@ function paintFoodSortChips(){
 function renderFoods(){
   paintFoodSortChips();
   /* 2026.12.06-o: nothing to sort until there are two foods: the chip row was noise on an empty list */
-  document.getElementById("foodSortChips").hidden = (S.customFoods||[]).length < 2;
+  /* 2026.12.10-c: …unless a saved Favorites filter is on: it hid your one food and the chip to turn it off */
+  document.getElementById("foodSortChips").hidden = (S.customFoods||[]).length < 2 && !foodFavOnly;
   const q = document.getElementById("foodSearch").value.trim().toLowerCase();
   let list = S.customFoods.slice().reverse();
   if(q) list = list.filter(f => f.n.toLowerCase().includes(q) || (f.loc || "").toLowerCase().includes(q));
@@ -823,7 +843,9 @@ function renderFoods(){
   document.getElementById("foodCardLabel").textContent = "Foods · " + foods.length;
   const box = document.getElementById("foodResults");
   const fl = document.getElementById("foodsFitLegend"); if(fl) fl.innerHTML = foods.length ? planFitLegendHTML() : "";
-  box.innerHTML = foods.map(foodRowHtml).join("") || /* 2026.12.02-a: was the first 80 only */ `<div class="empty">No custom foods yet — tap + Add custom food to create your first one.</div>`;
+  box.innerHTML = foods.map(foodRowHtml).join("") || /* 2026.12.02-a: was the first 80 only */ (/* 2026.12.10-c: a search or filter with no match said "No custom foods yet" with 13 foods saved */
+    (S.customFoods||[]).length ? `<div class="empty">No foods match${q ? " “"+esc(q)+"”" : ""}${foodFavOnly ? " in your favorites" : ""}.</div>`
+    : `<div class="empty">No custom foods yet — tap + Add custom food to create your first one.</div>`);
   wireFoodRows(box);
   /* data check (2026.12.01-c): foods missing grams per serving or with numbers that don't add up */
   const fr = document.getElementById("foodsRestore");
@@ -1176,6 +1198,7 @@ document.getElementById("cSave").onclick = async ()=>{
   if(isDrink){ rec.dt = dt; if(caf!=null) rec.caf = Math.round(caf*10)/10; if(abv>0) rec.abv = Math.round(abv*10)/10; }
   if(cLocTxt) rec.loc = cLocTxt; /* restaurant or store; absent = homemade (2026.10.13-a) */
   rec.groc = !!cGroc; /* grocery item or not (2026.11.30-j) */
+  const was = [cEditing, cForkOf].filter(Boolean); /* the names the add sheet may be showing */
   if(cEditing){
     if(rec.n!==cEditing && S.customFoods.some(x=>x.n===rec.n)){ fuelTell("You already have a food called \""+rec.n+"\"."); return; }
     const ix = S.customFoods.findIndex(x=>x.n===cEditing);
@@ -1191,7 +1214,7 @@ document.getElementById("cSave").onclick = async ()=>{
   save(); renderFoods();
   if(typeof comboAfterSave==="function" && comboAfterSave(rec)) return; /* a new ingredient: back to the food it's going into */
   csheet.classList.remove("open");
-  if(customFromSheet){ customFromSheet = false; renderSheetResults(document.getElementById("sheetSearch").value); sheet.classList.add("open"); }
+  if(customFromSheet) sheetBackAfterSave(was, rec);
 };
 
 /* Food serving units: FDA household measures (21 CFR 101.9(b)(5)) + metric.
@@ -1842,8 +1865,12 @@ function insightAdherenceVsTrend(){
     return {key, conf:"partial", title:"Not enough logged days to read the trend",
       copy:a.n+" of the last 14 days have food logged. The weight trend is solid, but there is not enough eating data to compare it against.",
       ev:"Adherence-trend comparisons need at least 7 logged food days out of 14. This is a logging gap, not a failure."};
-  const lead = "Last 14 days: "+fmtRate(st.rateWk)+" "+wu+"/wk at "+a.pct+"% adherence";
-  const detail = a.hit+" of "+a.n+" logged days hit calories within ±10% of goal and protein ≥90%";
+  /* 2026.12.10-c: say what's actually counted. The rate is the weight trend (2–4 weeks, not 14 days), a hit
+     is calories inside the shared on-goal band (no protein test), and a miss is under or over */
+  const lead = trendWeeksLbl(st)+": "+fmtRate(st.rateWk)+" "+wu+"/wk · "+a.pct+"% on goal (14 days)";
+  const bk = (goalBand(todayStr())||{}).kind;
+  const detail = a.hit+" of "+a.n+" logged days on goal ("+(bk==="cut" ? "75–110% of the target" : bk==="gain" ? "from maintenance up to 115% of the goal" : "90–110% of the goal")+")";
+  const misses = [a.under ? a.under+" under" : "", a.over ? a.over+" over" : ""].filter(Boolean).join(", ");
   if(st.vsGoal==="toward" && a.pct>=70)
     return {key, conf:"solid", title:lead,
       copy:detail+". The scale is moving with your consistency — hold the target and re-check in 2-3 weeks.",
@@ -1853,7 +1880,7 @@ function insightAdherenceVsTrend(){
       copy:detail+", but the scale is not following. Worth a look at your target — the Calorie Check below has the math.",
       ev:"High adherence with a flat/away trend points at the target, not the effort: weigh-ins calibrate the formula, which is the roughest part of the math (±10-15%)."};
   return {key, conf:"partial", title:lead,
-    copy:detail+". Too few consistent days to read the trend against your eating — this is a logging gap, not a failure.",
+    copy:detail+"."+(misses ? " Off-goal days: "+misses+"." : "")+" Too few on-goal days to read the trend against your eating yet.",
     ev:"With adherence under 70% the trend can't be attributed to the target or the effort. Tighter logging for 2 weeks would settle it."};
 }
 function insightProteinVsTrend(){
@@ -3416,7 +3443,8 @@ function paintTrajectory(){
     const net = cur - start;
     rNetVal.innerHTML = sgnFix(wDisp(net)) + "<small> " + wu + "</small>";
     rGoalVal.textContent = g > 0 ? wDisp(g).toFixed(1) + " " + wu : "Set goal";
-    rGoalEta.textContent = gs.reached ? "Reached ✓" : p.ok ? "≈" + p.etaDate : gs.planWeeks ? "Plan ≈" + gs.planEta : (g > 0 ? "Target set" : "No goal");
+    /* 2026.12.10-c: with no target the card said so three times ("No target", "no target yet", "No goal") */
+    rGoalEta.textContent = gs.reached ? "Reached ✓" : p.ok ? "≈" + p.etaDate : gs.planWeeks ? "Plan ≈" + gs.planEta : (g > 0 ? "Target set" : "");
     /* the rate is your trend whether or not a goal is set */
     if(rRateVal) rRateVal.innerHTML = gs.conf==="solid" && gs.rate!=null ? esc(fmtRate(gs.rate)) + "<small> " + wu + "/wk</small>" : "Building";
     if(rToGoVal) rToGoVal.textContent = !(g > 0) ? "–" : gs.reached ? "Done" : wDisp(Math.abs(g - cur)).toFixed(1) + " " + wu;
@@ -3469,7 +3497,7 @@ function paintWtHero(gs, p, cur, start, g, pct){
   const cp = document.getElementById("wtCirclePct");
   if(cp) cp.textContent = gs.set && cur > 0 ? lvl + "% there" : cur > 0 ? "Tap to set a target" : "";
   const tl = document.getElementById("roadToGoLbl");
-  if(tl) tl.textContent = !gs.set ? "no target yet" : gs.reached ? "" : gs.toGo < 0 ? "to lose" : "to gain";
+  if(tl) tl.textContent = !gs.set ? "to target" : gs.reached ? "" : gs.toGo < 0 ? "to lose" : "to gain";
   /* this week's weigh-ins: one ring segment per day, Monday at the top */
   const days = weekDays(0), have = {};
   (S.weights||[]).forEach(w => { have[w.d] = 1; });
@@ -3606,6 +3634,8 @@ document.getElementById("wtGoalRow").onclick = (e)=>{
 function setWeightGoal(lb){
   const g = S.goals;
   if(!(lb>0)){ g.weight = 0; g.weightStart = 0; g.weightStartD = ""; save(); return; }
+  /* 2026.12.10-c: the same target again keeps its start: Save with nothing changed wiped the progress */
+  if(g.weight>0 && g.weightStart>0 && Math.abs(wDisp(lb)-wDisp(g.weight))<0.05){ save(); return; }
   g.weight = Math.round(lb*10)/10;
   g.weightStart = Math.round(curBodyWeight()*10)/10;
   g.weightStartD = todayStr();
@@ -4511,6 +4541,7 @@ function paintMuscle(){
   const goal = S.goals.muscleGoal||0; /* blank slate: honest zero, no hidden 4 lb default */
   const wu = wUnit();
   const wd = v => wDisp(v).toFixed(1);
+  const mu = document.getElementById("muscleUnit"); if(mu) mu.textContent = wu+" muscle"; /* 2026.12.10-c: said "lb" under a kg number */
   document.getElementById("muscleGoalLbl").textContent = goal>0 ? wd(goal)+" "+wu : "Set goal";
   const mrv = document.getElementById("muscleRowVal"), mrg = document.getElementById("muscleRowGoal");
   if(mrv) mrv.textContent = "–";
@@ -4529,7 +4560,7 @@ function paintMuscle(){
     else {
       const eta = st.muscle<goal ? Math.ceil((goal-st.muscle)/(st.rateMo/4.33)) : 0;
       h += st.muscle>=goal ? "<b style=\"color:var(--green)\">Goal hit.</b> Set a bigger one."
-        : "Pace: <b>"+wd(st.rateMo)+" "+wu+"/mo</b> — realistic for a beginner is 0.5–1.5 "+wu+"/mo."+(eta>0?" At this pace the goal lands in ~"+eta+" wk"+(eta>1?"s":"")+".":"");
+        : "Pace: <b>"+wd(st.rateMo)+" "+wu+"/mo</b> — realistic for a beginner is "+wd(0.5)+"–"+wd(1.5)+" "+wu+"/mo."+(eta>0?" At this pace the goal lands in ~"+eta+" wk"+(eta>1?"s":"")+".":"");
     }
   } else h += "Not gaining yet — the scale has to move up first.";
   out.innerHTML = h;
@@ -5453,7 +5484,7 @@ function bodyMatch(){
   if(!ready) st = {lvl:"warn", t:"Add your stats to set your goal"};
   else if(gw.held) st = {lvl:"warn", t:"A weigh-in is held for a check"};
   else if(cb.state==="low" || cb.state==="high") st = {lvl:"warn", t:"Your log and your weight don't add up yet"};
-  else if(cb.state==="ok" && on) st = {lvl:"ok", t: cb.adj ? "Goal tuned to your data ("+(cb.adj>0 ? "+" : "−")+Math.abs(cb.adj)+" kcal)" : "Your data agrees with your stats"};
+  else if(cb.state==="ok" && on) st = {lvl:"ok", t: cb.adj ? "Goal tuned to your data ("+(cb.adj>0 ? "+" : "−")+Math.abs(cb.adj)+"\u00a0kcal)" /* 2026.12.10-c: "(−260 kcal)" stays on one line */ : "Your data agrees with your stats"};
   else if(cb.state==="ok") st = {lvl:"info", t:"Goal from your stats only"};
   else st = {lvl:"info", t:"Goal from your stats · learning from your log"};
   return {rows, st, cb};
@@ -5954,7 +5985,7 @@ function renderGrocSugg(){
     const perWk = s.serv / 2;
     const qty = grocSuggestedQty(s.n, perWk);
     const f = grocFood(s.n);
-    const basis = s.serv + " servings on " + s.days + (s.days === 1 ? " day" : " days") + " (2 wks) · ~" + (Math.round(perWk * 10) / 10) + "/wk" + ((f && f.ps > 0) ? " · ≈" + qty + " pack" + (qty > 1 ? "s" : "") : "");
+    const basis = (Math.round(s.serv * 10) / 10) + " servings on " /* 2026.12.10-c: it printed 4.2189000000000005 */ + s.days + (s.days === 1 ? " day" : " days") + " (2 wks) · ~" + (Math.round(perWk * 10) / 10) + "/wk" + ((f && f.ps > 0) ? " · ≈" + qty + " pack" + (qty > 1 ? "s" : "") : "");
     return `<div class="grow">${grocThumb(f)}<div class="gmain"><div class="gname">${esc(s.n)}</div><div class="gsub">${esc(basis)}</div></div><button class="gnot" data-gact="notgroc" data-n="${esc(s.n)}" aria-label="${esc(s.n)} is not a grocery item">Not a grocery</button><button class="gadd" data-gact="addsugg" data-n="${esc(s.n)}" data-q="${qty}" aria-label="Add ${esc(s.n)} to the list">+</button></div>`;
   }).join("");
 }
@@ -6390,7 +6421,7 @@ function pfStreakHTML(key){
   var BC = 2*Math.PI*28, boff = BC*(1-(started?Math.min(days,30)/30:0));
   var pct = 0;
   if(started){
-    var x = ((Date.now()-ohStartMs(key))/36e5)/(isNic?1:24);
+    var x = (wallMs(ohStartMs(key))/36e5)/(isNic?1:24);
     pct = ohProgress(isNic?OH_LUNGS:OH_LIVER, x);
   }
   var SC = 2*Math.PI*15.5, soff = SC*(1-pct/100);
@@ -6576,7 +6607,9 @@ function paintSigned(root){
 /* 2026.11.25-a: Progress is ~3/4 of a full render (17 of 23 ms with 5 months
    of logs) and showView("progress") already re-renders it on open, so a full
    render only repaints it while it is the screen being looked at. */
-function renderAll(){ renderDiary(); renderFoods(); if(curView==="progress") renderProgress(); renderSettings(); applyProgLayout(); if(curView==="profile") renderProfile(); paintSigned(); }
+/* 2026.12.10-c: …and while Weight is open: it's painted with Progress. Left open overnight, its date box and
+   morning/night switch stayed on yesterday's night, so the morning weigh-in was saved as last night's */
+function renderAll(){ renderDiary(); renderFoods(); if(curView==="progress" || curView==="weight") renderProgress(); renderSettings(); applyProgLayout(); if(curView==="profile") renderProfile(); paintSigned(); }
 document.querySelectorAll(".tab").forEach(t=>t.onclick=()=>showView(t.dataset.v));
 /* Progress sub-tabs were removed in 2026.09.22-a: Progress is a single view whose
    weight circle opens the full-screen #wtDetail sheet. */

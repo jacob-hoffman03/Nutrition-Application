@@ -247,7 +247,19 @@ function renderSnaps(){
     if(!raw){ fuelTell("That snapshot is gone."); renderSnaps(); return; }
     try{ JSON.parse(raw); }catch(e){ fuelTell("That snapshot is corrupted and can't be restored."); return; }
     if(!(await fuelAsk({title:"Restore the "+k.slice(SNAP_PRE.length)+" snapshot?", msg:"Today's newer changes will be replaced.", ok:"Restore", danger:true}))) return;
-    try{ localStorage.setItem(KEY, raw); }catch(e){ fuelTell("Couldn't restore — storage error."); return; }
+    /* 2026.12.10-c: on a full phone, make room from the oldest other snapshots first, as a backup import
+       does (a restore is usually bigger than today's data). Not enough room puts them all back */
+    const freed = [], putBack = ()=>freed.forEach(([a, v])=>{ try{ localStorage.setItem(a, v); }catch(_){} });
+    for(;;){
+      try{ localStorage.setItem(KEY, raw); break; }
+      catch(e){
+        const o = isQuotaErr(e) ? listSnapshots().filter(x=>x!==k) : []; /* newest first */
+        if(!o.length){ putBack(); fuelTell("Not enough storage to restore that snapshot. Nothing was changed."); return; }
+        const x = o[o.length-1], v = localStorage.getItem(x);
+        try{ localStorage.removeItem(x); }catch(_){ putBack(); fuelTell("Couldn't restore — storage error."); return; }
+        if(v!=null) freed.push([x, v]);
+      }
+    }
     location.reload();
   });
 }
@@ -293,7 +305,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.10-b";
+const APP_VERSION = "2026.12.10-c";
 
 /* ============ ASK SHEET (2026.12.04-k) ============
    The app's own question and notice, as a bottom sheet, in place of the browser's confirm(),
@@ -1230,7 +1242,7 @@ function fracTxt(v){
 function hhAmountTxt(f, q){
   const hh = foodHH(f); if(!hh) return "";
   let u = hh.unit;
-  if(q>1 && AMT_PLURAL[u.toLowerCase()]) u = AMT_PLURAL[u.toLowerCase()];
+  if(q>1) u = plUnit(u, q); /* 2026.12.10-c: supplement units too ("2 softgels") */
   return fracTxt(q)+" "+u;
 }
 function unitToServ(f, q, u){
@@ -1332,7 +1344,7 @@ function fmtAmount(f, serv, opts){
   const unitTxt = p ? p.rest.replace(/\(.*$/,"").replace(/,$/,"").trim() : "";
   if(!p || !(p.q>0) || !unitTxt) return frac(serv)+" × "+s;
   const amt = p.q*serv, words = unitTxt.split(/\s+/);
-  if(amt>1 && AMT_PLURAL[words[0].toLowerCase()]) words[0] = AMT_PLURAL[words[0].toLowerCase()];
+  if(amt>1) words[0] = plUnit(words[0], amt); /* 2026.12.10-c: "4 softgels", not "4 softgel" */
   return frac(amt)+" "+words.join(" ");
 }
 /* Food badges: 3 dots under the food title — Bulk (green), Lean (blue), Fiber (amber).
@@ -2617,7 +2629,13 @@ function ohProgress(miles,x){
 function quitDays(key){
   const t = ohStartMs(key);
   if(t==null) return streakDays(key);
-  return Math.max(0, Math.floor((Date.now() - t)/864e5));
+  return Math.max(0, Math.floor(wallMs(t)/864e5));
+}
+/* 2026.12.10-c: time since t on the wall clock. Real milliseconds put a clock change between the two, so for
+   months after one the day count turned over at 11 pm (or 1 am) instead of at the quit's own time */
+function wallMs(t, now){
+  if(now==null) now = Date.now();
+  return now - t + (new Date(t).getTimezoneOffset() - new Date(now).getTimezoneOffset())*6e4;
 }
 function ohStartMs(key){
   try{
@@ -2633,7 +2651,7 @@ function ohStartMs(key){
 function ohPaint(key){
   var isNic=key==="nicotine";
   var t0=ohStartMs(key);
-  var x=t0==null?null:((Date.now()-t0)/36e5)/(isNic?1:24);
+  var x=t0==null?null:(wallMs(t0)/36e5)/(isNic?1:24);
   var pct=x==null?0:ohProgress(isNic?OH_LUNGS:OH_LIVER,x);
   var ring=document.getElementById(isNic?"nicHealRing":"alcHealRing");
   var lbl=document.getElementById(isNic?"nicHealPct":"alcHealPct");
@@ -2667,12 +2685,14 @@ let calView = new Date(); calView = new Date(calView.getFullYear(), calView.getM
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 function openCal(key){
   calKey = key;
-  calSel = streakGet(key).lastUse || todayStr();
+  /* 2026.12.10-c: a counter started on the Quit page is running too. Only lastUse was read, so the sheet
+     said "Start counter" with 9 days going and tapping it reset them to 0 */
+  const t0 = ohStartMs(key), running = t0!=null;
+  calSel = running ? dstr(new Date(t0)) : todayStr();
   const d = parseYMD(calSel);
   calView = new Date(d.getFullYear(), d.getMonth(), 1);
   document.getElementById("calSheetTitle").textContent = key==="nicotine" ? "Last day you vaped" : "Last day you drank";
   /* 2026.12.10-b: a running counter can be reset here, back to "–"; setting a date starts it again */
-  const running = !!streakGet(key).lastUse;
   document.getElementById("calReset").hidden = !running;
   document.getElementById("calSet").textContent = running ? "Save date" : "Start counter";
   paintCal();
@@ -2719,8 +2739,9 @@ document.getElementById("calScrim").onclick = closeCal;
 document.getElementById("calSet").onclick = function(){
   if(!calKey || !calSel) return;
   streakGet(calKey).lastUse = calSel;
-  /* 2026.10.11-e: keep the Quit Timeline on the same date — one source of truth */
-  try{ qtSet(calKey, {start:calSel + QT_DEF[calKey].seedTime}); }catch(e){}
+  /* 2026.10.11-e: keep the Quit Timeline on the same date — one source of truth.
+     2026.12.10-c: same day as the Quit page's start keeps its time of day */
+  try{ const cur = qtGet(calKey); if(!(cur && cur.start && String(cur.start).slice(0,10)===calSel)) qtSet(calKey, {start:calSel + QT_DEF[calKey].seedTime}); }catch(e){}
   save(); renderStreaks(); paintPfStreaks(); closeCal();
 };
 /* slip buttons live inside the streak info sheet */
@@ -2836,12 +2857,13 @@ function openCloseSheet(){
     proj+
     '<button class="bigbtn" id="closeConfirm" style="margin-top:12px">'+(d.closed ? "Reopen day" : "Close day")+'</button>';
   document.getElementById("closeConfirm").onclick = ()=>{
-    const dd = day();
+    /* 2026.12.10-c: the day this sheet was opened for. Left open past midnight it closed the new, empty day */
+    const dd = S.days[k] || (S.days[k] = emptyDay());
     const was = !!dd.closed;
     if(was) delete dd.closed; else dd.closed = Date.now();
     save(); renderDiary(); closeCloseSheet();
     /* 2026.12.06-p: say how the day went ("nice work" showed on a day well under target) */
-    const ds = viewDate(), b = goalBand(ds), c = totals(ds).cal;
+    const ds = k, b = goalBand(ds), c = totals(ds).cal;
     showToast(was ? "Day reopened" : !b || !(c>0) ? "Day closed" : c < b.lo ? "Day closed — under your target" : c > b.hi ? "Day closed — over your target" : "Day closed — on goal, nice work");
   };
   document.getElementById("closeSheet").classList.add("open");

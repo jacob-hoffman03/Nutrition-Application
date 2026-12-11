@@ -540,7 +540,9 @@ function dayPlan(ds){
   for(let n=0; n<4 && sum("kcal")<K*loK; n++){
     const inPlan = new Set(all.map(it=>it.f.n));
     let sm = meals.find(m=>m.slot==="snacks");
-    if(!sm){ if(slots.indexOf("snacks")<0 && !meals.length) break; sm = meals[meals.length-1]; }
+    /* 2026.12.10-c: no plates at all (every slot already eaten, or none planned) ends here. With snacks
+       still a slot it went on to meals[-1] and threw, which stopped + from opening the add sheet */
+    if(!sm){ if(!meals.length) break; sm = meals[meals.length-1]; }
     /* 2026.12.02-e: only snack foods go to snacks (no plain rice as a snack), and 3 at most */
     const f = sm.slot==="snacks"
       ? sortByGoal(foods.filter(x=>!inPlan.has(x.n) && fits(x, "snacks") && +x.cal<=450), mode)[0]

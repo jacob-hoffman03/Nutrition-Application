@@ -1896,9 +1896,12 @@ details.wo-note{opacity:1; margin-top:10px;}
 .dpair:not(:has(.dcard.open)) #wOutlook .dh-l:has(.wo-amt:empty) b{max-width:none;} /* 2026.12.06-j: with no reading beside it, the title takes the whole row ("Gain or lose", not "Gain or lo…") */
 /* 2026.12.05-d: small phones (iPhone SE, 320 pt): the tile titles step down a size so they stay whole,
    and the medal case drops to three across so a word like "adherence" fits its cell */
-@media (max-width:350px){
+/* 2026.12.10-c: the title step starts at 380 so 375-pt phones (SE 2/3, mini) keep "Energy today" whole */
+@media (max-width:380px){
   .dpair:not(:has(.dcard.open)) .dh-l b{font-size:13px;}
   .dpair:not(:has(.dcard.open)) .dh-l{gap:5px !important;}
+}
+@media (max-width:350px){
   #mCaseGroups .casegrid{grid-template-columns:repeat(3, minmax(0,1fr));}
 }
 /* ============ WORKOUT PANEL (2026.12.02-i) ============
@@ -1908,10 +1911,17 @@ details.wo-note{opacity:1; margin-top:10px;}
 .wosc{font-weight:800;}
 /* 2026.12.02-l: three meters — label, number, thin bar */
 .wostrip{display:flex; align-items:center; gap:8px; padding:2px 0 10px; cursor:pointer;}
-.wostat{flex:1 1 0; min-width:0; display:grid; grid-template-columns:1fr auto; align-items:baseline; row-gap:4px; background:var(--fill); border-radius:6px; padding:7px 9px 8px;}
+.wostat{flex:1 1 0; min-width:0; display:grid; grid-template-columns:1fr auto; align-items:baseline; row-gap:4px; column-gap:4px; background:var(--fill); border-radius:6px; padding:7px 9px 8px;}
 .wostat > span{font-size:11px; font-weight:700; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
 .wostat b{font-size:15px; font-weight:800; color:var(--ink); font-variant-numeric:tabular-nums; line-height:1;}
 .wostat i{grid-column:1 / -1; height:4px; border-radius:2px; background:light-dark(rgba(0,0,0,.07), rgba(255,255,255,0.105)); overflow:hidden;}
+/* 2026.12.10-c: on 375-pt phones "Recovery" ran into its number, and the row's "· 100 recovery"
+   (the same score the meter below shows) squeezed the title to "Wor…" */
+@media (max-width:380px){
+  .wostat{padding:7px 7px 8px;}
+  .wostat b{font-size:14px;}
+  .wocard .wo-hsc{display:none;}
+}
 .wostat u{display:block; height:100%; border-radius:2px; background:var(--muted); transition:width .5s cubic-bezier(.2,.8,.2,1);}
   
 .wostrip .chev2{flex:none; color:var(--muted); font-size:15px;}
@@ -3421,3 +3431,18 @@ body:has(.sheet.open) #toast{top:calc(76px + env(safe-area-inset-top)); bottom:a
 #view-weight #wtSetsCard:not(:has(#wtSets > *)){display:none;}
 @media (max-width:350px){ .bodycard .wtcircle.wtgauge.wtd-gauge{width:160px; height:160px;} .bodycard .wtd-gauge .wtc-num{font-size:38px;} }
 #view-weight #wtSets > .rangenote:first-child{margin-top:0;}
+/* 2026.12.10-c: 320-pt phones (first iPhone SE). The diary's half-width tiles drop their small icon so
+   "Energy today" stays whole; the workout meters lose the › and tighten so "Recovery" isn't "Reco…";
+   a grocery row drops its photo so a name like "Salmon" isn't "S…". */
+@media (max-width:350px){
+  .dpair:not(:has(.dcard.open)) .dh-l .sicon{display:none;}
+  .wostrip{gap:4px;}
+  .wostrip .chev2{display:none;}
+  .wostat{padding:7px 4px 8px 5px; column-gap:3px;}
+  .wostat b{font-size:12px;}
+}
+@media (max-width:360px){
+  .grow{gap:8px;}
+  .grow .gthumb, .grow .gthumbph{display:none;}
+  .gdel{min-width:28px;}
+}

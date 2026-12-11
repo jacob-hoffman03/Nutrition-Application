@@ -631,7 +631,7 @@ function woCardEl(ds){
   const gr = woGrowth(ds), rc = woRecovery(ds), ad = woAdherence(ds);
   const rcs = rc && rc.score!=null ? rc.score : null, fa = woFuelAlert(ds);
   const head = n && gr ? {l:"growth", v:gr.score} : rcs!=null ? {l:"recovery", v:rcs} : gr ? {l:"growth", v:gr.score} : null;
-  const kc = n+" workout"+(n===1 ? "" : "s")+(head ? ` · <b class="wosc ${woTone(head.v)}">${head.v}</b> ${head.l}` : "");
+  const kc = n+" workout"+(n===1 ? "" : "s")+(head ? `<span class="wo-hsc"> · <b class="wosc ${woTone(head.v)}">${head.v}</b> ${head.l}</span>` : "");
   const top = `<span class="mico" style="background:${WO_TINT}">${WK_ICON}%BADGE%</span><span class="mname"><span class="mlbl">Workout</span>%FOLD%</span><span class="mkcal">${kc}</span><button class="mcopy" data-wocopy="1" aria-label="Repeat a past workout">⧉</button><button class="madd" data-woadd="1" aria-label="Add a workout">+</button>`;
   let html = "";
   /* 2026.12.02-l: three small meters (score + bar) instead of a row of chips; fuel shows only
