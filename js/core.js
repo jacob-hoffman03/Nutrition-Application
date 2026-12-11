@@ -305,7 +305,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.10-c";
+const APP_VERSION = "2026.12.10-d";
 
 /* ============ ASK SHEET (2026.12.04-k) ============
    The app's own question and notice, as a bottom sheet, in place of the browser's confirm(),
@@ -2265,6 +2265,7 @@ function renderDiary(){
   if(typeof paintAutoZone==="function") paintAutoZone(); /* 2026.09.30-b: autopilot feed + proposals */
   $("dayTitle").textContent = isToday ? "Today" : (dt.getMonth()+1)+"/"+dt.getDate()+"/"+String(dt.getFullYear()).slice(2);
   $("daySub").textContent = dt.toLocaleDateString(undefined,{weekday:"long", month:"short", day:"numeric"});
+  if(typeof paintDprogSpark==="function") paintDprogSpark(); /* 2026.12.10-d: the Progress button's trend */
   $("calEaten").textContent = Math.round(t.cal).toLocaleString();
   const dg = dayDial(k), mCal = dg.m, xw = dg.xw, tCal = dg.t; /* the goals this day was logged under; today: yours (2026.12.02-ae) */
   const left = tCal - t.cal, eCal = t.cal;

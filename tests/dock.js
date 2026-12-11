@@ -90,14 +90,13 @@ const tick = ms => new Promise(r => setTimeout(r, ms || 60));
   console.log("Progress from the Diary dial");
   ev(`showView("diary")`); await tick();
   const arrow = $("diaryToProg");
-  ok(arrow && arrow.closest("#dial") && /Progress/.test(arrow.textContent) && arrow.getAttribute("aria-label") === "Open Progress", "an arrow named Progress beside the dial");
-  ok(/\.dprog\{position:absolute; z-index:3; left:100%; top:13%; bottom:13%;/.test(css) && /\.prog-main\.dial\{width:min\(100%, 272px, calc\(100vw - 112px\)\);\}/.test(css), "it sits right of the dial, which leaves it room on small phones");
-  /* 2026.12.06-k: a tall edge tab with its name running down it */
-  ok(arrow.querySelector(".dprog-t .dprog-l") && arrow.querySelector(".dprog-t svg"), "an edge tab: an arrow over the word Progress");
-  ok(/\.dprog\{[^}]*width:calc\(\(100vw - 100%\) \/ 2\);/.test(css) && /\.dprog-t\{position:absolute; top:0; right:0; bottom:0;/.test(css), "it reaches the screen's right edge, and the whole strip beside the dial takes the tap");
-  ok(/\.dprog-t\{[^}]*border-radius:18px 0 0 18px;/.test(css), "rounded on the inside, flush with the edge");
-  ok(/\.dprog-l\{writing-mode:vertical-rl; font-size:11px;/.test(css), "the name runs down the tab");
-  ok(/touchmove[\s\S]{0,400}dx < -36/.test(fs.readFileSync(path.join(__dirname, "..", "js", "app.js"), "utf8")), "pulling it left past 36pt opens Progress too");
+  /* 2026.12.10-d: a button in the intake card's header row, across from "Today's Intake", with the weight
+     trend drawn in it (it was a tall tab on the screen's right edge) */
+  ok(arrow && arrow.closest(".prog-top") && /Progress/.test(arrow.textContent) && arrow.getAttribute("aria-label") === "Open Progress", "a Progress button in the intake card's header row");
+  ok(!d.querySelector("#dial .dprog") && !/\.dprog-t\{/.test(css) && !/writing-mode:vertical-rl/.test(css.slice(css.indexOf("DIARY › PROGRESS"))), "the edge tab is gone");
+  ok(/\.prog-main\.dial\{display:block; position:relative; width:min\(100%, 272px\);/.test(css) && !/calc\(100vw - 112px\)/.test(css), "the dial gets back the width it gave the tab");
+  ok($("dprogSpark") && $("dprogSpark").innerHTML.length > 0, "the button draws the weight trend (or a chart icon)");
+  ok($("daySub") && $("daySub").closest(".prog-head"), "the date sits under the label");
   arrow.click(); await tick();
   ok(ev("curView") === "progress", "the arrow opens Progress");
   ok([...d.querySelectorAll(".tab.active")].map(t => t.dataset.v).join() === "diary", "Diary stays lit on Progress");

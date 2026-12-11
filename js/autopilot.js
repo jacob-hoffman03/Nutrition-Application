@@ -170,21 +170,26 @@ function paintAutoZone(){
   /* 3. Maintenance sparkline (2026.10.18-c): the learned number over its stored history */
   var hist = g.adaptiveHist || [];
   if(hist.length >= 2){
-    var hw = 320, hh = 56, hp = 6;
+    /* 2026.12.10-d: drawn like the Health charts (scale on the left, gridlines, dots on the line, dates
+       under it); it was a bare line with its first and last numbers in the corners */
+    var hw = 320, hh = 118, L = 40, R = 8, T = 8, B = 20, pw = hw - L - R, ph = hh - T - B;
     var vs = hist.map(function(h){ return h.v; });
     var mn2 = Math.min.apply(null, vs), mx2 = Math.max.apply(null, vs);
-    if(mx2 - mn2 < 40){ var mid2 = (mx2 + mn2) / 2; mn2 = mid2 - 20; mx2 = mid2 + 20; }
-    var px = function(i){ return (hp + i * (hw - hp * 2) / (hist.length - 1)).toFixed(1); };
-    var py = function(v){ return (hh - 15 - (v - mn2) / (mx2 - mn2) * (hh - 25)).toFixed(1); };
+    if(mx2 - mn2 < 60){ var mid2 = (mx2 + mn2) / 2; mn2 = mid2 - 30; mx2 = mid2 + 30; }
+    var tk = hlTicks(mn2 - (mx2 - mn2) * 0.1, mx2 + (mx2 - mn2) * 0.1, false), y0 = tk[0], y1 = tk[tk.length - 1];
+    var tOf = function(h){ return new Date(String(h.d).slice(0, 10) + "T12:00:00").getTime(); };
+    var t0 = tOf(hist[0]), t1 = tOf(hist[hist.length - 1]);
+    var px = function(i){ return (L + (t1 > t0 ? (tOf(hist[i]) - t0) / (t1 - t0) : i / (hist.length - 1)) * pw).toFixed(1); };
+    var py = function(v){ return (T + ph - (v - y0) / (y1 - y0) * ph).toFixed(1); };
     var line = hist.map(function(h, i){ return (i ? "L" : "M") + px(i) + "," + py(h.v); }).join("");
     var lastH = hist[hist.length - 1];
+    var svg = '<svg class="hl-chart ap-chart" viewBox="0 0 ' + hw + ' ' + hh + '" role="img" aria-label="Learned maintenance, ' + Math.round(hist[0].v).toLocaleString() + ' to ' + Math.round(lastH.v).toLocaleString() + ' kcal">';
+    tk.forEach(function(v){ var y = py(v); svg += '<line class="hl-grid" x1="' + L + '" x2="' + (hw - R) + '" y1="' + y + '" y2="' + y + '"/><text class="hl-ax" x="' + (L - 5) + '" y="' + (+y + 3.5) + '" text-anchor="end">' + Math.round(v).toLocaleString() + '</text>'; });
+    svg += '<path class="hl-line" d="' + line + '"/>';
+    hist.forEach(function(h, i){ svg += '<circle class="hl-dot" cx="' + px(i) + '" cy="' + py(h.v) + '" r="' + (hist.length > 30 ? 2.5 : 3.5) + '"/>'; });
+    svg += '<text class="hl-ax" x="' + L + '" y="' + (hh - 5) + '">' + fmtD(hist[0].d) + '</text><text class="hl-ax" x="' + (hw - R) + '" y="' + (hh - 5) + '" text-anchor="end">' + fmtD(lastH.d) + '</text></svg>';
     html += '<div class="ap-trend">' +
-      '<div class="ap-trend-h"><span>Maintenance trend</span><em>' + fmtD(hist[0].d) + ' → ' + fmtD(lastH.d) + '</em></div>' +
-      '<svg width="100%" height="' + hh + '" viewBox="0 0 ' + hw + ' ' + hh + '" preserveAspectRatio="none" style="display:block;margin-top:2px" aria-label="Learned maintenance history">' +
-      '<path d="' + line + '" fill="none" stroke="var(--acc-ink)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>' +
-      '<circle cx="' + px(hist.length - 1) + '" cy="' + py(lastH.v) + '" r="3" fill="var(--acc-ink)"/>' +
-      '<text x="' + hp + '" y="' + (hh - 3) + '" font-size="9" fill="' + tc("#9a9aa5") + '">' + Math.round(hist[0].v).toLocaleString() + '</text>' +
-      '<text x="' + (hw - hp) + '" y="' + (hh - 3) + '" font-size="9" fill="' + tc("#9a9aa5") + '" text-anchor="end">' + Math.round(lastH.v).toLocaleString() + '</text></svg></div>';
+      '<div class="ap-trend-h"><span>Maintenance trend</span><em>' + Math.round(hist[0].v).toLocaleString() + ' → ' + Math.round(lastH.v).toLocaleString() + ' kcal</em></div>' + svg + '</div>';
   }
   /* 4. what changed, newest first: one slim row per entry (value, change, date), folded */
   var feed = a.feed.slice(0, 8);
