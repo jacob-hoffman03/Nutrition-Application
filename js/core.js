@@ -75,14 +75,20 @@ function stampDayGoals(){
     const d = S.days[ds]; if(!d || !d.meals) return;
     if(ds===today){ if(dayHasData(d)){ d.goal = tot; if(mac) d.mac = mac; if(mt){ d.maint = mt; d.act = act; }
       /* 2026.12.02-ad: the workout extra from today's Apple Health export stays with the day */
-      const lx = typeof hlLive==="function" ? hlLive() : null; if(lx && lx.extra>0){ d.hlx = lx.extra; d.hlxAt = lx.at; } else { delete d.hlx; delete d.hlxAt; } } }
+      const lx = typeof hlLive==="function" ? hlLive() : null; if(lx && lx.extra>0){ d.hlx = lx.extra; d.hlxAt = lx.at; } else { delete d.hlx; delete d.hlxAt; } }
+      /* 2026.12.12-a: today with nothing logged (say, the last entry was deleted) drops the goals
+         stamped earlier, so a stale goal can't outlive a goal change and resurface at midnight */
+      else { delete d.goal; delete d.mac; delete d.maint; delete d.act; delete d.hlx; delete d.hlxAt; } }
     else if(dayHasData(d)){ if(!(+d.goal>0)) d.goal = tot; if(!d.mac && mac) d.mac = mac; if(!(+d.maint>0) && mt){ d.maint = mt; d.act = act; } }
   });
 }
 function dayGoal(ds){
   const d = S.days && S.days[ds];
   /* 2026.12.03-c: a sick day's goal is that day's maintenance: the surplus waits (see SICK DAY) */
-  const base = daySick(ds) && dayMaint(ds)>0 ? dayMaint(ds) : (d && +d.goal>0 ? +d.goal : goalTotal());
+  /* 2026.12.12-a: today always follows your current goal. A goal stamped on today earlier (before
+     its food was deleted, or before you changed your goal) is only a record for when it's past:
+     reading it here made Diary and Analysis disagree with the Calorie Goal page and Autopilot. */
+  const base = daySick(ds) && dayMaint(ds)>0 ? dayMaint(ds) : (dayPast(ds) && d && +d.goal>0 ? +d.goal : goalTotal());
   return base + dayWorkBurn(ds);
 }
 /* what meal ideas, the day plan and the helper size today against: your goal, or on a sick day
@@ -147,10 +153,10 @@ function dayProfile(ds){
 /* the protein / carb / fat targets a day was logged under (today: your current targets) */
 function dayMacGoals(ds){
   const d = S.days && S.days[ds], g = S.goals||{};
-  const mg = d && d.mac ? d.mac : {p:+g.protein||0, c:+g.carbs||0, f:+g.fat||0};
+  const mg = dayPast(ds) && d && d.mac ? d.mac : {p:+g.protein||0, c:+g.carbs||0, f:+g.fat||0}; /* 2026.12.12-a: today: your current targets */
   /* 2026.12.03-c: on a sick day the surplus comes off carbs and fat in proportion; protein stays */
   if(daySick(ds)){
-    const full = d && +d.goal>0 ? +d.goal : goalTotal(), m = dayMaint(ds), pk = (+mg.p||0)*4;
+    const full = dayPast(ds) && d && +d.goal>0 ? +d.goal : goalTotal(), m = dayMaint(ds), pk = (+mg.p||0)*4;
     /* 2026.12.04-c: on a cut the day rises to maintenance, so carbs and fat scale up the same way */
     if(m>0 && Math.abs(full-m)>=1 && m>pk && full>pk) { const k = (m-pk)/(full-pk); return {p:mg.p, c:Math.round((+mg.c||0)*k), f:Math.round((+mg.f||0)*k)}; }
   }
