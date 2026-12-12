@@ -256,6 +256,9 @@ const BAD_TEXT = /\bNaN\b|undefined|Infinity|\[object Object\]|null kcal|null g\
   ev(`closeSheet()`);
   /* take the morning's oatmeal back out so the round trip below compares the month as it was */
   ev(`S.days[todayStr()].meals.breakfast = []; save();`);
+  /* 2026.12.12-a: today is blank again and carries no goal stamp, so a reload drops it like any
+     blank day (normalizeData); compare the month without it */
+  ev(`if(!dayHasData(S.days[todayStr()])) delete S.days[todayStr()]; save();`);
 
   console.log("reload, export, erase, import");
   const keys = {}; for (let i = 0; i < w.localStorage.length; i++) { const k = w.localStorage.key(i); keys[k] = w.localStorage.getItem(k); }
