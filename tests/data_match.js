@@ -106,7 +106,7 @@ const nums = el => [...el.querySelectorAll(".ghow-row em")].map(e => parseInt(e.
     const row = [...d.querySelectorAll("#bodyMatch .bm-row")].find(x => /Held for a check/.test(x.textContent));
     ok(!!row && /182\.4 lb/.test(row.textContent) && /\+12\.4 lb/.test(row.textContent), "the held row shows the reading and how far off it is");
     row.querySelector('[data-bm="okw"]').click();
-    ok(!ev(`goodWeights().held`) && ev(`curBodyWeight()`) === 182.4, "It's right: the reading counts from now on (182.4)");
+    ok(!ev(`goodWeights().held`) && ev(`goodWeights().good.slice(-1)[0].w`) === 182.4 && ev(`curBodyWeight()`) === ev(`goalWeight().lb`) && ev(`curBodyWeight()`) > 170, "It's right: the reading counts from now on (182.4 joins the 7-day average: " + ev(`curBodyWeight().toFixed(1)`) + ")");
     ok(ev(`S.weights.find(p=>p.d===todayStr()).ok`) === 1, "and is marked so it stays counted");
     ok(!/Held for a check/.test(d.getElementById("bodyMatch").textContent), "the held row is gone");
     d.getElementById("bodyBack").click();

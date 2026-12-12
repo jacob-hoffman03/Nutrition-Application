@@ -503,7 +503,11 @@ function aiWeightQ(per){
                 : aiNeed("no weigh-ins yet", "Tell me “I weigh 165” and I'll log it.");
   }
   const last = ws[ws.length-1];
-  let t = "Your latest weigh-in is <b>"+aiW(last.w)+"</b>, "+aiDayLbl(last.d)+".";
+  /* 2026.12.12: lead with the one current weight every screen shows (the 7-day average) */
+  const gwq = goalWeight();
+  let t = gwq.n>=2
+    ? "Your weight is <b>"+aiW(gwq.lb)+"</b>, the "+esc(gwq.src)+". Latest: "+aiW(last.w)+", "+aiDayLbl(last.d)+"."
+    : "Your latest weigh-in is <b>"+aiW(last.w)+"</b>, "+aiDayLbl(last.d)+".";
   if(per && !per.one){
     const inR = ws.filter(w=>w.d>=per.from && w.d<=per.to);
     if(inR.length>=2){ const ch = inR[inR.length-1].w - inR[0].w; t += " Over "+per.label+": "+aiS(wDisp(ch))+" "+wUnit()+" ("+inR.length+" weigh-ins)."; }
