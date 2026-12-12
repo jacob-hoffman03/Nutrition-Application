@@ -412,6 +412,42 @@ span.calday{cursor:default;}
 .esick > div{padding-left:10px; border-left:2px solid color-mix(in srgb, var(--bad) 45%, transparent);}
 .wo-sick{margin-top:6px; padding-left:10px; border-left:2px solid color-mix(in srgb, var(--bad) 45%, transparent); color:var(--ink);}
 @media (prefers-reduced-motion: reduce){ .eface .ef-c{transition:none;} .eface.pop .ef-c{animation:none;} }
+/* energy, the last 7 days and what yesterday says (2026.12.12-a, js/energy.js): a bar per day as tall as
+   the face you picked, in its colour; a day without a pick is an empty stub. Then the reasons as rows
+   with a coloured dot: green went right, red likely dragged you down, yellow worth a look. */
+.ewk{margin-top:14px; padding-top:12px; border-top:1px solid var(--line);}
+.ewk-h{display:flex; align-items:baseline; justify-content:space-between; gap:8px; font-size:12px; color:var(--muted); margin-bottom:8px;}
+.ewk-h > b{font-size:13px; color:var(--ink); font-weight:700;}
+.ewk-avg{color:var(--ink); font-weight:800; padding-left:8px; position:relative;}
+.ewk-avg::before{content:""; position:absolute; left:0; top:50%; width:5px; height:5px; margin-top:-2.5px; border-radius:50%; background:var(--ec);}
+.ewk-h span{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0;}
+.ewk-g{display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); gap:6px; align-items:end;}
+.ewk-d{display:flex; flex-direction:column; align-items:center; gap:5px; min-width:0;}
+.ewk-t{position:relative; width:100%; max-width:30px; height:64px; border-radius:5px; background:var(--fill); display:flex; align-items:flex-end;}
+.ewk-b{display:flex; justify-content:center; width:100%; border-radius:5px; background:linear-gradient(180deg, var(--ec), color-mix(in srgb, var(--ec) 78%, #000)); min-height:14px;}
+.ewk-b span{font-size:11px; font-weight:800; color:#fff; font-style:normal; line-height:1; padding-top:3px;}
+.ewk-b.none{height:4px; min-height:0; background:none; border-top:2px dotted color-mix(in srgb, var(--muted) 55%, transparent); border-radius:0;}
+.ewk-l{font-size:11px; color:var(--muted); font-weight:600; white-space:nowrap;}
+.ewk-d.cur .ewk-l{color:var(--ink); font-weight:800;}
+.ewk-d.cur .ewk-t{box-shadow:0 0 0 1.5px color-mix(in srgb, var(--ink) 22%, transparent);}
+.ein{margin-top:14px; padding-top:12px; border-top:1px solid var(--line); font-size:13px; line-height:1.42; color:var(--ink);}
+.ein-wait{font-size:12px; color:var(--muted);}
+.ein-h{font-weight:700; margin-bottom:6px;}
+.ein-r{display:flex; gap:9px; padding:6px 0; align-items:flex-start;}
+.ein-r > i{flex:none; width:8px; height:8px; border-radius:50%; margin-top:6px; background:var(--good);}
+.ein-r.bad > i{background:var(--bad);}
+.ein-r.meh > i{background:var(--mid);}
+.ein-r span{min-width:0;}
+.ein-r b{display:block; font-weight:600;}
+.ein-r em{display:block; font-style:normal; font-size:12px; color:var(--muted); margin-top:1px;}
+.ein-s{font-size:11px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); margin:10px 0 2px;}
+.ein-do{margin:4px 0 0; padding-left:18px;}
+.ein-do li{margin:3px 0;}
+.ein-ok{font-size:12px; color:var(--muted);}
+.ein-miss{font-size:12px; color:var(--muted); margin-top:8px;}
+.ein-pat{margin-top:10px; padding:9px 11px; border-radius:var(--r-in); background:var(--fill); font-size:12px; color:var(--muted);}
+.ein-pat b{color:var(--ink); font-weight:700; margin-right:4px;}
+.ein .isrc{margin-top:8px;}
 .fhead{display:flex; align-items:center; justify-content:space-between; margin:10px 2px 4px;}
 /* goals */
 .goalbig{text-align:center; padding:22px 16px 18px;}

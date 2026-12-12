@@ -68,7 +68,15 @@ const SEED = `
   ok($("energyHead").textContent === "Energy 4" && card().dataset.lvl === "4" && card().style.getPropertyValue("--el").trim() === faces()[3].style.getPropertyValue("--ec").trim(), "the title reads Energy 4 and the icon takes the face's colour");
   ok(faces()[3].classList.contains("on") && faces()[3].getAttribute("aria-pressed") === "true" && $("energyDots").classList.contains("picked"), "the picked face is marked, the rest fade");
   await tick(520);
-  ok(!card().classList.contains("open") && ev(`S.diaryPanels.energy`) === 0, "the drop-down closes once you pick");
+  /* 2026.12.12-a: with yesterday logged it stays open to show what yesterday says (tests/energy_week.js);
+     with nothing to read it closes, as before */
+  ok(card().classList.contains("open") && /yesterday/i.test($("energyWhy").textContent), "with yesterday logged, the drop-down stays open to read it");
+  ev(`window.__keepDays = S.days; S.days = {}; save(); renderDiary();`);
+  if(!card().classList.contains("open")) card().querySelector(".dhead").click();
+  faces()[3].click();
+  await tick(520);
+  ok(!card().classList.contains("open") && ev(`S.diaryPanels.energy`) === 0, "with nothing about yesterday, the drop-down closes once you pick");
+  ev(`S.days = window.__keepDays; save(); renderDiary();`);
   faces()[3].click();
   ok(ev(`S.days[todayStr()].energy`) === undefined && $("energyHead").textContent === "Energy today" && !card().dataset.lvl, "the same face again clears it");
 
