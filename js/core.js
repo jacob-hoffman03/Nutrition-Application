@@ -2427,6 +2427,7 @@ function paintEnergy(){
   if(note) note.innerHTML = sick ? sickDayHtml(ds)
     : lv ? 'Tap it again to clear.'
     : 'Pick the face that fits. <b>Sick</b> also switches the day to soup and easy foods, and only when you pick it.';
+  if(typeof paintEnergyMore==="function") paintEnergyMore(ds, lv); /* 2026.12.12-a: the week and what yesterday says (js/energy.js) */
 }
 /* a pick closes the drop-down after the face pops, so the tile reads "Energy 4" */
 function pickEnergy(i){
@@ -2439,7 +2440,8 @@ function pickEnergy(i){
   if(sickNow!==wasSick && typeof renderDiary==="function") renderDiary(); /* the goal, water and nudges follow a sick day */
   else paintEnergy();
   const now = +dd.energy||0, b = now && $("energyDots") && $("energyDots").querySelector('.eface[data-e="'+now+'"]');
-  if(b){ b.classList.add("pop"); clearTimeout(pickEnergy.t); pickEnergy.t = setTimeout(closeEnergyPanel, 450); }
+  /* 2026.12.12-a: it stays open when there's something to read about yesterday (js/energy.js) */
+  if(b){ b.classList.add("pop"); clearTimeout(pickEnergy.t); if(!(typeof energyKeepOpen==="function" && energyKeepOpen(now))) pickEnergy.t = setTimeout(closeEnergyPanel, 450); }
   if(sickNow && !wasSick && typeof showToast==="function")
     showToast("Sick day: soup and easy foods first, "+(+S.goals.surplus<0 ? "deficit" : "surplus")+" waits", "Undo", ()=>{
       const d2 = S.days[ds]; if(!d2) return;
