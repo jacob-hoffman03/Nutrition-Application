@@ -1610,11 +1610,23 @@ function confirmWeighIn(d){
   p.ok = 1;
   syncWeightFromLog(p.w, p.d);
 }
-function curBodyWeight(){
-  const ws = goodWeights().good; /* 2026.12.03: a one-off reading isn't your weight */
-  if(ws.length) return ws[ws.length-1].w;
-  const p = S.goals.profile||{};
-  return p.weightLb>0 ? p.weightLb : 0;
+/* 2026.12.12: your current weight is the same number on every screen: the 7-day average of the
+   weigh-ins that count (goalWeight below). Progress used to show the latest weigh-in, the Weight
+   page the chart's trend line and BMI the 7-day average, so three screens gave three weights. */
+function curBodyWeight(){ return goalWeight().lb; }
+/* Where your weigh-ins started, read the same way: the average of the readings in your first 7
+   days, kept apart from the current 7-day window so the two never share a reading. With under a
+   week of history that leaves only the first reading, which is used as it is. Change since start
+   used to subtract two single mornings, so a day's water swing could hide a real trend (+0.0 lb
+   beside a +0.2 lb/wk trend). */
+function startWeight(){
+  const ws = goodWeights().good;
+  if(!ws.length) return {lb: 0, d: "", n: 0};
+  const T = p => new Date(p.d+"T12:00:00").getTime(), first = ws[0], last = ws[ws.length-1];
+  const curFrom = T(last) - 7*864e5; /* the current window holds readings after this */
+  const win = ws.filter(p => T(p) < T(first) + 7*864e5 && T(p) <= curFrom);
+  if(!win.length) return {lb: first.w, d: first.d, n: 1};
+  return {lb: win.reduce((a, p) => a + p.w, 0)/win.length, d: first.d, n: win.length};
 }
 /* 2026.11.25-c: the weight every goal calculation uses (calories, protein,
    gain-rate band). One morning's water swing (±1-2 lb) no longer moves your
@@ -1659,9 +1671,10 @@ function weightTrend(){
   const n = ws.filter(p=>T(p)>=t0 && T(p)<=t1).length; /* weigh-ins behind the rate */
   const rateWk = halvesRate(rs);
   const vals = ws.map(p=>p.w);
-  return {rateWk, daily: rateWk==null?null:rateWk/7, change: ws[ws.length-1].w-ws[0].w, spanD, allSpanD: span(ws),
+  const change = goalWeight().lb - startWeight().lb; /* 2026.12.12: 7-day average now vs where you started */
+  return {rateWk, daily: rateWk==null?null:rateWk/7, change, spanD, allSpanD: span(ws),
           hi: Math.max(...vals), lo: Math.min(...vals), n, nAll: ws.length, pts: rs,
-          disp: {hi: wDisp(Math.max(...vals)), lo: wDisp(Math.min(...vals)), change: wDisp(ws[ws.length-1].w-ws[0].w)}};
+          disp: {hi: wDisp(Math.max(...vals)), lo: wDisp(Math.min(...vals)), change: wDisp(change)}};
 }
 /* ============ ANALYTICS ENGINE — one data layer for compound metrics ============
    Pure functions over S (no DOM): diary days, weights, water, training, and tired
@@ -1781,7 +1794,7 @@ function weightPlan(){
 function wgCore(){
   const g = S.goals.weight>0 ? S.goals.weight : 0, ws = goodWeights().good, cur = curBodyWeight();
   if(!(g>0) || !(cur>0)) return {set:g>0, g, cur, reached:false, need:0};
-  const start = S.goals.weightStart>0 ? S.goals.weightStart : (ws.length ? ws[0].w : cur);
+  const start = S.goals.weightStart>0 ? S.goals.weightStart : (ws.length ? startWeight().lb : cur);
   const startD = S.goals.weightStartD || (!(S.goals.weightStart>0) && ws.length ? ws[0].d : "");
   const dir = Math.abs(g-start)<0.25 ? 0 : Math.sign(g-start);
   const toGo = g - cur;
@@ -1962,7 +1975,8 @@ function suggestedMilestone(){
   const cur = curBodyWeight(); if(!(cur>0)) return null;
   const g = S.goals.weight;
   const ws = goodWeights().good;
-  const startW = ws.length ? ws[0].w : ((S.goals.profile||{}).weightLb>0 ? S.goals.profile.weightLb : cur);
+  /* 2026.12.12: the goal's own start when one is set (wgCore's), so both read the goal's direction the same way */
+  const startW = g>0 && S.goals.weightStart>0 ? S.goals.weightStart : ws.length ? startWeight().lb : ((S.goals.profile||{}).weightLb>0 ? S.goals.profile.weightLb : cur);
   let dir = 0, passed = false;
   if(g>0){
     if(g>=startW && cur>=g) passed = true;        /* gain goal reached/passed */
@@ -3104,21 +3118,23 @@ function renderProgress(){
   /* hero circle: just the current weight, unit, and latest weigh-in date */
   /* 2026.12.03: a newest reading held as a one-off (About you › Data match) isn't shown as your weight */
   const gwv = goodWeights(), lastW = gwv.good.length ? gwv.good[gwv.good.length-1] : (w.length ? w[w.length-1] : null);
-  document.getElementById("wtCircleNum").textContent = lastW ? wDisp(lastW.w).toFixed(1) : "—";
+  /* 2026.12.12: the circle and the Weight page show the one current weight (the 7-day average,
+     curBodyWeight), the same number BMI, goals and the helper use. It used to be the latest
+     weigh-in here and the chart's trend line on the Weight page. A held newest reading is never it. */
+  const gwNow = goalWeight(), curW = gwNow.n ? gwNow.lb : (lastW ? lastW.w : 0);
+  const wDate = d => new Date(d+"T12:00:00").toLocaleDateString(undefined,{month:"numeric",day:"numeric",year:"2-digit"});
+  document.getElementById("wtCircleNum").textContent = lastW ? wDisp(curW).toFixed(1) : "—";
   document.getElementById("wtCircleUnit").textContent = wu;
   document.getElementById("wtCircleDate").textContent = lastW
-    ? new Date(lastW.d+"T12:00:00").toLocaleDateString(undefined,{month:"numeric",day:"numeric",year:"2-digit"}) + (gwv.held ? " · 1 held" : "")
+    ? (gwNow.n>=2 ? "7-day avg · " : "") + wDate(lastW.d) + (gwv.held ? " · 1 held" : "")
     : "No weigh-ins yet";
-  /* detail sheet hero: one smoothed trend number + one plain-language status
-     line, so daily noise never reads as the headline */
-  /* 2026.12.06-b: the same trend the chart draws, so the headline is where the line ends */
-  const wtl = wTrendLine(gwv.good.length ? gwv.good : w);
-  const trendW = wtl.length>=2 ? wtl[wtl.length-1].w : (lastW ? lastW.w : 0);
-  document.getElementById("wtTrendNum").textContent = lastW ? wDisp(trendW).toFixed(1) : "—";
+  /* detail page hero: the same current weight + one plain-language status line */
+  document.getElementById("wtTrendNum").textContent = lastW ? wDisp(curW).toFixed(1) : "—";
+  const eb = document.getElementById("wtdEyebrow"); if(eb) eb.textContent = gwNow.n>=2 ? "7-DAY AVG" : "LATEST";
   document.getElementById("wtTrendUnit").textContent = wu;
   document.getElementById("wtStatus").textContent = wtStatusText();
   document.getElementById("wtDetailDate").textContent = lastW
-    ? new Date(lastW.d+"T12:00:00").toLocaleDateString(undefined,{month:"numeric",day:"numeric",year:"2-digit"})+" · "+wDisp(lastW.w).toFixed(1)+" "+wu+" · "+w.length+" weigh-ins"
+    ? "Latest "+wDisp(lastW.w).toFixed(1)+" "+wu+" on "+wDate(lastW.d)+" · "+w.length+" weigh-ins"
     : "No weigh-ins yet";
   paintWeightChart(w);
   paintWtStats();
@@ -3438,7 +3454,7 @@ function paintTrajectory(){
   const p = goalProjection(), gs = weightGoalState();
   const head = $("trajHead"), sub = $("trajSub"), pctEl = $("trajPct"), fill = $("trajBarFill"), wrap = $("trajBarWrap");
   const g = S.goals.weight, wu = wUnit(), cur = curBodyWeight();
-  const ws = goodWeights().good, start = gs.set && gs.start>0 ? gs.start : (ws.length ? ws[0].w : cur);
+  const ws = goodWeights().good, start = gs.set && gs.start>0 ? gs.start : (ws.length ? startWeight().lb : cur);
   const pct = gs.set ? (gs.pct||0) : 0;
 
   if(!p.ok){
@@ -6256,6 +6272,7 @@ document.getElementById("wipeBtn").onclick = async ()=>{
 let curView = "diary";
 let viewReturn = "diary"; /* 2026.10.11-d: subview backs return to the tab you came from */
 const MAIN_TABS = ["diary","progress","foods","profile"];
+const SUB_PARENT = {weight:"progress"}; /* sub-pages that always belong to one tab */
 const SUB_VIEWS = ["weight","quit","medals","info","goals","body","snaps","worksched","analysis","settings","groceries","health","hmetric"]; /* 2026.10.21-e (audit): "calendar" had no view section — a stray showView("calendar") would have blanked the screen */
 /* 2026.09.22-o: body no longer scrolls — the active .view owns the scroll, so
    scroll helpers target it instead of window. */
@@ -6272,6 +6289,9 @@ function showView(v){
   if(curView!==v && document.body.classList.contains("reordering")) saveProgEdit();
   if(curView!==v && profEditing) saveProfEdit();
   if(curView!==v && MAIN_TABS.indexOf(curView)>=0 && SUB_VIEWS.indexOf(v)>=0){ viewReturn = curView; }
+  /* 2026.12.12: the Weight page belongs to Progress whichever page led to it. Reached from another
+     page (About you, say), it kept that page's tab, so the bar lit Profile on a Progress page. */
+  if(SUB_PARENT[v]) viewReturn = SUB_PARENT[v];
   curView = v;
   document.querySelectorAll(".view").forEach(x=>x.classList.toggle("active", x.id==="view-"+v));
   /* 2026.11.25-a: a sub-page keeps the tab you opened it from lit (Settings,
