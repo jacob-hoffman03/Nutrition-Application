@@ -8,7 +8,7 @@
    - the diary's Eaten, the day's totals and the sum of the logged entries are the same number
    - the week ring, the Gain or lose tile and the dial agree with the day's goal
    - nothing saves an empty day; every saved entry has finite calories and macros
-   - Progress shows the latest weigh-in; the trend, Autopilot and the medal case stay finite
+   - Progress shows the 7-day average weight; the trend, Autopilot and the medal case stay finite
    Then: the app left open past midnight shows the new day when you come back to it; a reload, and
    an export → erase → import round trip, bring back exactly the same data. */
 const { JSDOM } = require("jsdom");
@@ -185,8 +185,8 @@ const BAD_TEXT = /\bNaN\b|undefined|Infinity|\[object Object\]|null kcal|null g\
   const T = ev(`todayStr()`);
   okLoud(ev(`Object.keys(S.days).filter(k=>dayHasData(S.days[k])).length`) >= 28, "29 logged days are saved (" + ev(`Object.keys(S.days).filter(k=>dayHasData(S.days[k])).length`) + ")");
   ev(`showView("progress"); renderProgress();`);
-  const lastW = ev(`sortedWeights().slice(-1)[0].w`);
-  okLoud($("wtCircleNum").textContent.indexOf(String(lastW)) >= 0, "Progress shows the latest weigh-in (" + lastW + " lb)");
+  const lastW = ev(`goalWeight().lb`), lastRaw = ev(`sortedWeights().slice(-1)[0].w`); /* 2026.12.12: the one current weight, the 7-day average */
+  okLoud($("wtCircleNum").textContent === lastW.toFixed(1), "Progress shows the 7-day average (" + lastW.toFixed(1) + " lb)");
   const ap = JSON.parse(ev(`JSON.stringify(adaptiveCalc())`) || "null");
   okLoud(ap && Object.values(ap).every(v => typeof v !== "number" || isFinite(v)), "the data-learned maintenance numbers are all finite (" + JSON.stringify(ap).slice(0, 140) + ")");
   const tdee = ap && (ap.value || ap.tdee);
@@ -222,9 +222,9 @@ const BAD_TEXT = /\bNaN\b|undefined|Infinity|\[object Object\]|null kcal|null g\
   for (const v of VIEWS) { ev(`showView(${JSON.stringify(v)})`); await tick(5); const t = d.getElementById("view-" + v).textContent; const m = t.match(BAD_TEXT); if (m) badM.push(v + ": …" + t.slice(Math.max(0, m.index - 40), m.index + 15).replace(/\s+/g, " ")); }
   okLoud(badM.length === 0, "every page reads cleanly in metric" + (badM.length ? " — " + badM.slice(0, 3).join(" | ") : ""));
   ev(`showView("progress"); renderProgress();`);
-  const kg = (lastW / 2.20462).toFixed(1);
-  okLoud($("wtCircleNum").textContent.indexOf(kg) >= 0 && /kg/.test($("wtCircleUnit").textContent), "Progress shows the latest weigh-in as " + kg + " kg: " + $("wtCircleNum").textContent + " " + $("wtCircleUnit").textContent);
-  okLoud(ev(`sortedWeights().slice(-1)[0].w`) === lastW, "switching units never rewrites the stored weights");
+  const kg = ev(`wDisp(goalWeight().lb).toFixed(1)`);
+  okLoud($("wtCircleNum").textContent === kg && /kg/.test($("wtCircleUnit").textContent), "Progress shows the 7-day average as " + kg + " kg: " + $("wtCircleNum").textContent + " " + $("wtCircleUnit").textContent);
+  okLoud(ev(`sortedWeights().slice(-1)[0].w`) === lastRaw, "switching units never rewrites the stored weights");
   ev(`S.goals.profile.units = "imp"; save(); renderAll(); showView("diary");`);
   okLoud(errors.length === 0, "no errors switching units" + (errors.length ? ": " + errors.slice(0, 2).join(" | ") : ""));
 
