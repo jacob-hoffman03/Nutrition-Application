@@ -66,6 +66,12 @@ function boot(seed) {
   ok(ev(`cookYield("Chicken breast","4 oz").y`) === 0.75 && ev(`cookYield("Chicken breast","4 oz").state`) === "raw", "chicken breast: raw label, ~75% cooked yield");
   ok(ev(`cookYield("Jasmine rice","1 cup cooked (158 g)").state`) === "cooked" && ev(`cookYield("Jasmine rice","1/4 cup dry (45 g)").y`) === 3, "rice: the serving says cooked or dry; dry rice triples");
   ok(ev(`cookYield("Turkey breast deli","2 oz")`) === null && ev(`cookYield("Black beans","1/2 cup (130 g)")`) === null && ev(`cookYield("Black beans dried","1/4 cup (45 g)").y`) === 2.4, "deli meat and canned beans aren't cooked again; dried beans are");
+  /* names that hold a meat or grain word but aren't that raw food (2026.12.12) */
+  for (const n of ["Rice milk", "Rice vinegar", "Fried rice", "Rice Krispies", "Chicken broth", "Chicken salad", "Bacon bits", "Turkey bacon",
+                   "Chicken stock", "Rice flour", "Brown rice syrup", "Hamburger bun", "Pork rinds", "Canadian bacon", "Rice pudding"])
+    ok(ev(`cookYield(${JSON.stringify(n)},"1 serving")`) === null, n + ": no raw/cooked yield");
+  ok(ev(`cookYield("Bacon","2 slices").y`) === 0.3 && ev(`cookYield("Thick cut bacon","1 slice").label`) === "Bacon", "plain bacon still cooks down to ~30%");
+  ok(ev(`cookYield("Chicken thighs","4 oz").y`) === 0.72 && ev(`cookYield("Brown rice","1/4 cup dry (45 g)").y`) === 2.8 && ev(`cookYield("Wild rice","1/4 cup dry").y`) === 2.8, "chicken thighs, brown and wild rice still match");
 
   console.log("create form");
   $("newCustomBtn").click();

@@ -1205,9 +1205,13 @@ const COOK_YIELDS = [
 ];
 /* already cooked or ready to eat as sold: no raw/cooked choice to make */
 const COOK_NONE = /deli|sliced|lunch ?meat|rotisserie|canned|can\b|jerky|smoked|pre-?cooked|fully cooked|ready|instant|90.?second|microwav|nugget|breaded|chips?\b|cakes?\b|crisp|cereal|bar\b|soup|sauce|frozen meal|dinner\b|shells? & cheese|mac & cheese|cup noodle|ramen/i;
+/* a name that contains a meat or grain word but is a different product: a drink, condiment,
+   broth, flour, prepared dish or precooked topping (2026.12.12). Whole words only, so "Bacon"
+   and "Chicken thighs" still match COOK_YIELDS. */
+const COOK_NOT_RAW = /\b(milk|beverage|drink|vinegar|wine|sake|syrup|broth|stock|bouillon|consomm[eé]|salad|bits|fried|stir.?fry|pilaf|risotto|pudding|krispies|[ck]rispy|flour|bran|paper|protein powder|rinds?|cracklins?|sandwich|wrap|burrito|bowl|pie|casserole|dip|spread|hummus|oil|dressing|seasoning|bun|buns|turkey bacon|canadian bacon)\b/i;
 function cookYield(name, sTxt){
   const n = String(name||""), s = String(sTxt||"");
-  if(COOK_NONE.test(n)) return null;
+  if(COOK_NONE.test(n) || COOK_NOT_RAW.test(n)) return null;
   for(const [re, y, label, needs] of COOK_YIELDS){
     if(!re.test(n)) continue;
     if(needs && !needs.test(n+" "+s)) return null;
