@@ -59,7 +59,7 @@ A private, phone-first nutrition tracker in the style of the RENPHO Health app, 
 - Pages: each main page is a stack of labelled sections; Profile's and Progress's can be reordered.
   - Profile: Your plan (the goal), About you, Apple Health, Habits and Tools (Groceries, Medals, Work schedule), with Settings at the bottom.
   - About you: one tap from Profile or the Calorie Goal page. It holds your stats and the Data match, which lists what your goal is built from: your stats, the weight it uses and how old it is, a held weigh-in (with "It's right" and "Delete it"), readings left out, days logged in full out of 21, and what your data says.
-  - Settings: grouped into Profile (name, theme, Light / Dark / Auto), Units, Data & privacy (export, restore, snapshots, erase) and Help.
+  - Settings: grouped into Profile (name, theme, Light / Dark / Auto), Units, Data & privacy (export, restore, snapshots, erase) and Help. Erase data starts the app over but keeps the foods you added: foods, combos, supplements and drinks, with their photos, stars and usual amounts.
   - Progress: labelled sections like Profile's, in this order (Edit rearranges all but Weight):
     - Weight: the hero card, with BMI under it.
     - This week: the six metric squares and the chart.
