@@ -274,7 +274,7 @@ const BAD_TEXT = /\bNaN\b|undefined|Infinity|\[object Object\]|null kcal|null g\
   okLoud(!!exported && JSON.parse(exported).days && JSON.parse(exported).__side, "Export writes the whole diary plus the side data");
   /* erase */
   R.$("wipeBtn").click(); await tick(50);
-  okLoud(R.ev(`Object.keys(S.days).length`) === 0 && R.ev(`S.customFoods.length`) === 0, "Erase empties everything");
+  okLoud(R.ev(`Object.keys(S.days).length`) === 0 && R.ev(`S.weights.length`) === 0 && R.ev(`JSON.stringify(S.customFoods.map(f=>f.n).sort())`) === snapF, "Erase empties the diary and weigh-ins and keeps every food");
   /* import the export */
   const file = new R.w.File([exported], "fuel-data.json", { type: "application/json" });
   Object.defineProperty(R.$("importFile"), "files", { value: [file], configurable: true });

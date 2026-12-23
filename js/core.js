@@ -311,7 +311,7 @@ function saveTrimPhotos(){
   }
   return true;
 }
-const APP_VERSION = "2026.12.10-e";
+const APP_VERSION = "2026.12.23-a";
 
 /* ============ ASK SHEET (2026.12.04-k) ============
    The app's own question and notice, as a bottom sheet, in place of the browser's confirm(),
@@ -498,6 +498,20 @@ function migrateBottles(s){
 function waterBottles(){
   return (S.customFoods||[]).filter(f=>f && f.kind==="drink" && f.dt==="water" && +f.mlS>0).map(f=>({name:f.n, oz:Math.round(f.mlS/29.5735*10)/10}));
 }
+/* the app with nothing in it: a new phone, and what Erase data puts your foods back into */
+function blankState(){
+  return {zeroResetDone:1, days:{}, customFoods:[], favorites:[], weights:[], pmWeights:[], goals:defGoals(), training:{sched:{}, done:{}, deloads:{}}, profile:{name:DEFAULT_PROFILE.name, img:DEFAULT_PROFILE.img, theme:DEFAULT_PROFILE.theme, photos:[]}, bottles:[], waterV2:1, recipes:[], groceries:[], mealTimes:{breakfast:[], lunch:[], dinner:[], snacks:[]}};
+}
+/* 2026.12.23-a: what Erase data keeps: every food you added (single foods, combos, supplements and
+   drinks live in one list, photos included), its star and the amount you usually log. Nothing from
+   the diary, weigh-ins, goals or settings. */
+function foodsOnlyState(){
+  const b = blankState(), has = new Set((S.customFoods||[]).map(f=>f.n)), ls = S.lastServ||{};
+  b.customFoods = S.customFoods||[];
+  b.favorites = (S.favorites||[]).filter(n=>has.has(n));
+  b.lastServ = {}; Object.keys(ls).forEach(n=>{ if(has.has(n)) b.lastServ[n] = ls[n]; });
+  return b;
+}
 function load(){
   let raw = null;
   try{ raw = localStorage.getItem(KEY); }catch(e){}
@@ -557,7 +571,7 @@ else { if(!/^#[0-9a-fA-F]{6}$/.test(s.profile.theme)) s.profile.theme = DEFAULT_
   if(corruptBoot) flagSet("zeroReset",1); /* unreadable state: nothing to reset, mark it done */
   else ONE_TIME_FLAGS.forEach(k=>flagSet(k,1)); /* fresh boot or Erase: nothing to migrate either */
   freshBoot = true; /* fresh install: the blank state below is the whole story */
-  return {zeroResetDone:1, days:{}, customFoods:[], favorites:[], weights:[], pmWeights:[], goals:defGoals(), training:{sched:{}, done:{}, deloads:{}}, profile:{name:DEFAULT_PROFILE.name, img:DEFAULT_PROFILE.img, theme:DEFAULT_PROFILE.theme, photos:[]}, bottles:[], waterV2:1, recipes:[], groceries:[], mealTimes:{breakfast:[], lunch:[], dinner:[], snacks:[]}};
+  return blankState();
 }
 let S = load();
 /* Streaks start empty on a fresh app (2026.11.01-a): no quit date is baked into

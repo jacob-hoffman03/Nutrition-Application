@@ -6243,19 +6243,24 @@ document.getElementById("importFile").onchange = e=>{
   rd.readAsText(file);
 };
 document.getElementById("wipeBtn").onclick = async ()=>{
-  /* Erase means erase: every fuel.* key goes, and with no bundled backup in the
-     app a reload simply starts blank (2026.11.01-a). */
-  if(!(await fuelAsk({title:"Erase all data?", msg:"Every food, meal, weigh-in, goal and setting on this phone is deleted, with its automatic snapshots. Export a backup first if you might want it back. This can't be undone.", ok:"Erase everything", danger:true}))) return;
-  /* 2026.10.09-h: snapshots, flags, lock-days and quit data go too. The marker is
-     kept for older builds that still read it; this build restores nothing.
-     2026.12.04-k: every key of the app's goes (fuel.* and fuel_*), and so does what the page holds in
-     memory: open sheets, the back history, the look, the week and chart positions. Progress used to
-     keep the old start, current and target weight, in the old units. */
+  /* 2026.12.23-a: starting over keeps the foods you added (foodsOnlyState in core.js); typing them all
+     in again was the reason not to. Everything else goes. */
+  const nf = (S.customFoods||[]).length;
+  if(!(await fuelAsk({title:"Erase data?", msg:"Every logged meal, weigh-in, goal, workout and setting on this phone is deleted, with its automatic snapshots."+(nf ? " Your saved foods, combos, supplements and drinks stay ("+nf+" in all)." : "")+" Export a backup first if you might want the rest back. This can't be undone.", ok:"Erase data", danger:true}))) return;
+  /* The new state goes in first, over the old one, so the foods are never out of storage: if it can't
+     be written, nothing has been deleted yet. The flags go before it: a state with foods in it looks
+     like an old one, and the next launch would run the one-time migrations over it (foodFresh1 deletes
+     foods by name). Then every other key of the app's goes (fuel.* and fuel_*), and so does what the
+     page holds in memory: open sheets, the back history, the look, the week and chart positions. */
+  try{
+    localStorage.setItem(FLAG_KEY, JSON.stringify(ONE_TIME_FLAGS.reduce((o,k)=>{ o[k]=1; return o; }, {})));
+    localStorage.setItem(KEY, JSON.stringify(foodsOnlyState()));
+  }catch(e){ console.error("erase", e); fuelTell("Couldn't erase: this phone's storage didn't accept the change. Nothing was deleted."); return; }
   try{
     const gone = [];
-    for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k && (k.indexOf("fuel.")===0 || k.indexOf("fuel_")===0)) gone.push(k); }
+    for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k && k!==KEY && k!==FLAG_KEY && (k.indexOf("fuel.")===0 || k.indexOf("fuel_")===0)) gone.push(k); }
     gone.forEach(k=>{ try{ localStorage.removeItem(k); }catch(_){} });
-    localStorage.setItem("fuel.erased","1");
+    localStorage.setItem("fuel.erased","1"); /* for older builds that still read it */
   }catch(e){}
   S=load(); resetSideCaches();
   document.querySelectorAll(".sheet.open, .lightbox.open").forEach(x=>x.classList.remove("open"));
@@ -6265,7 +6270,7 @@ document.getElementById("wipeBtn").onclick = async ()=>{
   document.querySelectorAll("#wRange button").forEach(x=>x.classList.toggle("on", x.dataset.r==="90"));
   renderAll(); showView("diary");
   if(window.__navHist) window.__navHist.length = 0;
-  showToast("All data erased");
+  showToast(nf ? "Data erased. Your foods are still here" : "All data erased");
 };
 
 /* ============ NAV ============ */
